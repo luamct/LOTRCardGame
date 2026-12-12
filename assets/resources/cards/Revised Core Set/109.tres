@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="CardData" format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_nc1pb"]
 [ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_p7plh"]
@@ -9,17 +9,10 @@ name = "Dungeon Torch"
 set_ = "Revised Core Set"
 id = 109
 type = "Objective"
-quantity = 1
 encounter_set = "Escape from Dol Guldur"
-sphere = ""
-cost = 0
-threat = 0
-threat_cost = 0
-quest_points = 0
-willpower = 0
-attack = 0
-defense = 0
-health = 0
+traits = PackedStringArray("Item")
+keywords = {
+"guarded": true,
+"restricted": true
+}
 text = "Guarded. Restricted."
-shadow = ""
-abilities = Array[ExtResource("1_nc1pb")]([])

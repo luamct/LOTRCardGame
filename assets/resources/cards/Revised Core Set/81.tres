@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=3 format=3 uid="uid://cukgp458wqa18"]
+[gd_resource type="Resource" script_class="CardData" format=3 uid="uid://cukgp458wqa18"]
 
 [ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_5f0pu"]
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_prj0h"]
@@ -9,17 +9,14 @@ name = "Wolf Rider"
 set_ = "Revised Core Set"
 id = 81
 type = "Enemy"
-quantity = 1
 encounter_set = "Wilderlands"
-sphere = ""
-cost = 0
+traits = PackedStringArray("Goblin", "Orc")
+keywords = {
+"surge": true
+}
 threat = 1
-threat_cost = 10
-quest_points = 0
-willpower = 0
+engagement_cost = 10
 attack = 2
-defense = 0
-health = 0
+hit_points = 2
 text = "Surge."
 shadow = "Shadow: Wolf Rider attacks the defending player. That player may declare 1 character as a defender. Deal Wolf Rider its own Shadow card. After combat, return Wolf Rider to the top of the encounter deck."
-abilities = Array[ExtResource("1_prj0h")]([])

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="CardData" format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_jc7gs"]
 [ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_x758p"]
@@ -10,16 +10,6 @@ set_ = "Revised Core Set"
 id = 32
 type = "Event"
 quantity = 3
-encounter_set = ""
 sphere = "Tactics"
 cost = 1
-threat = 0
-threat_cost = 0
-quest_points = 0
-willpower = 0
-attack = 0
-defense = 0
-health = 0
 text = "<b>Action:</b> Choose a character. Until the end of the phase, that character gains +1 [attack] and +1 [defense]."
-shadow = ""
-abilities = Array[ExtResource("1_jc7gs")]([])

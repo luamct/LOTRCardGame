@@ -111,7 +111,7 @@ func adjust_cards_in_hand():
 
 func set_threat_level():
 	for hero_card in heroes_area.cards:
-		threat_level += hero_card.data.threat
+		threat_level += hero_card.data.threat_cost
 
 	ui_threat.text = str(threat_level)
 

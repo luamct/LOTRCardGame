@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=3 format=3 uid="uid://c1gxw2uq7dxl1"]
+[gd_resource type="Resource" script_class="CardData" format=3 uid="uid://c1gxw2uq7dxl1"]
 
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_1lwfl"]
 [ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_qlcqe"]
@@ -9,17 +9,12 @@ name = "Ungoliant's Spawn"
 set_ = "Revised Core Set"
 id = 76
 type = "Enemy"
-quantity = 1
 encounter_set = "Spiders of Mirkwood"
-sphere = ""
-cost = 0
+traits = PackedStringArray("Creature", "Spider")
 threat = 3
-threat_cost = 32
-quest_points = 0
-willpower = 0
+engagement_cost = 32
 attack = 5
 defense = 2
-health = 0
+hit_points = 9
 text = "When Revealed: Each character currently committed to a quest gets -1  until the end of the phase."
 shadow = "Shadow: Raise defending player's threat by 4. (Raise defending player's threat by 8 instead if this attack is undefended.)"
-abilities = Array[ExtResource("1_1lwfl")]([])

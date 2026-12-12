@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=3 format=3 uid="uid://ctp4fx76dunx"]
+[gd_resource type="Resource" script_class="CardData" format=3 uid="uid://ctp4fx76dunx"]
 
 [ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_5spd7"]
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_6mxlh"]
@@ -11,15 +11,11 @@ id = 85
 type = "Enemy"
 quantity = 2
 encounter_set = "Wilderlands"
-sphere = ""
-cost = 0
+traits = PackedStringArray("Creature")
 threat = 2
-threat_cost = 20
-quest_points = 0
-willpower = 0
+engagement_cost = 20
 attack = 3
 defense = 1
-health = 0
+hit_points = 3
 text = "Forced: If Wargs is dealt a shadow card with no effect, return Wargs to the staging area after it attacks."
 shadow = "Shadow: attacking enemy gets +1  (+2  instead if this attack is undefended.)"
-abilities = Array[ExtResource("1_6mxlh")]([])

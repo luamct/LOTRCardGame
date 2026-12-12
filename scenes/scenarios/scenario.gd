@@ -143,7 +143,7 @@ func resolve_questing():
 	enter_phase(Enums.TurnPhase.Travel)
 
 func add_quest_progress(amount: int):
-	var quest_points: int = current_quest.data.quest_points_b
+	var quest_points: int = current_quest.data.quest_points
 	current_quest_progress = min(current_quest_progress + amount, quest_points)
 	print("Quest progress: %d/%d" % [current_quest_progress, quest_points])
 

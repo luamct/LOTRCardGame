@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="CardData" format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_2mj4s"]
 [ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_ojmk2"]
@@ -9,17 +9,11 @@ name = "East Bight Patrol"
 set_ = "Revised Core Set"
 id = 97
 type = "Enemy"
-quantity = 1
 encounter_set = "Passage Through Mirkwood"
-sphere = ""
-cost = 0
+traits = PackedStringArray("Goblin", "Orc")
 threat = 3
-threat_cost = 5
-quest_points = 0
-willpower = 0
+engagement_cost = 5
 attack = 3
 defense = 1
-health = 0
-text = ""
+hit_points = 2
 shadow = "Shadow: attacking enemy gets +1  (If this attack is undefended, also raise your threat by 3.)"
-abilities = Array[ExtResource("1_2mj4s")]([])

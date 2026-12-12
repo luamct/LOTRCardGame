@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=3 format=3 uid="uid://p2w4w1uq8bgu"]
+[gd_resource type="Resource" script_class="CardData" format=3 uid="uid://p2w4w1uq8bgu"]
 
 [ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_5ntmm"]
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_oh1dh"]
@@ -11,15 +11,11 @@ id = 101
 type = "Enemy"
 quantity = 2
 encounter_set = "Escape from Dol Guldur"
-sphere = ""
-cost = 0
+traits = PackedStringArray("Dol Guldur", "Orc")
 threat = 1
-threat_cost = 38
-quest_points = 0
-willpower = 0
+engagement_cost = 38
 attack = 2
 defense = 3
-health = 0
+hit_points = 5
+victory_points = 5
 text = "Forced: If Dungeon Jailor is in the staging area after the players have just quested unsuccessfully, shuffle 1 unclaimed objective card from the staging area back into the encounter deck."
-shadow = ""
-abilities = Array[ExtResource("1_oh1dh")]([])

@@ -88,7 +88,7 @@ static func create(
 	card.willpower = _data.willpower
 	card.attack = _data.attack
 	card.defense = _data.defense
-	card.health = _data.health
+	card.health = _data.hit_points
 	card.active_side = "A"
 
 	var side = "A" if _data.type == "Quest" else ""

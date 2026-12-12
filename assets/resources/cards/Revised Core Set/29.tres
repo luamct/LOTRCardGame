@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="CardData" format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_3c05b"]
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_cbpmc"]
@@ -10,17 +10,14 @@ set_ = "Revised Core Set"
 id = 29
 type = "Ally"
 quantity = 3
-encounter_set = ""
 sphere = "Tactics"
+traits = PackedStringArray("Gondor", "Warrior")
+keywords = {
+"sentinel": true
+}
 cost = 2
-threat = 0
-threat_cost = 0
-quest_points = 0
-willpower = 0
 attack = 1
 defense = 1
-health = 1
+hit_points = 1
 text = "Sentinel.
 <b>Response:</b> After Gondorian Spearman is declared as a defender, deal 1 damage to the attacking enemy."
-shadow = ""
-abilities = Array[ExtResource("1_cbpmc")]([])

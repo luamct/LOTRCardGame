@@ -16,7 +16,7 @@ Referências: [CLAUDE.md](CLAUDE.md) (arquitetura atual e convenções) e [rules
 | **M3** | Feature complete | Cenário 1 e todas as cartas de jogador do core set funcionando fielmente às regras |
 | **M4** | Polimento | Jogo apresentável: UX clara, animações, som, menus, builds para distribuir |
 
-A ordem acima já reflete uma recomendação: **rede antes do feature complete**. O argumento está em [Por que rede antes do M3](#por-que-rede-antes-do-m3).
+**Rede vem antes do feature complete** (decidido em dezembro de 2026). O argumento está em [Por que rede antes do M3](#por-que-rede-antes-do-m3).
 
 ---
 
@@ -129,36 +129,36 @@ O ciclo de trabalho com LLM depende de verificar sozinho que algo funciona:
 ### Tarefas
 
 **Infraestrutura**
-- [ ] Escolher e instalar framework de testes; comando único para rodar tudo headless
-- [ ] Documentar no CLAUDE.md como rodar testes, fixtures e replays
+- [x] Escolher e instalar framework de testes; comando único para rodar tudo headless — runner próprio em `tests/runner.gd` (`./tools/test.sh`): sem dependência externa pra acompanhar versões da engine, e captura qualquer erro de script como falha
+- [x] Documentar no CLAUDE.md como rodar testes, fixtures e replays
 
 **Dados das cartas**
-- [ ] Redefinir `CardDefinition` com todos os campos: traits, unique, keywords, victory points, `engagement_cost` com nome próprio, `hit_points` de inimigo, encounter set, número do estágio
-- [ ] Completar os dados faltantes (HP de inimigo, quest points) — o HTML do Hall of Beorn em `assets/database/htmls/` traz engajamento e quest points; conferir se traz HP também
-- [ ] Regenerar os 118 `.tres` a partir do JSON/HTML, sem a lista de ids editados à mão
-- [ ] Criar as cartas de missão como dados: 119, 120, 121, 122, com lados A e B
-- [ ] Corrigir `ScenarioData` de Passage Through Mirkwood para incluir os três estágios
+- [x] Redefinir `CardData` com todos os campos: traits, unique, keywords, victory points, `engagement_cost` com nome próprio, `hit_points` de inimigo, encounter set, número do estágio
+- [x] Completar os dados faltantes — HP de inimigo e quest points já estavam no JSON (`hitpoints`), só o gerador antigo os descartava; pontos de vitória vieram do HTML para `Revised Core Set - extras.json`
+- [x] Regenerar os 118 `.tres` a partir do JSON/HTML, sem a lista de ids editados à mão — `tools/generate_cards.gd`
+- [x] Criar as cartas de missão como dados: 119, 120, 121, 122, com lados A e B (textos resumidos dos scans)
+- [x] Corrigir `ScenarioData` de Passage Through Mirkwood para incluir os três estágios
 
 **Núcleo**
-- [ ] `GameState`, `PlayerState`, `CardState`, zonas (deck, mão, descarte, área de jogo, staging, engajados, local ativo, victory display, deck de missão, deck e descarte de encontro)
-- [ ] Máquina de turno com as 7 fases e seus passos explícitos (ainda que vazios)
-- [ ] Sistema de eventos para a apresentação
-- [ ] `DecisionRequest` + controladores local e de script
-- [ ] Sistema de modificadores com duração (princípio 3)
-- [ ] RNG com seed no estado; gravação e replay de comandos
-- [ ] Serialização do estado (salvar/carregar)
+- [x] `GameState`, `PlayerState`, `CardState`, zonas (deck, mão, descarte, área de jogo, staging, engajados, local ativo, victory display, deck de missão, deck e descarte de encontro)
+- [x] Máquina de turno com as 7 fases e seus passos explícitos (ainda que vazios)
+- [x] Sistema de eventos para a apresentação
+- [ ] `DecisionRequest` + controladores local e de script — `Decision` e `ScriptedPlayer` prontos; falta o controlador local (UI)
+- [x] Sistema de modificadores com duração (princípio 3)
+- [x] RNG com seed no estado; gravação e replay de comandos
+- [x] Serialização do estado (salvar/carregar) — via replay: seed + setup + respostas, sem serializar o estado em si
 
 **Portar o que existe**
-- [ ] Setup: heróis, ameaça inicial, embaralhar, mão inicial, efeitos de setup da missão — corrigindo `find_by_name` que não remove do deck
-- [ ] Resource: 1 recurso por herói e 1 compra
-- [ ] Planning: jogar aliado pagando com recursos da esfera, combinando heróis da mesma esfera — corrigindo `remove_resources`
-- [ ] Quest: comprometer, staging, resolução (progresso e ameaça) — usando vontade calculada
+- [x] Setup: heróis, ameaça inicial, embaralhar, mão inicial, efeitos de setup da missão — corrigindo `find_by_name` que não remove do deck
+- [x] Resource: 1 recurso por herói e 1 compra
+- [x] Planning: jogar aliado pagando com recursos da esfera, combinando heróis da mesma esfera — corrigindo `remove_resources`
+- [x] Quest: comprometer, staging, resolução (progresso e ameaça) — usando vontade calculada; traições vão pro descarte (efeito ainda não resolvido)
 - [ ] Apresentação reescrita como consumidora de eventos: `Card`, `Player`, `PlayArea`, `Scenario` sem regras
 
 **Higiene**
-- [ ] Renomear `quest_effect _data.gd`; padronizar `exhaust`
-- [ ] Remover o modelo `AbilityData` antigo depois de migrar Beravor e Faramir para scripts
-- [ ] Decidir o tamanho do repositório (ver [decisões em aberto](#decisões-em-aberto))
+- [ ] Renomear `quest_effect _data.gd`; padronizar `exhaust` — renomeado; o núcleo já usa `exhaust`, a apresentação antiga ainda escreve `exaust`
+- [ ] Remover o modelo `AbilityData` antigo depois de migrar Beravor e Faramir para scripts — scripts prontos em `cards/scripts/`; remover quando a apresentação parar de usar `AbilityController`
+- [ ] Decidir o tamanho do repositório (ver [decisões em aberto](#em-aberto))
 
 **Fora de escopo:** qualquer mecânica nova. Se M0 tentar também completar fases, vira uma reescrita sem ponto de checagem.
 
@@ -185,7 +185,7 @@ O ciclo de trabalho com LLM depende de verificar sozinho que algo funciona:
 - [ ] Travel: viajar para um local da staging; local ativo; exploração ao completar quest points
 - [ ] Encounter: engajamento opcional; engagement checks por jogador
 - [ ] Combat: cartas de sombra; ataque inimigo com defensor ou sem defesa; dano; ataques dos jogadores; destruição de inimigos
-- [ ] Refresh: renovar, +1 de ameaça, passar o token de primeiro jogador
+- [x] Refresh: renovar, +1 de ameaça, passar o token de primeiro jogador (feito no núcleo durante o M0)
 
 **Estado do jogo**
 - [ ] Dano e morte de personagens; heróis mortos
@@ -229,7 +229,7 @@ A alternativa, *lockstep* (todos rodam o engine e trocam só comandos), usa meno
 
 ### Tarefas
 
-- [ ] Transporte (ver [decisões em aberto](#decisões-em-aberto)); começar por `ENetMultiplayerPeer`
+- [ ] Transporte (ver [decisões em aberto](#em-aberto)); começar por `ENetMultiplayerPeer`
 - [ ] Lobby: criar partida, entrar, escolher deck, pronto
 - [ ] Controlador remoto e filtragem de eventos por jogador
 - [ ] UI multijogador: áreas de jogo dos outros, ameaça de cada um, de quem é a vez de decidir, primeiro jogador
@@ -239,13 +239,13 @@ A alternativa, *lockstep* (todos rodam o engine e trocam só comandos), usa meno
 
 ### Por que rede antes do M3
 
-O pedido original colocava rede como talvez, depois do feature complete. A recomendação é fazer logo após o M1:
+Decidido: rede logo após o M1. A ideia inicial era deixar a rede como talvez, depois do feature complete. Os motivos da mudança:
 
 - **O M3 é a maior parte do trabalho**: cerca de 70 cartas de jogador e 20 de encontro, cada uma com script e teste. Muitas pedem escolhas de jogador ("qualquer jogador", "o primeiro jogador escolhe", respostas fora da sua vez). Se essas cartas forem escritas antes da rede, cada uma é escrita contra um sistema de decisão que nunca foi testado com jogador remoto — e os problemas aparecem cem cartas depois
 - **Com poucas cartas, os bugs de rede são de rede**; com o jogo completo, é difícil separar bug de rede de bug de carta
 - **Jogar com amigos cedo dá retorno real** sobre o que importa polir
 
-O contrapeso: se jogar online não for prioridade, adiar custa pouco **desde que** os princípios 1, 2 e 5 sejam respeitados no M0 e no M1. Nesse caso, a ordem vira M0 → M1 → M3 → M2 → M4 sem retrabalho grande.
+O contrapeso considerado: se jogar online não fosse prioridade, adiar custa pouco **desde que** os princípios 1, 2 e 5 sejam respeitados no M0 e no M1. Nesse caso, a ordem vira M0 → M1 → M3 → M2 → M4 sem retrabalho grande.
 
 ---
 
@@ -304,17 +304,22 @@ O contrapeso: se jogar online não for prioridade, adiar custa pouco **desde que
 
 ---
 
-## Decisões em aberto
+## Decisões
+
+### Tomadas
+
+- **Ordem da rede** (dezembro de 2026): M2 logo após o M1, antes do feature complete
+
+### Em aberto
 
 Decisões que são suas; as técnicas já estão tomadas nos princípios acima.
 
-1. **Ordem da rede** — recomendação: M2 logo após o M1 (ver argumento acima)
-2. **Número de jogadores** — o core revisado suporta até 4. Sugestão: engine para N desde o M1, UI e testes de rede focados em 2 no M2, e 3–4 no M4
-3. **Transporte da rede** — opções, da mais simples para a mais robusta:
+1. **Número de jogadores** — o core revisado suporta até 4. Sugestão: engine para N desde o M1, UI e testes de rede focados em 2 no M2, e 3–4 no M4
+2. **Transporte da rede** — opções, da mais simples para a mais robusta:
    - ENet direto, com amigos usando Tailscale/ZeroTier ou redirecionamento de porta (zero infraestrutura)
    - WebRTC com um servidor de sinalização pequeno
    - Steam (GodotSteam): resolve NAT e convites, mas exige app no Steam
-4. **Tamanho do repositório** — o `.git` tem ~480 MB, a maior parte scans brutos (`assets/database/scans/raw/`) que o jogo não usa. Opções: tirar do repositório daqui para frente, mover para Git LFS, ou reescrever o histórico para recuperar o espaço (destrutivo, só com sua confirmação)
+3. **Tamanho do repositório** — o `.git` tem ~480 MB, a maior parte scans brutos (`assets/database/scans/raw/`) que o jogo não usa. Opções: tirar do repositório daqui para frente, mover para Git LFS, ou reescrever o histórico para recuperar o espaço (destrutivo, só com sua confirmação)
 
 ---
 

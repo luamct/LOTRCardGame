@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=3 format=3 uid="uid://dro5i3wxjmrw0"]
+[gd_resource type="Resource" script_class="CardData" format=3 uid="uid://dro5i3wxjmrw0"]
 
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_3roqt"]
 [ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_dbnnr"]
@@ -9,17 +9,12 @@ name = "Hummerhorns"
 set_ = "Revised Core Set"
 id = 75
 type = "Enemy"
-quantity = 1
 encounter_set = "Spiders of Mirkwood"
-sphere = ""
-cost = 0
+traits = PackedStringArray("Creature", "Insect")
 threat = 1
-threat_cost = 40
-quest_points = 0
-willpower = 0
+engagement_cost = 40
 attack = 2
-defense = 0
-health = 0
+hit_points = 3
+victory_points = 5
 text = "Forced: After Hummerhorns engages you, deal 5 damage to a single hero you control."
 shadow = "Shadow: Deal 1 damage to each character the defending player controls. (2 damage instead if this attack is undefended.)"
-abilities = Array[ExtResource("1_3roqt")]([])

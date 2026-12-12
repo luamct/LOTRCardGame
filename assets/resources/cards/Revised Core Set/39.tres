@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="CardData" format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_w0m11"]
 [ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_yqkfc"]
@@ -10,18 +10,9 @@ set_ = "Revised Core Set"
 id = 39
 type = "Attachment"
 quantity = 2
-encounter_set = ""
 sphere = "Tactics"
+traits = PackedStringArray("Item", "Weapon")
 cost = 1
-threat = 0
-threat_cost = 0
-quest_points = 0
-willpower = 0
-attack = 0
-defense = 0
-health = 0
 text = "Attach to a hero. Restricted.
 Attached hero gets +1 [attack] when attacking an Orc.
 <b>Response:</b> After attached hero attacks and destroys an enemy, place 1 progress token on the current quest."
-shadow = ""
-abilities = Array[ExtResource("1_w0m11")]([])

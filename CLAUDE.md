@@ -16,13 +16,27 @@ Cena principal: `res://scenes/scenarios/scenario.tscn`.
 
 ## Arquitetura
 
+O projeto está no meio da reestruturação do M0 (ver PLAN.md). Existem duas camadas lado a lado:
+
+- **`core/` + `cards/`** — o núcleo de regras novo, testado, sem nós de cena. É onde regra nova entra
+- **`scenes/`** — a apresentação antiga, que ainda carrega as próprias regras. Vai virar consumidora de eventos do núcleo, fase por fase
+
+### Núcleo de regras: `core/` e `cards/`
+
+- **`GameState`** (`core/state/`) — o jogo inteiro como dado: jogadores, cartas (`CardState`, com id, zona, exaustão, dano, recursos, progresso), zonas, modificadores, RNG com seed, rodada e fase. `zone(Zone.HAND, 0)` devolve os ids na ordem (índice 0 = topo)
+- **`GameEngine`** (`core/engine/`) — aplica as regras. O trabalho é uma fila de tarefas (`Callable`) que roda de forma síncrona até alguma pedir uma `Decision` a um jogador; `submit(player, answer)` valida, grava em `history` e retoma. Cada mudança emite `event_emitted` (`card_moved`, `phase_started`, `threat_changed`…), que a apresentação escuta pra animar
+- **`Decision`** (`core/decisions/`) — `ACTION_WINDOW` (passar, jogar carta, ativar habilidade; as opções legais vêm prontas), `SELECT_CARDS`, `CHOOSE_PLAYER`. `ScriptedPlayer` responde em testes
+- **Atributos** — sempre `engine.stat(card, &"willpower")`: valor impresso + `Modifier`s ativos (até o fim da fase, da rodada, enquanto em jogo). Nunca ler `definition.willpower` pra regra
+- **Salvar/carregar = replay** — `engine.to_save()` guarda seed, cenário, decklists e respostas; `GameEngine.from_save()` reconstrói a partida rodando tudo de novo. Toda aleatoriedade tem que passar por `state.rng`, senão o replay diverge
+- **Texto de carta** — um script por carta em `cards/scripts/<nome>.gd` (`CardScripts.file_name("Don't Leave the Path!")` → `dont_leave_the_path.gd`), estendendo `CardScript` e sobrescrevendo só os ganchos usados (`setup`, `get_actions`, `activate`). Prontos: Beravor, Faramir e o setup de Flies and Spiders
+
 ### Dados: `scripts/resources/`
 
 Resources tipados, todos editáveis no inspetor:
 
-- **`CardData`** — nome, `set_`, id, tipo, esfera, custo, ameaça, vontade, ataque, defesa, vida, texto, sombra, `abilities`
-- **`QuestCardData : CardData`** — adiciona os dois lados da missão (`name_a`/`text_a`/`effects_a` e `_b`)
-- **`AbilityData`** — tipo (ACTIVATED/RESPONSE/FORCED), fase, `costs`, `targets`, `effects`
+- **`CardData`** — nome, set, id, tipo, quantidade, encounter set, esfera, traits, único, keywords (`{"doomed": 1, "surge": true}`), custo (-1 = X), `threat_cost` (herói), `threat` e `engagement_cost` (encontro), `quest_points`, vontade, ataque, defesa, `hit_points`, pontos de vitória, texto, sombra
+- **`QuestCardData : CardData`** — estágio, `text_a`/`text_b`; os quest points ficam em `quest_points`. `effects_a` só existe pra apresentação antiga
+- **`AbilityData`** (modelo antigo, só usado pela apresentação; sai no fim do M0) — tipo (ACTIVATED/RESPONSE/FORCED), fase, `costs`, `targets`, `effects`
 - **`AbilityCostData`** — EXAUST_SELF / EXAUST_CHARACTER / EXAUST_HERO / RESOURCE
 - **`AbilityEffectData`** — tipo do efeito, a quem se aplica, duração (END_OF_PHASE / END_OF_ROUND / INSTANT), valor
 - **`DeckList`** — parse por regex de decklist em texto no formato RingsDB (`"3x Gandalf (Core Set)"`); linhas 2-4 são heróis, o resto é o deck. O `Nx` é respeitado: a carta entra N vezes. Linhas que não casam com o padrão (em branco, por exemplo) são ignoradas
@@ -70,7 +84,13 @@ Sem eles o jogo roda, mas o `board.tscn` acusa textura faltando e o tabuleiro fi
 
 Revised Core Set completo (122 cartas): JSONs scrapeados, scans em alta de duas fontes (`raw/CardGame.Tools/`, `raw/RingsDB/`, finalizados em `final/`), `download_scans.py` e `scrapper.py`. O PDF das regras fica em `rules/`.
 
-`scenes/script_runners/create_resources.gd` converte o JSON em `.tres` por carta. É um script runner: roda a cena, grava os arquivos e sai. Pula os ids 12, 14, 119 e 120, editados à mão — **rodar de novo não os sobrescreve, mas cuidado ao mudar essa lista**.
+Os `.tres` de `assets/resources/cards/` são **gerados, não editados à mão**:
+
+```
+~/GameDev/GodotEngine/current/Contents/MacOS/Godot --headless --path . -s tools/generate_cards.gd
+```
+
+Fontes: `jsons/Revised Core Set.json` (scrapeado) mais `jsons/Revised Core Set - extras.json` (curado à mão: pontos de vitória, que o scraper não pega, e as 4 cartas de missão, que não estão no JSON). Dado faltando ou errado se corrige no extras, nunca no `.tres`. O gerador preserva os UIDs e é idempotente: rodar duas vezes não muda nada.
 
 Montados: deck `leadership.tres` (Aragorn/Théodred/Glóin) e cenário `Passage Through Mirkwood`.
 
@@ -99,8 +119,20 @@ Pontos a conferir quando mexer nessas partes:
 - `@onready` + `%UniqueName` para nós de UI
 - Movimento de carta sempre por tween (~0.1s em interação, ~0.3-0.5s em compra/reposição)
 - O código escreve **"exaust"** onde o termo oficial do jogo é "exhaust" — mantenha a grafia existente para não quebrar referências, ou renomeie tudo de uma vez
-- `scripts/resources/quest_effect _data.gd` tem um espaço no nome do arquivo
 - Mensagens de commit em português, curtas e no presente ("Resolvendo questing", "Física melhor das chips")
+
+## Testes
+
+```
+./tools/test.sh            # todos
+./tools/test.sh quest      # só arquivos cujo caminho contém "quest"
+```
+
+Runner próprio (`tests/runner.gd`), sem GUT/gdUnit4: cada `tests/**/test_*.gd` estende `TestCase`, e cada método `test_*` é um teste, com `before_each()` rodando antes. Um teste falha por assert ou por **qualquer erro da engine** durante ele (capturado por um `Logger`), e um arquivo que não carrega conta como falha. Código de saída diferente de zero quando algo falha.
+
+`GameFixture` (`tests/helpers/`) monta uma partida solo com seed fixa e avança com `advance_to_phase()` / `advance_until()`, respondendo com `ScriptedPlayer` (passa e não compromete ninguém por padrão; enfileire respostas em `game.players[0].answers`). Pra montar uma situação, mexa direto pelo engine (`move_card`, `add_resources`, `add_modifier`).
+
+Antes de dar uma regra como pronta, quebre-a de propósito e confira que algum teste falha.
 
 ## Editando cenas e validando sem o editor
 

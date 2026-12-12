@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="CardData" format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_41ixh"]
 [ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_d2tnt"]
@@ -9,17 +9,12 @@ name = "Glorfindel"
 set_ = "Revised Core Set"
 id = 11
 type = "Hero"
-quantity = 1
-encounter_set = ""
 sphere = "Lore"
-cost = 0
-threat = 12
-threat_cost = 0
-quest_points = 0
+traits = PackedStringArray("Noble", "Noldor", "Warrior")
+is_unique = true
+threat_cost = 12
 willpower = 3
 attack = 3
 defense = 1
-health = 5
+hit_points = 5
 text = "<b>Action:</b> Pay 1 resource from Glorfindel's pool to heal 1 damage on any character. (Limit once per round.)"
-shadow = ""
-abilities = Array[ExtResource("1_41ixh")]([])

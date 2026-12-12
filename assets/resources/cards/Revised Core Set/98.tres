@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="CardData" format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_xyt3r"]
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_y1e3w"]
@@ -9,17 +9,10 @@ name = "Black Forest Bats"
 set_ = "Revised Core Set"
 id = 98
 type = "Enemy"
-quantity = 1
 encounter_set = "Passage Through Mirkwood"
-sphere = ""
-cost = 0
+traits = PackedStringArray("Creature")
 threat = 1
-threat_cost = 15
-quest_points = 0
-willpower = 0
+engagement_cost = 15
 attack = 1
-defense = 0
-health = 0
+hit_points = 2
 text = "When Revealed: Each player must choose 1 character currently committed to a quest, and remove that character from the quest. (The chosen character does not ready.)"
-shadow = ""
-abilities = Array[ExtResource("1_y1e3w")]([])

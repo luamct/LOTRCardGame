@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="QuestCardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_w3lk8"]
+[ext_resource type="Script" path="res://scripts/resources/quest_effect_data.gd" id="2_edvsd"]
+[ext_resource type="Script" path="res://scripts/resources/quest_card_data.gd" id="3_l7gkt"]
+
+[resource]
+script = ExtResource("3_l7gkt")
+stage = 3
+text_b = "Cannot be defeated while Ungoliant's Spawn is in play. Defeating this stage wins the game."
+name = "Beorn's Path"
+set_ = "Revised Core Set"
+id = 122
+type = "Quest"
+encounter_set = "Passage Through Mirkwood"
+quest_points = 10

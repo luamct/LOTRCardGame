@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="CardData" format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_8gqwp"]
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_yl72a"]
@@ -9,18 +9,9 @@ name = "Horn of Gondor"
 set_ = "Revised Core Set"
 id = 42
 type = "Attachment"
-quantity = 1
-encounter_set = ""
 sphere = "Tactics"
+traits = PackedStringArray("Item", "Artifact")
+is_unique = true
 cost = 1
-threat = 0
-threat_cost = 0
-quest_points = 0
-willpower = 0
-attack = 0
-defense = 0
-health = 0
 text = "Attach to a hero. Restricted.
 <b>Response:</b> After a character is destroyed, add 1 resource to attached hero's pool."
-shadow = ""
-abilities = Array[ExtResource("1_yl72a")]([])

@@ -18,3 +18,6 @@ mono_crash.*.json
 # Origem: ~/GameDev/Assets/Textures/floor_tiles_4k/
 # Copie os .png e os .png.import de lá para restaurar o relevo do tabuleiro.
 assets/textures/floor_tiles_4k/*.png
+
+# Worktrees de sessões do Claude Code
+.claude/worktrees/

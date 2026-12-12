@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=3 format=3 uid="uid://bl21lfk52q01t"]
+[gd_resource type="Resource" script_class="CardData" format=3 uid="uid://bl21lfk52q01t"]
 
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_5h2y1"]
 [ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_pqh4w"]
@@ -10,16 +10,9 @@ set_ = "Revised Core Set"
 id = 13
 type = "Ally"
 quantity = 3
-encounter_set = ""
 sphere = "Leadership"
+traits = PackedStringArray("Gondor", "Warrior")
 cost = 2
-threat = 0
-threat_cost = 0
-quest_points = 0
 willpower = 1
 attack = 1
-defense = 0
-health = 2
-text = ""
-shadow = ""
-abilities = Array[ExtResource("1_5h2y1")]([])
+hit_points = 2

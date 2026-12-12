@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="CardData" format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_lqfhw"]
 [ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_ua4uc"]
@@ -11,15 +11,11 @@ id = 111
 type = "Enemy"
 quantity = 3
 encounter_set = "Journey Along the Anduin"
-sphere = ""
-cost = 0
+traits = PackedStringArray("Goblin", "Orc")
 threat = 2
-threat_cost = 15
-quest_points = 0
-willpower = 0
+engagement_cost = 15
 attack = 2
 defense = 1
-health = 0
+hit_points = 3
 text = "Forced: After Misty Mountain Goblins attacks, remove 1 progress token from the current quest."
 shadow = "Shadow: Remove 1 progress token from the current quest. (3 progress tokens instead if this attack is undefended.)"
-abilities = Array[ExtResource("1_lqfhw")]([])

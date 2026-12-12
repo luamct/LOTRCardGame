@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="CardData" format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_jqjq5"]
 [ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_rrwxo"]
@@ -10,16 +10,11 @@ set_ = "Revised Core Set"
 id = 45
 type = "Ally"
 quantity = 2
-encounter_set = ""
 sphere = "Spirit"
+traits = PackedStringArray("Dúnedain", "Ranger")
 cost = 4
-threat = 0
-threat_cost = 0
-quest_points = 0
 willpower = 1
 attack = 2
 defense = 2
-health = 3
+hit_points = 3
 text = "<b>Response:</b> After Northern Tracker commits to a quest, place 1 progress token on each location in the staging area."
-shadow = ""
-abilities = Array[ExtResource("1_jqjq5")]([])

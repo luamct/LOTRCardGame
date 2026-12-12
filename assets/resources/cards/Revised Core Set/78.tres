@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="CardData" format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_ll6bj"]
 [ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_vwyio"]
@@ -11,15 +11,7 @@ id = 78
 type = "Location"
 quantity = 3
 encounter_set = "Spiders of Mirkwood"
-sphere = ""
-cost = 0
+traits = PackedStringArray("Forest", "Mountain")
 threat = 2
-threat_cost = 0
 quest_points = 3
-willpower = 0
-attack = 0
-defense = 0
-health = 0
 text = "Travel: Reveal the top card of the encounter deck and add it to the staging area to travel here."
-shadow = ""
-abilities = Array[ExtResource("1_ll6bj")]([])

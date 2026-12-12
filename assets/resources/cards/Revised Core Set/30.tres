@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="CardData" format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_a4pvu"]
 [ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_jvinb"]
@@ -10,16 +10,13 @@ set_ = "Revised Core Set"
 id = 30
 type = "Ally"
 quantity = 2
-encounter_set = ""
 sphere = "Tactics"
+traits = PackedStringArray("Rohan", "Archer")
+keywords = {
+"ranged": true
+}
 cost = 3
-threat = 0
-threat_cost = 0
-quest_points = 0
-willpower = 0
 attack = 2
 defense = 1
-health = 2
+hit_points = 2
 text = "Ranged."
-shadow = ""
-abilities = Array[ExtResource("1_a4pvu")]([])

@@ -1,47 +1,25 @@
-[gd_resource type="Resource" script_class="QuestCardData" load_steps=6 format=3 uid="uid://csgrd6pnymuw5"]
+[gd_resource type="Resource" script_class="QuestCardData" format=3 uid="uid://csgrd6pnymuw5"]
 
 [ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_nkqy1"]
 [ext_resource type="Script" path="res://scripts/resources/quest_card_data.gd" id="1_xgkyf"]
-[ext_resource type="Script" path="res://scripts/resources/quest_effect _data.gd" id="2_uy0ws"]
+[ext_resource type="Script" path="res://scripts/resources/quest_effect_data.gd" id="2_i6yis"]
 
-[sub_resource type="Resource" id="Resource_33g40"]
-script = ExtResource("2_uy0ws")
-effect_type = 0
+[sub_resource type="Resource" id="Resource_i6yis"]
+script = ExtResource("2_i6yis")
 card_name = "Forest Spider"
 
-[sub_resource type="Resource" id="Resource_7trbb"]
-script = ExtResource("2_uy0ws")
-effect_type = 0
+[sub_resource type="Resource" id="Resource_p3fti"]
+script = ExtResource("2_i6yis")
 card_name = "Old Forest Road"
 
 [resource]
 script = ExtResource("1_xgkyf")
-stage = "1"
-name_a = "Flies and Spiders"
-quest_points_a = 0
-text_a = "Setup: Search the encounter deck for 1 copy of the Forest Spider and 1 copy of the Old Forest Road, and add them to the staging area. Then, shuffle the encounter deck."
-flavor_a = "You are traveling through Mirkwood forest, carrying an urgent message from King Thanduil to the Lady Galadriel of Lorien. As you move along the dark trail, the spiders gather around you..."
-effects_a = Array[ExtResource("2_uy0ws")]([SubResource("Resource_33g40"), SubResource("Resource_7trbb")])
-name_b = "Flies and Spiders"
-quest_points_b = 8
-text_b = ""
-flavor_b = "The nastiest things they saw were the cobwebs; dark dense cobwebs, with threads extradionairly thick, often stretched from tree to tree, or tangled in the lower branches on either side of them. There were none stretched across the path, but whether because some magic kept it clear, or for what other reasons they could not guess. - The Hobbit"
-effects_b = Array[ExtResource("2_uy0ws")]([])
+stage = 1
+text_a = "Setup: search the encounter deck for 1 Forest Spider and 1 Old Forest Road, add them to the staging area and shuffle the deck."
+effects_a = Array[ExtResource("2_i6yis")]([SubResource("Resource_i6yis"), SubResource("Resource_p3fti")])
 name = "Flies and Spiders"
 set_ = "Revised Core Set"
 id = 119
 type = "Quest"
-quantity = 1
-encounter_set = ""
-sphere = ""
-cost = 0
-threat = 0
-threat_cost = 0
-quest_points = 0
-willpower = 0
-attack = 0
-defense = 0
-health = 0
-text = ""
-shadow = ""
-abilities = Array[ExtResource("1_nkqy1")]([])
+encounter_set = "Passage Through Mirkwood"
+quest_points = 8
