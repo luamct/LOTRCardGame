@@ -10,11 +10,18 @@ enum Zone {
 	# Shared
 	ENCOUNTER_DECK, ENCOUNTER_DISCARD, STAGING_AREA, ACTIVE_LOCATION,
 	VICTORY_DISPLAY, QUEST_DECK, QUEST, SET_ASIDE,
+	# Attachments (on any card in play), face-down shadow cards, cards out of the game
+	ATTACHED, SHADOW, REMOVED,
 }
 
 enum Phase { SETUP, RESOURCE, PLANNING, QUEST, TRAVEL, ENCOUNTER, COMBAT, REFRESH }
 
 const PLAYER_ZONES: Array[Zone] = [Zone.DECK, Zone.HAND, Zone.DISCARD, Zone.PLAY_AREA, Zone.ENGAGED]
+# Leaving these for any other zone resets the card (damage, tokens, modifiers)
+const IN_PLAY_ZONES: Array[Zone] = [Zone.PLAY_AREA, Zone.ENGAGED, Zone.STAGING_AREA,
+	Zone.ACTIVE_LOCATION, Zone.QUEST, Zone.ATTACHED, Zone.SHADOW]
+
+enum Result { NONE, VICTORY, DEFEAT }
 
 var players: Array[PlayerState] = []
 var cards: Dictionary = {}
@@ -25,6 +32,11 @@ var round_number: int = 0
 var phase: Phase = Phase.SETUP
 var first_player: int = 0
 var next_card_id: int = 1
+var result: Result = Result.NONE
+var end_reason: String = ""
+
+var game_over: bool:
+	get: return result != Result.NONE
 
 func card(card_id: int) -> CardState:
 	return cards[card_id]
@@ -50,6 +62,10 @@ func zone_key(which: Zone, owner: int) -> String:
 		return "%s:%d" % [Zone.keys()[which], owner]
 	return Zone.keys()[which]
 
+func active_location() -> CardState:
+	var ids := zone(Zone.ACTIVE_LOCATION)
+	return null if ids.is_empty() else cards[ids[0]]
+
 func current_quest() -> CardState:
 	var ids := zone(Zone.QUEST)
 	return null if ids.is_empty() else cards[ids[0]]
@@ -64,8 +80,51 @@ func heroes(owner: int) -> Array[CardState]:
 	result.assign(zone_cards(Zone.PLAY_AREA, owner).filter(func(c: CardState): return c.is_type("Hero")))
 	return result
 
+func engaged(owner: int) -> Array[CardState]:
+	return zone_cards(Zone.ENGAGED, owner)
+
+func attachments(card_id: int) -> Array[CardState]:
+	var result_cards: Array[CardState] = []
+	result_cards.assign(zone_cards(Zone.ATTACHED).filter(func(c: CardState): return c.attached_to == card_id))
+	return result_cards
+
+func shadow_cards(card_id: int) -> Array[CardState]:
+	var result_cards: Array[CardState] = []
+	result_cards.assign(zone_cards(Zone.SHADOW).filter(func(c: CardState): return c.attached_to == card_id))
+	return result_cards
+
+# Enemies in the staging area and engaged with any player
+func enemies_in_play() -> Array[CardState]:
+	var result_cards: Array[CardState] = []
+	result_cards.assign(zone_cards(Zone.STAGING_AREA).filter(func(c: CardState): return c.is_type("Enemy")))
+	for player in players:
+		result_cards.append_array(zone_cards(Zone.ENGAGED, player.index))
+	return result_cards
+
+func all_characters() -> Array[CardState]:
+	var result_cards: Array[CardState] = []
+	for player in players:
+		result_cards.append_array(characters(player.index))
+	return result_cards
+
+func all_heroes() -> Array[CardState]:
+	var result_cards: Array[CardState] = []
+	for player in players:
+		result_cards.append_array(heroes(player.index))
+	return result_cards
+
+func active_players() -> Array[int]:
+	var result_players: Array[int] = []
+	for player in players:
+		if not player.eliminated:
+			result_players.append(player.index)
+	return result_players
+
+# Players still in the game, starting with the first player
 func turn_order() -> Array[int]:
 	var order: Array[int] = []
 	for i in players.size():
-		order.append((first_player + i) % players.size())
+		var index := (first_player + i) % players.size()
+		if not players[index].eliminated:
+			order.append(index)
 	return order

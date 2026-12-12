@@ -10,8 +10,13 @@ extends RefCounted
 #                  A "play" answer may add {"payment": {hero_id: amount}}; without it the engine pays.
 #   SELECT_CARDS:  an Array of card ids taken from `options`, between min_count and max_count long
 #   CHOOSE_PLAYER: a player index taken from `options`
+#   CHOOSE_OPTION: one of the strings in `options`
+#
+# `kind` names the question ("commit", "defend", "mulligan"...) so bots and the UI
+# can treat it specially; `context` carries ids the UI may want to show (for
+# example the attacking enemy).
 
-enum Type { ACTION_WINDOW, SELECT_CARDS, CHOOSE_PLAYER }
+enum Type { ACTION_WINDOW, SELECT_CARDS, CHOOSE_PLAYER, CHOOSE_OPTION }
 
 var type: Type
 var player: int
@@ -19,6 +24,8 @@ var prompt: String
 var options: Array = []
 var min_count: int = 0
 var max_count: int = 0
+var kind: StringName = &""
+var context: Dictionary = {}
 var on_answer: Callable
 
 func _init(decision_type: Type, decision_player: int, decision_prompt: String, decision_options: Array, callback: Callable) -> void:
@@ -63,6 +70,11 @@ func normalize(answer: Variant) -> Variant:
 			if not (answer is int or answer is float) or int(answer) not in options:
 				return null
 			return int(answer)
+
+		Type.CHOOSE_OPTION:
+			if not answer is String or answer not in options:
+				return null
+			return answer
 
 	return null
 

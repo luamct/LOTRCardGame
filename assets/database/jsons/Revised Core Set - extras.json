@@ -1,5 +1,5 @@
 {
-    "_comment": "Curated data missing from the scraped JSON. Quest texts are short summaries, not the printed text.",
+    "_comment": "Curated data missing from the scraped JSON: victory points, card text the scraper cut short, and the quest cards. Quest texts are short summaries, not the printed text.",
     "victory_points": {
         "Hummerhorns": 5,
         "Hill Troll": 4,
@@ -8,27 +8,43 @@
         "Dungeon Jailor": 5,
         "Gladden Fields": 3
     },
+    "text": {
+        "Chieftan Ufthak": "Chieftain Ufthak gets +2 [attack] for each resource token on him.\nForced: After Chieftain Ufthak attacks, place 1 resource token on him.",
+        "Mountains of Mirkwood": "Travel: Reveal the top card of the encounter deck and add it to the staging area to travel here.\nResponse: After Mountains of Mirkwood leaves play as an explored location, each player may search the top 5 cards of his deck for 1 card and add it to his hand. Shuffle the rest of the searched cards back into their owners' decks."
+    },
     "quests": [
         {
-            "id": 119, "name": "Flies and Spiders", "stage": 1, "quest_points": 8,
+            "id": 119,
+            "name": "Flies and Spiders",
+            "stage": 1,
+            "quest_points": 8,
             "encounter_set": "Passage Through Mirkwood",
             "text_a": "Setup: search the encounter deck for 1 Forest Spider and 1 Old Forest Road, add them to the staging area and shuffle the deck.",
             "text_b": ""
         },
         {
-            "id": 120, "name": "A Fork in the Road", "stage": 2, "quest_points": 2,
+            "id": 120,
+            "name": "A Fork in the Road",
+            "stage": 2,
+            "quest_points": 2,
             "encounter_set": "Passage Through Mirkwood",
             "text_a": "",
             "text_b": "Forced: when this stage is defeated, advance to one of the two stage 3 cards at random."
         },
         {
-            "id": 121, "name": "Don't Leave the Path!", "stage": 3, "quest_points": 0,
+            "id": 121,
+            "name": "Don't Leave the Path!",
+            "stage": 3,
+            "quest_points": 0,
             "encounter_set": "Passage Through Mirkwood",
             "text_a": "",
             "text_b": "When Revealed: each player searches the encounter deck and discard pile for 1 Spider card and adds it to the staging area. The players win by defeating Ungoliant's Spawn."
         },
         {
-            "id": 122, "name": "Beorn's Path", "stage": 3, "quest_points": 10,
+            "id": 122,
+            "name": "Beorn's Path",
+            "stage": 3,
+            "quest_points": 10,
             "encounter_set": "Passage Through Mirkwood",
             "text_a": "",
             "text_b": "Cannot be defeated while Ungoliant's Spawn is in play. Defeating this stage wins the game."

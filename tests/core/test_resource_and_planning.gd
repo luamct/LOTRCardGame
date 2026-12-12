@@ -13,9 +13,10 @@ func test_each_hero_gains_one_resource() -> void:
 		assert_eq(hero.resources, 2, str(hero))
 
 func test_resource_phase_draws_one_card() -> void:
-	var before := game.state.zone(GameState.Zone.HAND, 0).size()
+	game.advance_to_phase(GameState.Phase.REFRESH, 1)
+	var before := game.state.zone(GameState.Zone.DECK, 0).size()
 	game.advance_to_phase(GameState.Phase.RESOURCE, 2)
-	assert_eq(game.state.zone(GameState.Zone.HAND, 0).size(), before + 1)
+	assert_eq(game.state.zone(GameState.Zone.DECK, 0).size(), before - 1)
 
 func _play_option(card: CardState) -> Dictionary:
 	return {"type": "play", "card": card.id}

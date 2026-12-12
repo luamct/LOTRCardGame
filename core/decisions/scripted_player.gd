@@ -2,7 +2,7 @@ class_name ScriptedPlayer
 extends RefCounted
 
 # Answers decisions from a queue, and with a safe default when the queue is empty:
-# pass in action windows, select nothing, choose the first player offered.
+# pass in action windows, select as few cards as allowed, choose the first option.
 
 var answers: Array = []
 
@@ -13,7 +13,7 @@ func answer(decision: Decision) -> Variant:
 		Decision.Type.ACTION_WINDOW:
 			return {"type": "pass"}
 		Decision.Type.SELECT_CARDS:
-			return []
-		Decision.Type.CHOOSE_PLAYER:
+			return decision.options.slice(0, decision.min_count)
+		Decision.Type.CHOOSE_PLAYER, Decision.Type.CHOOSE_OPTION:
 			return decision.options[0]
 	return null

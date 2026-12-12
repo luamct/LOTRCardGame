@@ -16,4 +16,5 @@ attack = 3
 defense = 3
 hit_points = 6
 victory_points = 4
-text = "Chieftain Ufthak get +2  for each resource token on him."
+text = "Chieftain Ufthak gets +2 [attack] for each resource token on him.
+Forced: After Chieftain Ufthak attacks, place 1 resource token on him."

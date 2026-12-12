@@ -33,9 +33,11 @@ func test_beravor_draws_two_once_per_round() -> void:
 
 func test_faramir_boosts_willpower_until_end_of_phase() -> void:
 	var faramir := _bring_into_play("Faramir")
-	game.advance_until(func(): return game.engine.pending.type == Decision.Type.SELECT_CARDS)
+	game.advance_to_decision(&"commit")
 	var heroes := game.state.heroes(0)
 	assert_eq(game.answer(heroes.map(func(c): return c.id)), "")
+	assert_eq(game.pending_kind(), &"theodred")
+	assert_eq(game.answer([heroes[0].id]), "")
 	var base := game.engine.committed_willpower()
 	assert_eq(game.answer(_activate_option(faramir)), "")
 	assert_eq(game.engine.committed_willpower(), base + heroes.size())

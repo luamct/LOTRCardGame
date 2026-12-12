@@ -4,6 +4,8 @@ extends RefCounted
 const SCRIPTS_DIR := "res://cards/scripts/"
 const ACCENTS := {"á": "a", "à": "a", "â": "a", "ä": "a", "é": "e", "ê": "e", "ë": "e",
 	"í": "i", "î": "i", "ï": "i", "ó": "o", "ô": "o", "ö": "o", "ú": "u", "û": "u", "ü": "u"}
+# Keyword lines the engine handles by itself
+const KEYWORD_LINE := "^((Surge|Restricted|Sentinel|Ranged|Guarded|Doomed \\d+|Victory \\d+)\\.\\s*)+$"
 
 static var _cache: Dictionary = {}
 
@@ -15,6 +17,19 @@ static func for_card(definition: CardData) -> CardScript:
 	var script: CardScript = load(path).new() if ResourceLoader.exists(path) else null
 	_cache[definition.name] = script
 	return script
+
+# A card is implemented when its script says so, or when it has no text beyond keywords
+static func is_implemented(definition: CardData) -> bool:
+	var script := for_card(definition)
+	if script != null:
+		return script.is_implemented()
+	if definition.shadow.strip_edges() != "":
+		return false
+	var keyword_line := RegEx.create_from_string(KEYWORD_LINE)
+	for line in definition.text.split("\n", false):
+		if keyword_line.search(line.strip_edges()) == null:
+			return false
+	return true
 
 # "Don't Leave the Path!" -> "dont_leave_the_path.gd", "Éowyn" -> "eowyn.gd"
 static func file_name(card_name: String) -> String:

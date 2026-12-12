@@ -3,12 +3,19 @@ extends RefCounted
 
 # Runs the rules on a GameState. Work is a queue of tasks (Callables) executed in
 # order until one of them asks a player for a decision; submit() resumes it.
+# Tasks scheduled with later() while a task (or an answer callback) runs go right
+# after it, in the order they were scheduled, before anything queued earlier.
 # The engine never waits on time or animation: the presentation listens to
 # `event_emitted` and plays it back at its own pace.
+#
+# The phase rules live in QuestRules (quest, travel, stages), EncounterRules
+# (engagement) and CombatRules; this file holds the task queue, the primitive
+# actions card scripts use, setup, the round structure and playing cards.
 
 signal event_emitted(event: Dictionary)
 
 const STARTING_HAND_SIZE := 6
+const MAX_THREAT := 50
 const MAX_TASKS_PER_RUN := 100000
 
 var state: GameState
@@ -19,8 +26,26 @@ var history: Array = []
 # When true, emitted events are also kept in `events` (used by tests)
 var record_events: bool = false
 var events: Array[Dictionary] = []
+# Deck cards left out because their text is not implemented yet
+var excluded_cards: Array[String] = []
+# Card ids that must not ready in the current refresh phase (see CardScript.before_refresh)
+var keep_exhausted: Dictionary = {}
+
+var quest: QuestRules
+var encounter: EncounterRules
+var combat: CombatRules
 
 var _tasks: Array[Callable] = []
+var _insert_at: int = 0
+var _end_of_phase: Array[Callable] = []
+var _end_of_round: Array[Callable] = []
+var _sources: Array[CardState] = []
+var _sources_dirty: bool = true
+
+func _init() -> void:
+	quest = QuestRules.new(self)
+	encounter = EncounterRules.new(self)
+	combat = CombatRules.new(self)
 
 # ---------------------------------------------------------------- Lifecycle
 
@@ -30,7 +55,7 @@ func start(game_setup: GameSetup) -> void:
 	state.rng.seed = setup.seed
 	for i in setup.decklists.size():
 		state.players.append(PlayerState.new(i))
-	_queue(_setup_game)
+	later(_setup_game)
 	run()
 
 # Answers the pending decision. Returns "" on success or the reason it was refused.
@@ -49,19 +74,23 @@ func submit(player: int, answer: Variant) -> String:
 	var decision := pending
 	pending = null
 	history.append({"player": player, "answer": normalized})
+	_insert_at = 0
 	decision.on_answer.call(normalized)
 	run()
 	return ""
 
 func run() -> void:
 	var count := 0
-	while pending == null and not _tasks.is_empty():
+	while pending == null and not _tasks.is_empty() and not state.game_over:
 		var task: Callable = _tasks.pop_front()
+		_insert_at = 0
 		task.call()
 		count += 1
 		if count > MAX_TASKS_PER_RUN:
 			push_error("GameEngine: too many tasks without a decision, stopping")
-			return
+			break
+	# Tasks scheduled from outside a task (tests, tools) go to the front of the queue
+	_insert_at = 0
 
 func to_save() -> Dictionary:
 	return {"setup": setup.to_dict(), "history": history.duplicate(true)}
@@ -77,14 +106,109 @@ static func from_save(data: Dictionary) -> GameEngine:
 			break
 	return engine
 
+# ---------------------------------------------------------------- Tasks and decisions
+
+# Runs `task` after the current task and whatever it scheduled before
+func later(task: Callable) -> void:
+	_tasks.insert(_insert_at, task)
+	_insert_at += 1
+
+func at_end_of_phase(task: Callable) -> void:
+	_end_of_phase.append(task)
+
+func at_end_of_round(task: Callable) -> void:
+	_end_of_round.append(task)
+
+# Queues a question. Code after this call runs before the answer arrives.
+func ask(decision: Decision) -> void:
+	later(_open.bind(decision))
+
+# Asks `player` to pick between min_count and max_count of `cards`; `callback` gets
+# the chosen CardStates. Skips the question when there is only one possible answer,
+# and skips the callback too when a choice was required but there is nothing to choose.
+func select_cards(player: int, kind: StringName, prompt: String, cards: Array, min_count: int, max_count: int, callback: Callable, context: Dictionary = {}) -> void:
+	if cards.is_empty() and min_count > 0:
+		return
+	min_count = mini(min_count, cards.size())
+	max_count = mini(max_count, cards.size())
+	if max_count == 0 or cards.size() == min_count:
+		var chosen: Array = [] if max_count == 0 else cards.duplicate()
+		later(callback.bind(chosen))
+		return
+	var ids: Array = cards.map(func(card: CardState): return card.id)
+	var decision := Decision.new(Decision.Type.SELECT_CARDS, player, prompt, ids, func(answer: Array):
+		callback.call(answer.map(func(card_id: int): return state.card(card_id))))
+	decision.min_count = min_count
+	decision.max_count = max_count
+	decision.kind = kind
+	decision.context = context
+	ask(decision)
+
+# Asks `player` to pick one of the strings in `options`; skipped when there is only one
+func choose_option(player: int, kind: StringName, prompt: String, options: Array, callback: Callable, context: Dictionary = {}) -> void:
+	if options.size() == 1:
+		later(callback.bind(options[0]))
+		return
+	var decision := Decision.new(Decision.Type.CHOOSE_OPTION, player, prompt, options, callback)
+	decision.kind = kind
+	decision.context = context
+	ask(decision)
+
+# Asks `chooser` to pick a player still in the game; skipped when there is only one
+func choose_player(chooser: int, prompt: String, callback: Callable, candidates: Array = []) -> void:
+	var options: Array = candidates if not candidates.is_empty() else Array(state.turn_order())
+	if options.size() == 1:
+		later(callback.bind(options[0]))
+		return
+	var decision := Decision.new(Decision.Type.CHOOSE_PLAYER, chooser, prompt, options, callback)
+	decision.kind = &"choose_player"
+	ask(decision)
+
+func emit(type: StringName, data: Dictionary = {}) -> void:
+	data["type"] = type
+	if record_events:
+		events.append(data)
+	event_emitted.emit(data)
+
+# A line for the game log, for effects that have no event of their own
+func log(text: String) -> void:
+	emit(&"log", {"text": text})
+
+func _open(decision: Decision) -> void:
+	pending = decision
+	emit(&"decision_requested", {"player": decision.player, "type": decision.type, "kind": decision.kind})
+
 # ---------------------------------------------------------------- Queries
 
+func script_of(card: CardState) -> CardScript:
+	return CardScripts.for_card(card.definition)
+
+# Printed value + modifiers + constant abilities of cards in play, never below 0
 func stat(card: CardState, stat_name: StringName) -> int:
 	var value: int = card.definition.get(stat_name)
 	for modifier in state.modifiers:
 		if modifier.card_id == card.id and modifier.stat == stat_name:
 			value += modifier.amount
+	for source in in_play_with_scripts():
+		value += script_of(source).modify_stat(self, source, card, stat_name)
 	return maxi(value, 0)
+
+func prevents(what: StringName, target: Variant) -> bool:
+	for source in in_play_with_scripts():
+		if script_of(source).prevents(self, source, what, target):
+			return true
+	return false
+
+# Face-up cards in play that have a card script: the ones whose text can be active
+func in_play_with_scripts() -> Array[CardState]:
+	if _sources_dirty:
+		_sources.clear()
+		for card: CardState in state.cards.values():
+			if card.zone in GameState.IN_PLAY_ZONES and not card.face_down and script_of(card) != null:
+				_sources.append(card)
+		_sources.sort_custom(func(a: CardState, b: CardState): return a.id < b.id)
+		_sources_dirty = false
+	return _sources
 
 func staging_threat() -> int:
 	var total := 0
@@ -94,10 +218,9 @@ func staging_threat() -> int:
 
 func committed_willpower() -> int:
 	var total := 0
-	for player in state.players:
-		for card in state.characters(player.index):
-			if card.committed:
-				total += stat(card, &"willpower")
+	for card in state.all_characters():
+		if card.committed:
+			total += stat(card, &"willpower")
 	return total
 
 func find_in_zone(card_name: String, which: GameState.Zone, owner: int = -1) -> CardState:
@@ -105,6 +228,25 @@ func find_in_zone(card_name: String, which: GameState.Zone, owner: int = -1) -> 
 		if card.definition.name == card_name:
 			return card
 	return null
+
+func find_in_play(card_name: String) -> CardState:
+	for card: CardState in state.cards.values():
+		if card.definition.name == card_name and card.zone in GameState.IN_PLAY_ZONES and card.zone != GameState.Zone.SHADOW:
+			return card
+	return null
+
+# Cards a player controls in play: their play area and their attachments anywhere
+func controlled_in_play(player: int) -> Array[CardState]:
+	var result: Array[CardState] = state.zone_cards(GameState.Zone.PLAY_AREA, player)
+	for card in state.zone_cards(GameState.Zone.ATTACHED):
+		if card.controller == player:
+			result.append(card)
+	return result
+
+func ready_characters(player: int) -> Array[CardState]:
+	var result: Array[CardState] = []
+	result.assign(state.characters(player).filter(func(c: CardState): return not c.exhausted))
+	return result
 
 func payers_for(player: int, card: CardState) -> Array[CardState]:
 	var sphere := card.definition.sphere
@@ -120,13 +262,43 @@ func available_resources(player: int, card: CardState) -> int:
 	return total
 
 func can_play(player: int, card: CardState) -> bool:
-	if card.zone != GameState.Zone.HAND or card.owner != player:
+	if card.zone != GameState.Zone.HAND or card.controller != player:
 		return false
-	if not card.is_type("Ally"):
+	var script := script_of(card)
+	var planning := state.phase == GameState.Phase.PLANNING
+	match card.definition.type:
+		"Ally":
+			if not planning:
+				return false
+		"Attachment":
+			if not planning or script == null or script.attach_targets(self, card).is_empty():
+				return false
+		"Event":
+			if script == null:
+				return false
+		_:
+			return false
+	if card.definition.is_unique and find_in_play(card.definition.name) != null:
 		return false
-	if card.definition.is_unique and _unique_in_play(card.definition.name):
+	if script != null and not script.can_play(self, card):
 		return false
-	return available_resources(player, card) >= stat(card, &"cost")
+	var cost := stat(card, &"cost")
+	if card.definition.cost < 0:
+		return true
+	return available_resources(player, card) >= cost
+
+# Every action a player may take in an action window right now
+func legal_actions(player: int) -> Array:
+	var options: Array = [{"type": "pass"}]
+	for card in state.zone_cards(GameState.Zone.HAND, player):
+		if can_play(player, card):
+			options.append({"type": "play", "card": card.id})
+	for card in controlled_in_play(player):
+		var script := script_of(card)
+		if script != null:
+			for action in script.get_actions(self, card):
+				options.append({"type": "activate", "card": card.id, "action": action})
+	return options
 
 # ---------------------------------------------------------------- Actions for card scripts
 
@@ -135,24 +307,70 @@ func create_card(definition: CardData, owner: int, which: GameState.Zone) -> Car
 	state.next_card_id += 1
 	state.cards[card.id] = card
 	card.zone = which
-	state.zone(which, owner).append(card.id)
+	card.controller = owner if which in GameState.PLAYER_ZONES else -1
+	state.zone(which, card.controller).append(card.id)
+	_sources_dirty = true
 	emit(&"card_created", {"card": card.id, "zone": which, "owner": owner})
 	return card
 
-func move_card(card: CardState, to: GameState.Zone, to_top: bool = false) -> void:
+# Moves a card to the end (bottom) of a zone, or to the front (top) with to_top.
+# `player` picks whose zone for player zones; by default the card's owner.
+func move_card(card: CardState, to: GameState.Zone, to_top: bool = false, player: int = -1) -> void:
 	var from := card.zone
-	state.zone(from, _zone_owner(from, card)).erase(card.id)
-	if from == GameState.Zone.PLAY_AREA and to != GameState.Zone.PLAY_AREA:
+	state.zone(from, card.controller).erase(card.id)
+	if from in GameState.IN_PLAY_ZONES and to not in GameState.IN_PLAY_ZONES:
 		_leave_play(card)
+	if to != GameState.Zone.ATTACHED and to != GameState.Zone.SHADOW:
+		card.attached_to = -1
+	if to != GameState.Zone.SHADOW:
+		card.face_down = false
+
+	if to in GameState.PLAYER_ZONES:
+		card.controller = player if player >= 0 else card.owner
+	elif to == GameState.Zone.ATTACHED:
+		if player >= 0:
+			card.controller = player
+		elif card.owner >= 0:
+			card.controller = card.owner
+		else:
+			card.controller = state.card(card.attached_to).controller
+	else:
+		card.controller = -1
 	card.zone = to
-	var target := state.zone(to, _zone_owner(to, card))
+
+	var target := state.zone(to, card.controller if to in GameState.PLAYER_ZONES else -1)
 	if to_top:
 		target.push_front(card.id)
 	else:
 		target.append(card.id)
-	emit(&"card_moved", {"card": card.id, "from": from, "to": to, "owner": card.owner})
+	_sources_dirty = true
+	emit(&"card_moved", {"card": card.id, "from": from, "to": to, "owner": card.owner,
+		"controller": card.controller, "attached_to": card.attached_to, "face_down": card.face_down})
+
+# Player cards go to the top of their owner's discard pile, encounter cards to the encounter discard
+func discard(card: CardState) -> void:
+	if card.owner >= 0:
+		move_card(card, GameState.Zone.DISCARD, true)
+	else:
+		move_card(card, GameState.Zone.ENCOUNTER_DISCARD, true)
+
+func attach(attachment: CardState, host: CardState, controller: int = -1) -> void:
+	attachment.attached_to = host.id
+	move_card(attachment, GameState.Zone.ATTACHED, false, controller)
+	emit(&"card_attached", {"card": attachment.id, "host": host.id})
+
+func put_into_play(card: CardState, player: int) -> void:
+	move_card(card, GameState.Zone.PLAY_AREA, false, player)
+	var script := script_of(card)
+	if script != null:
+		later(script.after_enter_play.bind(self, card))
 
 func draw(player: int, amount: int) -> void:
+	if amount <= 0:
+		return
+	if prevents(&"draw", player):
+		emit(&"draw_prevented", {"player": player})
+		return
 	for i in amount:
 		var deck := state.zone(GameState.Zone.DECK, player)
 		if deck.is_empty():
@@ -184,39 +402,116 @@ func add_resources(card: CardState, amount: int) -> void:
 	card.resources = maxi(card.resources + amount, 0)
 	emit(&"resources_changed", {"card": card.id, "resources": card.resources})
 
+# Pays `amount` from the heroes able to pay for `card`, spreading it as needed
+func pay(player: int, card: CardState, amount: int) -> void:
+	var payment := _auto_payment(player, card, amount)
+	for hero_id in payment:
+		add_resources(state.card(hero_id), -payment[hero_id])
+
 func raise_threat(player: int, amount: int) -> void:
 	var player_state := state.players[player]
+	if player_state.eliminated:
+		return
 	player_state.threat = maxi(player_state.threat + amount, 0)
 	emit(&"threat_changed", {"player": player, "threat": player_state.threat})
+	if player_state.threat >= MAX_THREAT:
+		eliminate(player, "threat reached %d" % MAX_THREAT)
 
+func reduce_threat(player: int, amount: int) -> void:
+	raise_threat(player, -amount)
+
+# Progress on a location explores it when it reaches its quest points; progress on
+# the current quest card can defeat the stage
 func add_progress(card: CardState, amount: int) -> void:
+	if amount <= 0 or card.zone not in GameState.IN_PLAY_ZONES:
+		return
 	card.progress += amount
 	emit(&"progress_changed", {"card": card.id, "progress": card.progress})
+	if card.is_type("Location") and card.progress >= stat(card, &"quest_points"):
+		quest.explore(card)
+	elif card.is_type("Quest") and card == state.current_quest():
+		quest.check_stage_defeated()
+
+func deal_damage(card: CardState, amount: int) -> void:
+	if amount <= 0 or card.zone not in GameState.IN_PLAY_ZONES:
+		return
+	card.damage += amount
+	emit(&"damage_changed", {"card": card.id, "damage": card.damage, "amount": amount})
+	if card.damage >= stat(card, &"hit_points"):
+		destroy(card)
+
+func heal(card: CardState, amount: int) -> void:
+	var healed := mini(amount, card.damage)
+	if healed <= 0:
+		return
+	card.damage -= healed
+	emit(&"damage_changed", {"card": card.id, "damage": card.damage, "amount": -healed})
+
+# Characters go to their owner's discard pile, enemies to the victory display or encounter discard
+func destroy(card: CardState) -> void:
+	var controller := card.controller
+	emit(&"card_destroyed", {"card": card.id})
+	if card.definition.victory_points > 0 and card.owner < 0:
+		move_card(card, GameState.Zone.VICTORY_DISPLAY)
+	else:
+		discard(card)
+	notify_left_play(card)
+	if card.is_type("Hero") and controller >= 0 and state.heroes(controller).is_empty():
+		eliminate(controller, "all heroes were destroyed")
+
+func notify_left_play(gone: CardState) -> void:
+	for source in in_play_with_scripts().duplicate():
+		if source.zone in GameState.IN_PLAY_ZONES:
+			script_of(source).after_card_left_play(self, source, gone)
 
 func add_modifier(card: CardState, stat_name: StringName, amount: int, duration: Modifier.Duration, source: CardState = null) -> void:
 	state.modifiers.append(Modifier.new(card.id, stat_name, amount, duration, -1 if source == null else source.id))
 	emit(&"stats_changed", {"card": card.id})
 
-# Asks `chooser` to pick a player, skipping the question when there is only one
-func choose_player(chooser: int, prompt: String, callback: Callable) -> void:
-	var options: Array = []
-	for player in state.players:
-		options.append(player.index)
-	if options.size() == 1:
-		callback.call(options[0])
+# Offers each player, in turn order, the Response events in their hand that answer `trigger`
+func offer_responses(trigger: StringName, context: Dictionary) -> void:
+	for player in state.turn_order():
+		later(_offer_response.bind(player, trigger, context))
+
+func eliminate(player: int, reason: String) -> void:
+	var player_state := state.players[player]
+	if player_state.eliminated:
 		return
-	request(Decision.new(Decision.Type.CHOOSE_PLAYER, chooser, prompt, options, callback))
+	player_state.eliminated = true
+	emit(&"player_eliminated", {"player": player, "reason": reason})
+	for enemy in state.engaged(player):
+		move_card(enemy, GameState.Zone.STAGING_AREA)
+	for card in state.zone_cards(GameState.Zone.PLAY_AREA, player):
+		move_card(card, GameState.Zone.REMOVED)
+	if state.active_players().is_empty():
+		end_game(GameState.Result.DEFEAT, "Every player was eliminated (%s)" % reason)
+	elif state.first_player == player:
+		_pass_first_player()
 
-func request(decision: Decision) -> void:
-	assert(pending == null, "A decision is already pending")
-	pending = decision
-	emit(&"decision_requested", {"player": decision.player, "type": decision.type})
+func end_game(result: GameState.Result, reason: String) -> void:
+	if state.game_over:
+		return
+	state.result = result
+	state.end_reason = reason
+	_tasks.clear()
+	pending = null
+	emit(&"game_over", {"result": result, "reason": reason, "score": score()})
 
-func emit(type: StringName, data: Dictionary = {}) -> void:
-	data["type"] = type
-	if record_events:
-		events.append(data)
-	event_emitted.emit(data)
+# Official scoring: lower is better
+func score() -> int:
+	var total := 10 * state.round_number
+	for player in state.players:
+		if player.eliminated:
+			continue
+		total += player.threat
+		for hero in state.heroes(player.index):
+			total += hero.damage
+		for card in state.zone_cards(GameState.Zone.DISCARD, player.index):
+			if card.is_type("Hero"):
+				total += card.definition.threat_cost
+	for card in state.zone_cards(GameState.Zone.VICTORY_DISPLAY):
+		total -= card.definition.victory_points
+	return total
 
 # ---------------------------------------------------------------- Setup
 
@@ -229,21 +524,30 @@ func _setup_game() -> void:
 			player.threat += hero.threat_cost
 		emit(&"threat_changed", {"player": player.index, "threat": player.threat})
 		for definition in decklist.cards:
-			create_card(definition, player.index, GameState.Zone.DECK)
+			if _include(definition):
+				create_card(definition, player.index, GameState.Zone.DECK)
 		shuffle(GameState.Zone.DECK, player.index)
 
 	for definition in _encounter_cards(setup.scenario):
-		create_card(definition, -1, GameState.Zone.ENCOUNTER_DECK)
+		if _include(definition):
+			create_card(definition, -1, GameState.Zone.ENCOUNTER_DECK)
 	shuffle(GameState.Zone.ENCOUNTER_DECK)
-	for quest in setup.scenario.quest_cards:
-		create_card(quest, -1, GameState.Zone.QUEST_DECK)
+	for quest_card in setup.scenario.quest_cards:
+		create_card(quest_card, -1, GameState.Zone.QUEST_DECK)
 
 	for player in state.players:
 		draw(player.index, STARTING_HAND_SIZE)
+	for player in state.turn_order():
+		later(_offer_mulligan.bind(player))
+	later(quest.reveal_first_stage)
+	later(_finish_setup)
 
-	_reveal_next_quest()
-	emit(&"setup_finished")
-	_begin_round()
+func _include(definition: CardData) -> bool:
+	if CardScripts.is_implemented(definition):
+		return true
+	if definition.name not in excluded_cards:
+		excluded_cards.append(definition.name)
+	return false
 
 func _encounter_cards(scenario: ScenarioData) -> Array[CardData]:
 	var definitions: Array[CardData] = []
@@ -254,22 +558,27 @@ func _encounter_cards(scenario: ScenarioData) -> Array[CardData]:
 	definitions.sort_custom(func(a: CardData, b: CardData): return a.id < b.id)
 	return definitions
 
-func _reveal_next_quest() -> void:
-	var quest_deck := state.zone(GameState.Zone.QUEST_DECK)
-	if quest_deck.is_empty():
-		return
-	var quest := state.card(quest_deck[0])
-	move_card(quest, GameState.Zone.QUEST)
-	var script := CardScripts.for_card(quest.definition)
-	if script != null:
-		script.setup(self, quest)
+func _offer_mulligan(player: int) -> void:
+	choose_option(player, &"mulligan", "Keep this starting hand or take a mulligan?", ["Keep", "Mulligan"], func(choice: String):
+		if choice != "Mulligan":
+			return
+		for card in state.zone_cards(GameState.Zone.HAND, player):
+			move_card(card, GameState.Zone.DECK)
+		shuffle(GameState.Zone.DECK, player)
+		draw(player, STARTING_HAND_SIZE)
+		emit(&"mulligan", {"player": player})
+	)
 
-# ---------------------------------------------------------------- Turn structure
+func _finish_setup() -> void:
+	emit(&"setup_finished")
+	_begin_round()
+
+# ---------------------------------------------------------------- Round structure
 
 func _begin_round() -> void:
 	state.round_number += 1
 	emit(&"round_started", {"round": state.round_number})
-	_push([_begin_phase.bind(GameState.Phase.RESOURCE)])
+	later(_begin_phase.bind(GameState.Phase.RESOURCE))
 
 func _begin_phase(phase: GameState.Phase) -> void:
 	state.phase = phase
@@ -278,58 +587,77 @@ func _begin_phase(phase: GameState.Phase) -> void:
 	var steps: Array[Callable] = []
 	match phase:
 		GameState.Phase.RESOURCE:
-			steps = [_resource_gain, _action_windows.bind(false)]
+			steps = [_resource_gain, _action_windows]
 		GameState.Phase.PLANNING:
-			steps = [_action_windows.bind(true)]
+			steps = [_action_windows]
 		GameState.Phase.QUEST:
-			steps = [_quest_commit, _action_windows.bind(false), _quest_staging,
-				_action_windows.bind(false), _quest_resolve, _action_windows.bind(false)]
-		GameState.Phase.TRAVEL, GameState.Phase.ENCOUNTER, GameState.Phase.COMBAT:
-			steps = [_action_windows.bind(false)]
+			steps = [quest.commit_characters, _action_windows, quest.staging,
+				_action_windows, quest.resolve, _action_windows]
+		GameState.Phase.TRAVEL:
+			steps = [quest.travel, _action_windows]
+		GameState.Phase.ENCOUNTER:
+			steps = [encounter.optional_engagement, encounter.engagement_checks, _action_windows]
+		GameState.Phase.COMBAT:
+			steps = [combat.deal_shadows, _action_windows, combat.enemy_attacks,
+				_action_windows, combat.player_attacks, _action_windows]
 		GameState.Phase.REFRESH:
-			steps = [_refresh, _action_windows.bind(false)]
-	steps.append(_end_phase.bind(phase))
-	_push(steps)
+			steps = [_refresh, _action_windows]
+	for step in steps:
+		later(step)
+	later(_end_phase.bind(phase))
 
 func _end_phase(phase: GameState.Phase) -> void:
+	var delayed := _end_of_phase
+	_end_of_phase = []
+	for task in delayed:
+		later(task)
+	later(_finish_phase.bind(phase))
+
+func _finish_phase(phase: GameState.Phase) -> void:
+	if phase == GameState.Phase.COMBAT:
+		combat.discard_shadows()
 	_expire_modifiers(Modifier.Duration.END_OF_PHASE)
+	for card: CardState in state.cards.values():
+		card.used_this_phase.clear()
 	emit(&"phase_ended", {"phase": phase})
 	if phase == GameState.Phase.REFRESH:
 		_end_round()
 	else:
-		_push([_begin_phase.bind(phase + 1)])
+		later(_begin_phase.bind(phase + 1))
 
 func _end_round() -> void:
+	var delayed := _end_of_round
+	_end_of_round = []
+	for task in delayed:
+		later(task)
+	for source in in_play_with_scripts().duplicate():
+		later(func():
+			if source.zone in GameState.IN_PLAY_ZONES:
+				script_of(source).end_of_round(self, source))
+	later(_finish_round)
+
+func _finish_round() -> void:
 	_expire_modifiers(Modifier.Duration.END_OF_ROUND)
 	for card: CardState in state.cards.values():
 		card.used_this_round.clear()
 	emit(&"round_ended", {"round": state.round_number})
 	_begin_round()
 
-# Each player in turn order gets a window and keeps acting until they pass.
-func _action_windows(planning: bool) -> void:
-	var windows: Array[Callable] = []
+# Each player in turn gets a window and keeps acting until they pass
+func _action_windows() -> void:
 	for player in state.turn_order():
-		windows.append(_action_window.bind(player, planning))
-	_push(windows)
+		later(_action_window.bind(player))
 
-func _action_window(player: int, planning: bool) -> void:
-	var options: Array = [{"type": "pass"}]
-	if planning:
-		for card in state.zone_cards(GameState.Zone.HAND, player):
-			if can_play(player, card):
-				options.append({"type": "play", "card": card.id})
-	for card in state.zone_cards(GameState.Zone.PLAY_AREA, player):
-		var script := CardScripts.for_card(card.definition)
-		if script != null:
-			for action in script.get_actions(self, card):
-				options.append({"type": "activate", "card": card.id, "action": action})
+func _action_window(player: int) -> void:
+	if state.players[player].eliminated:
+		return
+	var prompt := "Planning: play cards or pass" if state.phase == GameState.Phase.PLANNING else "Take an action or pass"
+	var decision := Decision.new(Decision.Type.ACTION_WINDOW, player, prompt, legal_actions(player),
+		func(answer: Dictionary): _resolve_action(player, answer))
+	decision.kind = &"action_window"
+	ask(decision)
 
-	var prompt := "Planning: play cards or pass" if planning else "Take an action or pass"
-	request(Decision.new(Decision.Type.ACTION_WINDOW, player, prompt, options,
-		func(answer: Dictionary): _resolve_action(player, planning, answer)))
-
-func _resolve_action(player: int, planning: bool, answer: Dictionary) -> void:
+func _resolve_action(player: int, answer: Dictionary) -> void:
 	match answer["type"]:
 		"pass":
 			return
@@ -337,8 +665,9 @@ func _resolve_action(player: int, planning: bool, answer: Dictionary) -> void:
 			_play_card(player, state.card(answer["card"]), answer.get("payment", {}))
 		"activate":
 			var card := state.card(answer["card"])
-			CardScripts.for_card(card.definition).activate(self, card, answer["action"])
-	_push([_action_window.bind(player, planning)])
+			emit(&"card_activated", {"card": card.id, "action": answer["action"]})
+			script_of(card).activate(self, card, answer["action"])
+	later(_action_window.bind(player))
 
 func _validate_extra(decision: Decision, answer: Variant) -> String:
 	if decision.type == Decision.Type.ACTION_WINDOW and answer["type"] == "play" and answer.has("payment"):
@@ -354,23 +683,54 @@ func _resource_gain() -> void:
 		draw(player, 1)
 
 func _play_card(player: int, card: CardState, payment: Dictionary) -> void:
+	var script := script_of(card)
+	match card.definition.type:
+		"Attachment":
+			var on_target := func(chosen: Array):
+				_pay_for(player, card, payment)
+				attach(card, chosen[0], player)
+				emit(&"card_played", {"card": card.id, "player": player})
+			select_cards(player, &"attach_target", "Choose where to attach %s" % card.definition.name,
+				script.attach_targets(self, card), 1, 1, on_target, {"card": card.id})
+		"Event":
+			_pay_for(player, card, payment)
+			_set_aside_while_resolving(card, player)
+			emit(&"card_played", {"card": card.id, "player": player})
+			script.play(self, card)
+			later(_finish_event.bind(card))
+		_:
+			_pay_for(player, card, payment)
+			emit(&"card_played", {"card": card.id, "player": player})
+			put_into_play(card, player)
+
+# An event leaves the hand while it resolves but its text still refers to the
+# player who played it ("your hand", "your discard pile")
+func _set_aside_while_resolving(card: CardState, player: int) -> void:
+	move_card(card, GameState.Zone.SET_ASIDE)
+	card.controller = player
+
+func _finish_event(card: CardState) -> void:
+	if card.zone == GameState.Zone.SET_ASIDE:
+		discard(card)
+
+func _pay_for(player: int, card: CardState, payment: Dictionary) -> void:
+	if card.definition.cost < 0:
+		return
 	if payment.is_empty():
-		payment = _auto_payment(player, card)
+		payment = _auto_payment(player, card, stat(card, &"cost"))
 	for hero_id in payment:
 		add_resources(state.card(hero_id), -payment[hero_id])
-	move_card(card, GameState.Zone.PLAY_AREA)
-	emit(&"card_played", {"card": card.id, "player": player})
 
-func _auto_payment(player: int, card: CardState) -> Dictionary:
+func _auto_payment(player: int, card: CardState, amount: int) -> Dictionary:
 	var payment := {}
-	var remaining := stat(card, &"cost")
+	var remaining := amount
 	for hero in payers_for(player, card):
-		if remaining == 0:
+		if remaining <= 0:
 			break
-		var amount := mini(hero.resources, remaining)
-		if amount > 0:
-			payment[hero.id] = amount
-			remaining -= amount
+		var paid := mini(hero.resources, remaining)
+		if paid > 0:
+			payment[hero.id] = paid
+			remaining -= paid
 	return payment
 
 func _validate_payment(player: int, card: CardState, payment: Dictionary) -> String:
@@ -386,101 +746,80 @@ func _validate_payment(player: int, card: CardState, payment: Dictionary) -> Str
 		return "payment of %d does not match the cost of %s" % [total, card]
 	return ""
 
-func _unique_in_play(card_name: String) -> bool:
-	for player in state.players:
-		if find_in_zone(card_name, GameState.Zone.PLAY_AREA, player.index) != null:
-			return true
-	return false
-
-# ---------------------------------------------------------------- Quest
-
-func _quest_commit() -> void:
-	var commits: Array[Callable] = []
-	for player in state.turn_order():
-		commits.append(_ask_commit.bind(player))
-	_push(commits)
-
-func _ask_commit(player: int) -> void:
-	var options: Array = []
-	for card in state.characters(player):
-		if not card.exhausted:
-			options.append(card.id)
-	request(Decision.new(Decision.Type.SELECT_CARDS, player, "Commit characters to the quest", options,
-		func(ids: Array[int]):
-			for card_id in ids:
-				var card := state.card(card_id)
-				exhaust(card)
-				card.committed = true
-				emit(&"committed_changed", {"card": card_id, "committed": true})))
-
-func _quest_staging() -> void:
-	for player in state.players:
-		_reveal_encounter_card()
-
-func _reveal_encounter_card() -> void:
-	var deck := state.zone(GameState.Zone.ENCOUNTER_DECK)
-	if deck.is_empty():
-		for card_id in state.zone(GameState.Zone.ENCOUNTER_DISCARD).duplicate():
-			move_card(state.card(card_id), GameState.Zone.ENCOUNTER_DECK)
-		shuffle(GameState.Zone.ENCOUNTER_DECK)
-	if deck.is_empty():
+func _offer_response(player: int, trigger: StringName, context: Dictionary) -> void:
+	if context.get("cancelled", false) or state.players[player].eliminated:
 		return
-	var card := state.card(deck[0])
-	emit(&"encounter_revealed", {"card": card.id})
-	if card.is_type("Enemy") or card.is_type("Location"):
-		move_card(card, GameState.Zone.STAGING_AREA)
-	else:
-		move_card(card, GameState.Zone.ENCOUNTER_DISCARD)
-
-func _quest_resolve() -> void:
-	var willpower := committed_willpower()
-	var threat := staging_threat()
-	var difference := willpower - threat
-	if difference > 0:
-		var quest := state.current_quest()
-		add_progress(quest, mini(difference, quest.definition.quest_points - quest.progress))
-	elif difference < 0:
-		for player in state.players:
-			raise_threat(player.index, -difference)
-	emit(&"quest_resolved", {"willpower": willpower, "threat": threat})
-
-	for card: CardState in state.cards.values():
-		if card.committed:
-			card.committed = false
-			emit(&"committed_changed", {"card": card.id, "committed": false})
+	var by_label := {}
+	var options: Array = ["Pass"]
+	for card in state.zone_cards(GameState.Zone.HAND, player):
+		var script := script_of(card)
+		if script == null or not script.responds_to(self, card, trigger, context):
+			continue
+		if available_resources(player, card) < stat(card, &"cost"):
+			continue
+		var label := "Play %s" % card.definition.name
+		if not by_label.has(label):
+			by_label[label] = card
+			options.append(label)
+	if by_label.is_empty():
+		return
+	var source: CardState = context["card"]
+	var prompt := "%s: play a response?" % source.definition.name
+	var on_choice := func(choice: String):
+		if choice == "Pass":
+			return
+		var card: CardState = by_label[choice]
+		_pay_for(player, card, {})
+		_set_aside_while_resolving(card, player)
+		emit(&"card_played", {"card": card.id, "player": player})
+		script_of(card).respond(self, card, context)
+		later(_finish_event.bind(card))
+	choose_option(player, &"response", prompt, options, on_choice, {"trigger": trigger, "card": source.id})
 
 # ---------------------------------------------------------------- Refresh
 
 func _refresh() -> void:
-	for player in state.players:
-		for card in state.zone_cards(GameState.Zone.PLAY_AREA, player.index):
-			ready_card(card)
-	for player in state.players:
-		raise_threat(player.index, 1)
-	state.first_player = (state.first_player + 1) % state.players.size()
+	keep_exhausted.clear()
+	for source in in_play_with_scripts().duplicate():
+		later(script_of(source).before_refresh.bind(self, source))
+	later(_ready_and_raise_threat)
+
+func _ready_and_raise_threat() -> void:
+	for player in state.turn_order():
+		for card in controlled_in_play(player):
+			if not keep_exhausted.has(card.id):
+				ready_card(card)
+	keep_exhausted.clear()
+	for player in state.turn_order():
+		raise_threat(player, 1)
+	_pass_first_player()
+
+func _pass_first_player() -> void:
+	for i in range(1, state.players.size() + 1):
+		var next := (state.first_player + i) % state.players.size()
+		if not state.players[next].eliminated:
+			state.first_player = next
+			emit(&"first_player_changed", {"player": next})
+			return
 
 # ---------------------------------------------------------------- Internals
-
-func _queue(task: Callable) -> void:
-	_tasks.append(task)
-
-# Runs `tasks` next, in order, before anything already queued
-func _push(tasks: Array[Callable]) -> void:
-	for i in range(tasks.size() - 1, -1, -1):
-		_tasks.push_front(tasks[i])
-
-func _zone_owner(which: GameState.Zone, card: CardState) -> int:
-	return card.owner if which in GameState.PLAYER_ZONES else -1
 
 func _leave_play(card: CardState) -> void:
 	card.exhausted = false
 	card.damage = 0
 	card.resources = 0
+	card.progress = 0
 	card.committed = false
+	card.used_this_round.clear()
+	card.used_this_phase.clear()
 	var before := state.modifiers.size()
 	state.modifiers = state.modifiers.filter(func(m: Modifier): return m.card_id != card.id)
 	if state.modifiers.size() != before:
 		emit(&"stats_changed", {"card": card.id})
+	for attachment in state.attachments(card.id):
+		discard(attachment)
+	for shadow in state.shadow_cards(card.id):
+		discard(shadow)
 
 func _expire_modifiers(duration: Modifier.Duration) -> void:
 	var changed := {}

@@ -3,11 +3,30 @@ extends RefCounted
 
 # Base class for card text. One script per card with non-trivial text lives in
 # cards/scripts/<card_name>.gd (see CardScripts.file_name()). Override only the
-# hooks the card uses.
+# hooks the card uses; every hook gets the engine and the card the text is on.
+#
+# Effects that ask players something go through engine.select_cards(),
+# engine.choose_option() or engine.choose_player(), which take a callback. Those
+# questions are queued, so code written after them runs *before* the answer: put
+# what depends on the answer in the callback, or schedule it with engine.later().
 
-# Quest cards: side A setup instructions
-func setup(_engine: GameEngine, _card: CardState) -> void:
+# False while the text is only partly implemented: the card is then left out of decks
+func is_implemented() -> bool:
+	return true
+
+# ------------------------------------------------------------ Player cards
+
+# Extra condition to play the card from hand, on top of cost and timing
+func can_play(_engine: GameEngine, _card: CardState) -> bool:
+	return true
+
+# Events: the effect, after the cost was paid
+func play(_engine: GameEngine, _card: CardState) -> void:
 	pass
+
+# Attachments: the cards it can be attached to
+func attach_targets(_engine: GameEngine, _card: CardState) -> Array[CardState]:
+	return []
 
 # Names of the Action abilities the card can use right now; empty if none
 func get_actions(_engine: GameEngine, _card: CardState) -> PackedStringArray:
@@ -15,3 +34,79 @@ func get_actions(_engine: GameEngine, _card: CardState) -> PackedStringArray:
 
 func activate(_engine: GameEngine, _card: CardState, _action: String) -> void:
 	pass
+
+# Events with a Response played from hand: whether `trigger` (with its context) can
+# be answered by this card, and the effect. Triggers: &"when_revealed", &"shadow"
+func responds_to(_engine: GameEngine, _card: CardState, _trigger: StringName, _context: Dictionary) -> bool:
+	return false
+
+func respond(_engine: GameEngine, _card: CardState, _context: Dictionary) -> void:
+	pass
+
+func after_enter_play(_engine: GameEngine, _card: CardState) -> void:
+	pass
+
+func after_committed(_engine: GameEngine, _card: CardState) -> void:
+	pass
+
+# ------------------------------------------------------------ Encounter and quest cards
+
+# Quest cards: side A setup instructions
+func setup(_engine: GameEngine, _card: CardState) -> void:
+	pass
+
+# Encounter cards when revealed, quest cards when their side B is revealed
+func when_revealed(_engine: GameEngine, _card: CardState) -> void:
+	pass
+
+# `attack` holds "enemy", "player", "defender" (CardState or null) and "undefended"
+func shadow(_engine: GameEngine, _card: CardState, _attack: Dictionary) -> void:
+	pass
+
+# Locations: whether the travel cost can be paid, and paying it
+func can_travel(_engine: GameEngine, _card: CardState) -> bool:
+	return true
+
+func pay_travel_cost(_engine: GameEngine, _card: CardState) -> void:
+	pass
+
+func after_travel(_engine: GameEngine, _card: CardState) -> void:
+	pass
+
+func after_explored(_engine: GameEngine, _card: CardState) -> void:
+	pass
+
+func after_engaged(_engine: GameEngine, _card: CardState, _player: int) -> void:
+	pass
+
+func when_attacks(_engine: GameEngine, _card: CardState, _attack: Dictionary) -> void:
+	pass
+
+func after_attacks(_engine: GameEngine, _card: CardState, _attack: Dictionary) -> void:
+	pass
+
+# Quest cards: return true when the card handled what comes after its defeat
+func on_defeated(_engine: GameEngine, _card: CardState) -> bool:
+	return false
+
+# ------------------------------------------------------------ Any card in play
+
+func end_of_round(_engine: GameEngine, _card: CardState) -> void:
+	pass
+
+# Runs before cards ready in the refresh phase; add ids to engine.keep_exhausted
+func before_refresh(_engine: GameEngine, _card: CardState) -> void:
+	pass
+
+# Called for every card in play after any card is destroyed or explored
+func after_card_left_play(_engine: GameEngine, _card: CardState, _gone: CardState) -> void:
+	pass
+
+# Constant abilities. Added to `target`'s `stat` while this card is in play
+func modify_stat(_engine: GameEngine, _card: CardState, _target: CardState, _stat: StringName) -> int:
+	return 0
+
+# Constant abilities that forbid something: &"draw" (target is a player index),
+# &"attack" (an enemy), &"defeat_stage" (a quest card)
+func prevents(_engine: GameEngine, _card: CardState, _what: StringName, _target: Variant) -> bool:
+	return false

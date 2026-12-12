@@ -17,7 +17,7 @@ func _initialize() -> void:
 
 	var count := 0
 	for entry: Dictionary in entries:
-		save_card(build_card(entry, extras["victory_points"]))
+		save_card(build_card(entry, extras["victory_points"], extras.get("text", {})))
 		count += 1
 
 	var quest_ids: Array[int] = []
@@ -30,10 +30,10 @@ func _initialize() -> void:
 	print("Generated %d cards" % count)
 	quit()
 
-func build_card(entry: Dictionary, victory_points: Dictionary) -> CardData:
+func build_card(entry: Dictionary, victory_points: Dictionary, texts: Dictionary) -> CardData:
 	var card := CardData.new()
 	var type: String = entry["type"]
-	var text := clean_text(entry.get("text", ""))
+	var text := clean_text(texts.get(entry["name"], entry.get("text", "")))
 
 	card.name = entry["name"]
 	card.set_ = SET_NAME
