@@ -48,6 +48,16 @@ Criadas por `Card.create(data, zone, scenario, player)`, nunca instanciadas dire
 
 1. `board` · 2. `cards` · 3. `tokens` · 4. `drop_to_play` · 5. `dragging_surface`
 
+## Setup local
+
+As texturas 4K do tabuleiro (`assets/textures/floor_tiles_4k/`) ficam **fora do git** por causa do tamanho (~47 MB). Os `.png.import` são versionados, os `.png` não. Para ter o relevo do tabuleiro, copie os dois PNGs de `~/GameDev/Assets/Textures/floor_tiles_4k/`:
+
+```
+cp ~/GameDev/Assets/Textures/floor_tiles_4k/floor_tiles_06_{nor_gl,rough}_4k.png assets/textures/floor_tiles_4k/
+```
+
+Sem eles o jogo roda, mas o `board.tscn` acusa textura faltando e o tabuleiro fica sem normal/roughness map.
+
 ## Regras do jogo
 
 `rules/` tem o rulebook oficial em PDF e **`rules/RULES.md`**, um resumo consultável com as 7 fases, glossário e um mapa de regra → código com as divergências conhecidas. Consulte antes de mexer em lógica de fase, combate ou ameaça.

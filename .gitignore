@@ -13,3 +13,8 @@ export_presets.cfg
 .mono/
 data_*/
 mono_crash.*.json
+
+# Texturas 4K do tabuleiro: ~47 MB, pesadas demais para versionar.
+# Origem: ~/GameDev/Assets/Textures/floor_tiles_4k/
+# Copie os .png e os .png.import de lá para restaurar o relevo do tabuleiro.
+assets/textures/floor_tiles_4k/*.png
