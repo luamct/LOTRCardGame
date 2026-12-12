@@ -34,10 +34,18 @@ var base_position: Vector3
 var transform_at_hand: Transform3D
 var rotation_at_rest: int = 0
 
+# Cards tucked under this one: attachments stick out at the top, shadow cards at the bottom
+var attachments: Array[Card] = []
+var shadows: Array[Card] = []
+var host: Card
+
+var _tokens: Dictionary = {}
+
 var dragging_offset: Vector3
 var inside_drop_area: bool = false
 var is_mouse_hovering: bool = false
 var exhausted: bool = false
+var face_down: bool = false
 
 # Interaction state of the node
 enum State {
@@ -187,7 +195,127 @@ func set_selected(on: bool):
 	highlight_mesh.visible = on
 
 func set_face_down(on: bool):
-	rotation_degrees.z = 180 if on else 0
+	face_down = on
+	create_tween().tween_property(self, "rotation_degrees:z", 180.0 if on else 0.0, 0.2)
 
 func get_texture() -> CompressedTexture2D:
 	return front_material.albedo_texture
+
+func show_side_b():
+	if back_material == null:
+		return
+	var tween := create_tween()
+	tween.tween_property(mesh, "scale:x", 0.0, 0.15)
+	tween.tween_callback(func(): front_material.albedo_texture = back_material.albedo_texture)
+	tween.tween_property(mesh, "scale:x", 0.5, 0.15)
+
+# ---------------------------------------------------------------- Tokens
+
+const TOKEN_COLORS := {
+	&"damage": Color(0.75, 0.1, 0.08),
+	&"progress": Color(0.85, 0.65, 0.15),
+}
+const TOKEN_POSITIONS := {
+	&"damage": Vector3(-1.3, 0.12, -0.6),
+	&"progress": Vector3(1.3, 0.12, -0.6),
+}
+
+func set_damage(amount: int):
+	_set_token(&"damage", amount)
+
+func set_progress(amount: int):
+	_set_token(&"progress", amount)
+
+func clear_tokens():
+	for kind in _tokens.keys():
+		_set_token(kind, 0)
+	set_resources(0)
+
+# A flat disc with a number, counter-rotated so it reads upright on quest cards
+func _set_token(kind: StringName, amount: int):
+	var token: Node3D = _tokens.get(kind)
+	if amount <= 0:
+		if token != null:
+			token.visible = false
+		return
+	if token == null:
+		token = _make_token(TOKEN_COLORS[kind])
+		token.position = TOKEN_POSITIONS[kind]
+		if rotation_at_rest != 0:
+			token.position = token.position.rotated(Vector3.UP, deg_to_rad(-rotation_at_rest))
+			token.rotation_degrees.y = -rotation_at_rest
+		add_child(token)
+		_tokens[kind] = token
+	token.visible = true
+	token.get_node("Label").text = str(amount)
+
+static func _make_token(color: Color) -> Node3D:
+	var token := Node3D.new()
+	var disc := MeshInstance3D.new()
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 0.75
+	cylinder.bottom_radius = 0.75
+	cylinder.height = 0.08
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.6
+	cylinder.material = material
+	disc.mesh = cylinder
+	token.add_child(disc)
+	var label := Label3D.new()
+	label.name = "Label"
+	label.font_size = 96
+	label.pixel_size = 0.01
+	label.outline_size = 18
+	label.modulate = Color.WHITE
+	label.outline_modulate = Color(0, 0, 0, 0.8)
+	label.rotation_degrees.x = -90
+	label.position.y = 0.06
+	token.add_child(label)
+	return token
+
+# ---------------------------------------------------------------- Cards under this one
+
+const ATTACHMENT_OFFSET := 1.7
+const SHADOW_OFFSET := 2.2
+const UNDER_DEPTH := 0.03
+
+func add_attachment(card: Card):
+	card.host = self
+	attachments.append(card)
+	_tuck(card)
+	_layout_under()
+
+func add_shadow(card: Card):
+	card.host = self
+	shadows.append(card)
+	_tuck(card)
+	_layout_under()
+
+func remove_from_host():
+	if host == null:
+		return
+	host.attachments.erase(self)
+	host.shadows.erase(self)
+	host._layout_under()
+	host = null
+
+func _tuck(card: Card):
+	if card.get_parent():
+		card.reparent(self, true)
+	else:
+		add_child(card)
+	card.zone = Zone.BATTLEFIELD
+	card.state = State.REST
+
+func _layout_under():
+	for i in attachments.size():
+		var card := attachments[i]
+		var tween := card.create_tween().set_parallel(true)
+		tween.tween_property(card, "position", Vector3(0, -UNDER_DEPTH * (i + 1), -ATTACHMENT_OFFSET * (i + 1)), 0.3)
+		tween.tween_property(card, "rotation_degrees", Vector3(0, card.rest_rotation_y(), 0), 0.3)
+	for i in shadows.size():
+		var card := shadows[i]
+		var tween := card.create_tween().set_parallel(true)
+		tween.tween_property(card, "position", Vector3(1.0 * i, -UNDER_DEPTH * (i + 1), SHADOW_OFFSET * (i + 1)), 0.3)
+		tween.tween_property(card, "rotation_degrees", Vector3(0, 0, 180 if card.face_down else 0), 0.3)

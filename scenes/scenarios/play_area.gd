@@ -68,15 +68,18 @@ func reposition_cards():
 
 	var card_width: float = cards[0].width
 	var card_height: float = cards[0].height
-	var card_spacing: float = card_width * spacing
+	var step: float = card_width * (1 + spacing)
+	# Squeeze the row when it would not fit in the area
+	if cards.size() > 1 and card_width + step * (cards.size() - 1) > size.x:
+		step = maxf((size.x - card_width) / (cards.size() - 1), card_width * 0.3)
 	for i in cards.size():
 		var card: Card = cards[i]
 
 		var secs = 0.3
 		var tween: Tween = get_tree().create_tween().set_parallel(true)
 		var pos: Vector3 = Vector3(
-			card_width/2 + i * (card_width + card_spacing),
-			0,
+			card_width/2 + i * step,
+			0.01 * i,
 			card_height/2)
 		tween.tween_property(card, "position", pos, secs)
 		tween.tween_property(card, "rotation_degrees", Vector3(0, card.rest_rotation_y(), 0), secs)

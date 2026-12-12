@@ -6,9 +6,12 @@ extends Node3D
 # into UI and the player's clicks and drags into answers.
 
 const SAVE_PATH := "user://last_game.save"
-# Pause after an event, so each step of the round can be seen
+const LOCAL_PLAYER := 0
+# Pauses after events, so each step of the round can be followed
 const PHASE_PAUSE := 0.4
-const REVEAL_PAUSE := 0.5
+const REVEAL_PAUSE := 0.6
+const ATTACK_PAUSE := 0.6
+const SHORT_PAUSE := 0.3
 
 @export var scenario_data: ScenarioData
 # 0 picks a random seed; set one to replay a specific game
@@ -19,6 +22,8 @@ const REVEAL_PAUSE := 0.5
 @onready var quests_area: Marker3D = $QuestsArea
 @onready var ui: ScenarioUI = $UI
 @onready var staging_area: PlayArea = $StagingArea
+@onready var engaged_area: PlayArea = $EngagedArea
+@onready var active_location_area: PlayArea = $ActiveLocationArea
 @onready var instructions_label: Label = %InstructionsLabel
 @onready var interaction_button: Button = %PassButton
 
@@ -31,15 +36,14 @@ var _busy_until: float = 0.0
 var _decision: Decision
 var _selected: Array[int] = []
 var _encounter_discard: Node3D
+var _offstage: Node3D
 
 func _ready():
 	interaction_button.button_down.connect(on_interaction_button_down)
 	interaction_button.visible = false
 
-	_encounter_discard = Node3D.new()
-	_encounter_discard.name = "EncounterDiscard"
-	add_child(_encounter_discard)
-	_encounter_discard.position = encounter_deck.position + Vector3(-6, 0, 0)
+	_encounter_discard = _pile("EncounterDiscard", encounter_deck.position + Vector3(-6, 0, 0))
+	_offstage = _pile("Offstage", Vector3(0, -5, 0))
 
 	if seed == 0:
 		seed = randi()
@@ -48,6 +52,15 @@ func _ready():
 	engine.event_emitted.connect(func(event: Dictionary): _events.append(event))
 	var decklists: Array[DeckList] = [player.decklist]
 	engine.start(GameSetup.new(seed, scenario_data, decklists))
+	for card_name in engine.excluded_cards:
+		ui.add_log("[color=#888]Left out (not implemented): %s[/color]" % card_name)
+
+func _pile(pile_name: String, at: Vector3) -> Node3D:
+	var pile := Node3D.new()
+	pile.name = pile_name
+	add_child(pile)
+	pile.position = at
+	return pile
 
 func _process(delta):
 	_clock += delta
@@ -69,43 +82,70 @@ func _save_game():
 # ---------------------------------------------------------------- Events
 
 # Shows one engine event. Returns how long to wait before the next one.
+# Handlers read the event, not the state: the state is already ahead of the table.
 func _apply_event(event: Dictionary) -> float:
+	var line := GameLog.describe(engine.state, event)
+	if line != "":
+		ui.add_log(line)
 	match event["type"]:
 		&"card_created":
 			_create_card_node(event)
 		&"card_moved":
-			return _move_card_node(cards[event["card"]], event["from"], event["to"])
+			return _move_card_node(cards[event["card"]], event)
 		&"card_exhausted":
 			cards[event["card"]].set_exhausted(event["exhausted"])
 		&"resources_changed":
 			cards[event["card"]].set_resources(event["resources"])
+		&"damage_changed":
+			cards[event["card"]].set_damage(event["damage"])
+			return SHORT_PAUSE if event["amount"] > 0 else 0.0
+		&"progress_changed":
+			cards[event["card"]].set_progress(event["progress"])
 		&"threat_changed":
-			player.set_threat(event["threat"])
+			if event["player"] == LOCAL_PLAYER:
+				player.set_threat(event["threat"])
 		&"committed_changed":
 			cards[event["card"]].set_selected(event["committed"])
-		&"progress_changed":
-			print("Quest progress: %d/%d" % [event["progress"], cards[event["card"]].data.quest_points])
+		&"round_started":
+			ui.set_round(event["round"])
 		&"phase_started":
 			_show_phase(event["phase"])
 			return PHASE_PAUSE
-		&"encounter_revealed":
+		&"encounter_revealed", &"traveled", &"location_explored", &"stage_defeated":
 			return REVEAL_PAUSE
+		&"quest_flipped":
+			cards[event["card"]].show_side_b()
+			return REVEAL_PAUSE
+		&"shadow_revealed":
+			cards[event["card"]].set_face_down(false)
+			return REVEAL_PAUSE
+		&"enemy_attacks", &"player_attack":
+			return ATTACK_PAUSE
+		&"card_destroyed", &"enemy_engaged":
+			return SHORT_PAUSE
 		&"quest_resolved":
 			ui.set_willpower(event["willpower"])
 			ui.set_questing_threat(event["threat"])
 			return PHASE_PAUSE
+		&"game_over":
+			_clear_prompt()
+			ui.hide_options()
+			ui.hide_picker()
+			ui.show_game_over(event["result"] == GameState.Result.VICTORY, event["reason"], event["score"], engine.state.round_number)
 		&"decision_requested":
 			_show_decision(engine.pending)
 	return 0.0
 
 func _create_card_node(event: Dictionary):
 	var card_state := engine.state.card(event["card"])
-	var owner_view: Player = player if card_state.owner == 0 else null
+	var owner_view: Player = player if card_state.owner == LOCAL_PLAYER else null
 	var card := Card.create(card_state.id, card_state.definition, owner_view)
 	cards[card_state.id] = card
-	_attach(card, event["zone"])
+	_place(card, event["zone"], {"card": card_state.id, "controller": card_state.controller, "attached_to": -1, "face_down": false})
 
-func _move_card_node(card: Card, from: GameState.Zone, to: GameState.Zone) -> float:
+func _move_card_node(card: Card, event: Dictionary) -> float:
+	var from: GameState.Zone = event["from"]
+	var to: GameState.Zone = event["to"]
 	match from:
 		GameState.Zone.HAND:
 			player.remove_from_hand(card)
@@ -113,13 +153,22 @@ func _move_card_node(card: Card, from: GameState.Zone, to: GameState.Zone) -> fl
 			player.area_for(card).remove_card(card)
 		GameState.Zone.STAGING_AREA:
 			staging_area.remove_card(card)
-		GameState.Zone.QUEST_DECK:
-			card.visible = true
-	if card.exhausted and to != GameState.Zone.PLAY_AREA:
+		GameState.Zone.ENGAGED:
+			engaged_area.remove_card(card)
+		GameState.Zone.ACTIVE_LOCATION:
+			active_location_area.remove_card(card)
+		GameState.Zone.ATTACHED, GameState.Zone.SHADOW:
+			card.remove_from_host()
+	if from in GameState.IN_PLAY_ZONES and to not in GameState.IN_PLAY_ZONES:
+		card.clear_tokens()
+		card.set_selected(false)
 		card.exhausted = false
-	return _attach(card, to)
+		card.face_down = false
+	return _place(card, to, event)
 
-func _attach(card: Card, zone: GameState.Zone) -> float:
+# Puts a card node where `zone` is shown on the table
+func _place(card: Card, zone: GameState.Zone, event: Dictionary) -> float:
+	card.visible = true
 	match zone:
 		GameState.Zone.DECK:
 			card.zone = Card.Zone.DECK
@@ -134,28 +183,43 @@ func _attach(card: Card, zone: GameState.Zone) -> float:
 			card.zone = Card.Zone.DECK
 			encounter_deck.add_card(card)
 		GameState.Zone.ENCOUNTER_DISCARD:
-			_reparent(card, _encounter_discard)
-			card.zone = Card.Zone.DISCARD
-			var tween := create_tween().set_parallel(true)
-			tween.tween_property(card, "position", Vector3(0, 0.02 * _encounter_discard.get_child_count(), 0), 0.3)
-			tween.tween_property(card, "rotation_degrees", Vector3.ZERO, 0.3)
+			_to_pile(card, _encounter_discard)
 		GameState.Zone.STAGING_AREA:
 			staging_area.add_card(card)
+		GameState.Zone.ENGAGED:
+			if event["controller"] != LOCAL_PLAYER:
+				return _hide(card)
+			engaged_area.add_card(card)
+		GameState.Zone.ACTIVE_LOCATION:
+			active_location_area.add_card(card)
+		GameState.Zone.ATTACHED:
+			cards[event["attached_to"]].add_attachment(card)
+		GameState.Zone.SHADOW:
+			card.face_down = event["face_down"]
+			cards[event["attached_to"]].add_shadow(card)
 		GameState.Zone.QUEST:
 			_reparent(card, quests_area)
 			card.zone = Card.Zone.BATTLEFIELD
-			card.visible = true
 			var tween := create_tween().set_parallel(true)
 			tween.tween_property(card, "position", Vector3.ZERO, 0.3)
 			tween.tween_property(card, "rotation_degrees", Vector3(0, card.rotation_at_rest, 0), 0.3)
-		GameState.Zone.QUEST_DECK:
-			_reparent(card, quests_area)
-			card.visible = false
 		_:
-			push_warning("No view for zone %s yet" % GameState.Zone.keys()[zone])
-			_reparent(card, self)
-			card.visible = false
+			# Quest deck, set aside, removed, victory display: not shown on the table
+			return _hide(card)
 	return 0.0
+
+func _hide(card: Card) -> float:
+	_reparent(card, _offstage)
+	card.zone = Card.Zone.DISCARD
+	card.visible = false
+	return 0.0
+
+func _to_pile(card: Card, pile: Node3D):
+	_reparent(card, pile)
+	card.zone = Card.Zone.DISCARD
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(card, "position", Vector3(0, 0.02 * pile.get_child_count(), 0), 0.3)
+	tween.tween_property(card, "rotation_degrees", Vector3.ZERO, 0.3)
 
 func _reparent(card: Card, parent: Node):
 	if card.get_parent():
@@ -175,37 +239,63 @@ func _show_phase(phase: GameState.Phase):
 # ---------------------------------------------------------------- Decisions (local controller)
 
 func _show_decision(decision: Decision):
-	if decision == null or decision.player != 0:
+	if decision == null or decision.player != LOCAL_PLAYER or engine.state.game_over:
 		return
-
-	# Nothing to choose: pass right away
-	if decision.type == Decision.Type.ACTION_WINDOW and decision.options.size() == 1:
-		_answer({"type": "pass"})
-		return
-	if decision.type == Decision.Type.CHOOSE_PLAYER:
-		_answer(decision.options[0])
-		return
-
-	_decision = decision
-	instructions_label.text = decision.prompt
-	interaction_button.visible = true
 	match decision.type:
 		Decision.Type.ACTION_WINDOW:
-			interaction_button.text = "PASS"
+			# Nothing to do but pass: answer right away
+			if decision.options.size() == 1:
+				_answer({"type": "pass"})
+				return
+			_ask_on_table(decision, "PASS")
 		Decision.Type.SELECT_CARDS:
-			interaction_button.text = "CONFIRM"
-			_selected.clear()
-			ui.set_questing_threat(engine.staging_threat())
-			ui.set_willpower(0)
+			if decision.options.all(_is_on_table):
+				_ask_on_table(decision, "CONFIRM" if decision.min_count > 0 else "NONE")
+				if decision.kind == &"commit":
+					ui.set_questing_threat(engine.staging_threat())
+					ui.set_willpower(0)
+			else:
+				_show_picker(decision)
+		Decision.Type.CHOOSE_OPTION:
+			ui.show_options(decision.prompt, decision.options, func(option: String): _answer(option))
+		Decision.Type.CHOOSE_PLAYER:
+			_answer(decision.options[0])
 
-func _answer(answer: Variant) -> bool:
-	var decision := engine.pending
+func _ask_on_table(decision: Decision, button_text: String):
+	_decision = decision
+	_selected.clear()
+	instructions_label.text = decision.prompt
+	instructions_label.get_parent().get_parent().visible = true
+	interaction_button.text = button_text
+	interaction_button.visible = true
+	if decision.type == Decision.Type.SELECT_CARDS:
+		for card_id in decision.options:
+			cards[card_id].set_selected(false)
+
+func _is_on_table(card_id: int) -> bool:
+	var zone := engine.state.card(card_id).zone
+	return zone in GameState.IN_PLAY_ZONES and zone != GameState.Zone.SHADOW
+
+func _show_picker(decision: Decision):
+	var entries := []
+	for card_id: int in decision.options:
+		var definition := engine.state.card(card_id).definition
+		entries.append({"id": card_id, "texture": Card.get_card_art_texture(definition), "name": definition.name})
+	ui.show_picker(decision.prompt, entries, decision.min_count, decision.max_count, func(selected: Array): _answer(selected))
+
+func _clear_prompt():
 	_decision = null
 	interaction_button.visible = false
 	instructions_label.text = ""
+	instructions_label.get_parent().get_parent().visible = false
+
+func _answer(answer: Variant) -> bool:
+	var decision := engine.pending
+	_clear_prompt()
 	var error := engine.submit(decision.player, answer)
 	if error != "":
 		push_warning(error)
+		ui.add_log("[color=#e66]%s[/color]" % error)
 		_show_decision(engine.pending)
 		return false
 	return true
@@ -219,7 +309,7 @@ func on_interaction_button_down():
 		Decision.Type.SELECT_CARDS:
 			var selected := _selected.duplicate()
 			for card_id in selected:
-				cards[card_id].set_selected(false)
+				cards[card_id].set_selected(engine.state.card(card_id).committed)
 			_selected.clear()
 			_answer(selected)
 
@@ -233,17 +323,29 @@ func on_card_clicked(card: Card):
 			if card.card_id in _selected:
 				_selected.erase(card.card_id)
 			else:
+				if _decision.max_count == 1 and not _selected.is_empty():
+					cards[_selected[0]].set_selected(false)
+					_selected.clear()
 				_selected.append(card.card_id)
 			card.set_selected(card.card_id in _selected)
-			var willpower := 0
-			for card_id in _selected:
-				willpower += engine.stat(engine.state.card(card_id), &"willpower")
-			ui.set_willpower(willpower)
+			interaction_button.text = "CONFIRM" if not _selected.is_empty() or _decision.min_count > 0 else "NONE"
+			if _decision.kind == &"commit":
+				var willpower := 0
+				for card_id in _selected:
+					willpower += engine.stat(engine.state.card(card_id), &"willpower")
+				ui.set_willpower(willpower)
 		Decision.Type.ACTION_WINDOW:
-			for option: Dictionary in _decision.options:
-				if option["type"] == "activate" and option["card"] == card.card_id:
-					_answer(option)
-					return
+			var actions := _decision.options.filter(func(option: Dictionary):
+				return option["type"] == "activate" and option["card"] == card.card_id)
+			if actions.size() == 1:
+				_answer(actions[0])
+			elif actions.size() > 1:
+				var names: Array = actions.map(func(option: Dictionary): return option["action"])
+				names.append("Cancel")
+				ui.show_options("%s: which ability?" % card.data.name, names, func(choice: String):
+					for option: Dictionary in actions:
+						if option["action"] == choice:
+							_answer(option))
 
 func on_card_dropped_to_play(card: Card):
 	if _decision == null or _decision.type != Decision.Type.ACTION_WINDOW:
