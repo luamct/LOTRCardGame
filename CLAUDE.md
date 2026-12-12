@@ -4,6 +4,8 @@ Implementação digital de **The Lord of the Rings: The Card Game** (LCG coopera
 
 Cena principal: `res://scenes/scenarios/scenario.tscn`.
 
+**Plano de desenvolvimento em [PLAN.md](PLAN.md)**: milestones, critérios de pronto, princípios de arquitetura e bugs conhecidos. Consulte antes de começar um trabalho e marque os checkboxes ao concluir.
+
 ## Autoloads
 
 | Nome | Caminho | Função |
@@ -84,10 +86,9 @@ Os scans são versionados: ~480 MB em `assets/`, e o `.git` também passa de 480
 | Travel / Encounter / Combat | `pass` — só avançam de fase |
 | Refresh | endireita as cartas; falta reduzir ameaça e comprar carta |
 
-Não implementado ainda: dano e morte de personagens; progresso de missão (é calculado mas não aplicado, e o deck não vira para o lado B); a maioria dos efeitos no `AbilityController` e em `Card.apply_stats_effect()` é `pass` — só `QUEST_STAT` funciona.
+Não implementado ainda: dano e morte de personagens; avanço de estágio da missão (o progresso é contado em `current_quest_progress` até os quest points do lado B, mas o estágio não avança, a carta não vira pro lado B e não há tokens visuais; `120.tres` ainda tem `type` e `set_` vazios); a maioria dos efeitos no `AbilityController` e em `Card.apply_stats_effect()` é `pass` — só `QUEST_STAT` funciona.
 
 Pontos a conferir quando mexer nessas partes:
-- `Scenario.resolve_questing()` — os ramos do `if` parecem trocados: progresso positivo cai num `pass`, e o negativo é que soma ameaça
 - `AbilityController.resolve_ability()` — monta as mensagens de custo não pago, imprime, mas paga e resolve a habilidade mesmo assim
 - `Player.remove_resources()` — `paid` decrementa (`paid -= to_pay`) e nunca alcança `cost`, então o `break` não dispara
 - `Player.set_threat_level()` soma ao valor existente em vez de atribuir

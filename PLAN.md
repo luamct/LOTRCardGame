@@ -1,0 +1,326 @@
+# Plano de desenvolvimento
+
+Plano de longo prazo do LOTRCardGame, dividido em milestones. Cada milestone tem um objetivo, um **critério de pronto** verificável e uma lista de tarefas com checkbox — marque conforme for concluindo, e mantenha este arquivo como a fonte de verdade do que falta.
+
+Referências: [CLAUDE.md](CLAUDE.md) (arquitetura atual e convenções) e [rules/RULES.md](rules/RULES.md) (regras e mapa regra → código).
+
+---
+
+## Visão geral
+
+| # | Milestone | Critério de pronto, em uma linha |
+|---|---|---|
+| **M0** | Reestruturação | O jogo faz o mesmo que hoje, mas sobre um núcleo de regras separado da apresentação e coberto por testes |
+| **M1** | Mecânicas básicas | Dá para jogar *Passage Through Mirkwood* solo do setup até vitória ou derrota, com baralhos restritos às cartas implementadas |
+| **M2** | Multiplayer online | Duas pessoas em máquinas diferentes terminam o cenário juntas |
+| **M3** | Feature complete | Cenário 1 e todas as cartas de jogador do core set funcionando fielmente às regras |
+| **M4** | Polimento | Jogo apresentável: UX clara, animações, som, menus, builds para distribuir |
+
+A ordem acima já reflete uma recomendação: **rede antes do feature complete**. O argumento está em [Por que rede antes do M3](#por-que-rede-antes-do-m3).
+
+---
+
+## Estado atual (dezembro de 2026)
+
+O que existe hoje, para calibrar o tamanho de cada milestone:
+
+- **Apresentação razoável e reaproveitável**: mesa 3D com mapa, cartas com arte, mão em leque, arrastar para jogar, carta ampliada no hover, chips de recurso com física, painel de fases
+- **Lógica misturada com os nós da cena**: estado do jogo vive em `Card`, `Player` e `Scenario` (`Node3D`), com `await` de animação no meio das regras. Isso impede testar, salvar, refazer uma partida ou sincronizar pela rede
+- **Fases**: Resource, Planning e Quest funcionam parcialmente; Travel, Encounter e Combat estão vazias; Refresh só renova as cartas
+- **Habilidades**: modelo `AbilityData`/`AbilityEffectData` existe, mas só Beravor e Faramir têm habilidade preenchida, e só o efeito `QUEST_STAT` é aplicado
+- **Dados das cartas incompletos**:
+  - inimigos sem pontos de vida (`health = 0`; o JSON não traz HP de carta de encontro)
+  - custo de engajamento guardado em `threat_cost`
+  - sem traits, unique, keywords nem victory points no `CardData`
+  - cartas de missão fora do JSON: 119 e 120 feitas à mão, 120 com `type` e `set_` vazios, 121 e 122 (estágio 3) inexistentes
+
+### Bugs conhecidos
+
+Cada um está alocado num milestone abaixo; listados aqui para não se perderem.
+
+- `Deck.find_by_name()` não remove a carta do deck: as cartas buscadas no setup ficam na staging **e** no baralho de encontro
+- A vontade na missão usa `card.data.willpower` (base) e ignora bônus em `card.willpower`
+- `Player.remove_resources()` decrementa `paid` e nunca alcança o custo: paga em dobro com dois heróis da mesma esfera
+- `AbilityController.resolve_ability()` resolve a habilidade mesmo quando o custo não pode ser pago
+- `Player.set_threat_level()` acumula (`+=`) em vez de atribuir
+- Fase Resource dá 5 recursos por herói (regra: 1) e não compra carta
+- Refresh não aumenta a ameaça em 1
+- Arquivo `scripts/resources/quest_effect _data.gd` com espaço no nome; grafia `exaust` no código
+
+---
+
+## Princípios de arquitetura
+
+Decisões que valem para todos os milestones. São a razão de existir do M0.
+
+### 1. Núcleo de regras separado da apresentação
+
+```
+core/                 GDScript puro (RefCounted), sem Node3D, sem await de animação
+  state/              GameState, PlayerState, CardState — serializável
+  engine/             máquina de turno, janelas de ação, fila de efeitos
+  effects/            modificadores, gatilhos, efeitos contínuos
+  decisions/          pedidos de escolha feitos a um jogador
+cards/
+  definitions/        dados de cada carta (.tres regenerado com todos os campos)
+  scripts/            um .gd por carta com texto não trivial
+presentation/         as cenas atuais: escutam eventos, animam, viram input em comandos
+```
+
+- O **estado** é dado puro: cartas são instâncias com id (`CardState`), não nós da cena. Zona, dano, recursos, exaustão, anexos e tokens moram ali
+- O **engine** avança o jogo de forma síncrona e só para quando precisa que um jogador decida algo
+- A **apresentação** nunca decide regra: recebe eventos (`CardMoved`, `DamageDealt`, `PhaseChanged`…) e anima no seu ritmo; o input do jogador vira um comando ou a resposta a uma decisão
+
+É essa separação que torna possível testar sem abrir o jogo, salvar partida, gravar e repetir uma partida para achar um bug, e jogar pela rede.
+
+### 2. Decisões como ponto de extensão
+
+Toda escolha de jogador passa por um `DecisionRequest` ("escolha um defensor", "escolha personagens para a missão", "jogar resposta?"). Quem responde é um **controlador**, e existem vários:
+
+- **local**: a UI
+- **script**: testes, com respostas pré-definidas
+- **bot**: escolhas aleatórias legais, para testes de estresse
+- **remoto**: um jogador do outro lado da rede (M2)
+
+O engine não sabe qual está do outro lado. Por isso a rede no M2 é "só" mais um controlador.
+
+### 3. Atributos sempre calculados, nunca mutados
+
+Vontade, ataque, defesa, custo etc. são lidos por uma função (`stat(card, WILLPOWER)`) que soma o valor base com os modificadores ativos. Modificadores têm duração (até o fim da fase, da rodada, enquanto algo estiver em jogo). Isso elimina de vez a classe de bug `card.data.willpower` × `card.willpower`.
+
+### 4. Cartas: script por carta, keywords por dados
+
+O texto das cartas de LOTR é variado demais para um esquema só de dados — o modelo `AbilityData` atual ia crescer sem parar. Então:
+
+- **Keywords e regras simples** (Sentinel, Ranged, Surge, Doomed X, Restricted, Unique) ficam nos dados da carta
+- **Texto de carta** vira um script pequeno por carta, implementando ganchos de uma API do engine (`on_play`, gatilhos `forced`/`response`/`when_revealed`/`shadow`/`travel`, efeitos contínuos, ações)
+- Cada carta tem uma flag `implemented`; baralhos podem ser filtrados por ela. É assim que o M1 roda com um subconjunto de cartas
+
+Scripts curtos e uniformes também são o formato mais fácil de uma LLM escrever e revisar em lote.
+
+### 5. Determinismo e repetição
+
+- Toda aleatoriedade (embaralhar, cartas de sombra, descarte aleatório) usa um RNG com seed guardado no estado
+- Uma partida é reproduzível a partir de seed + lista de comandos: bug reportado vira um arquivo de replay que roda headless
+
+### 6. Validação sem o editor
+
+O ciclo de trabalho com LLM depende de verificar sozinho que algo funciona:
+
+- framework de testes rodando headless (GUT ou gdUnit4, escolher no início do M0 conferindo compatibilidade com 4.8)
+- **fixtures**: montar um estado específico em poucas linhas (estes heróis, esta mão, esta staging) para testar uma interação
+- **bot contra bot**: rodar centenas de partidas headless procurando crash ou estado inválido
+- render de frames para checagem visual (já documentado no CLAUDE.md)
+
+---
+
+## M0 — Reestruturação
+
+**Objetivo:** trocar a fundação sem perder o que já funciona, para que o resto do plano seja expansão e não reescrita.
+
+**Critério de pronto:**
+- O jogo faz pelo menos o que faz hoje (setup, recursos, jogar aliados, comprometer na missão, resolver a missão), agora rodando sobre `core/`
+- Nenhuma regra em `card.gd`, `player.gd` ou `scenario.gd`; esses arquivos só apresentam
+- Testes headless cobrindo setup, recursos, planejamento e missão, rodando com um comando
+- Uma partida pode ser gravada e repetida a partir de seed + comandos
+
+**Estratégia:** construir `core/` ao lado do código atual, com testes, e trocar a apresentação para consumir o núcleo fase por fase, mantendo o jogo rodando a cada passo. Não é reescrever a apresentação: mesa, cartas, mão, arrastar, carta ampliada e chips são reaproveitados.
+
+### Tarefas
+
+**Infraestrutura**
+- [ ] Escolher e instalar framework de testes; comando único para rodar tudo headless
+- [ ] Documentar no CLAUDE.md como rodar testes, fixtures e replays
+
+**Dados das cartas**
+- [ ] Redefinir `CardDefinition` com todos os campos: traits, unique, keywords, victory points, `engagement_cost` com nome próprio, `hit_points` de inimigo, encounter set, número do estágio
+- [ ] Completar os dados faltantes (HP de inimigo, quest points) — o HTML do Hall of Beorn em `assets/database/htmls/` traz engajamento e quest points; conferir se traz HP também
+- [ ] Regenerar os 118 `.tres` a partir do JSON/HTML, sem a lista de ids editados à mão
+- [ ] Criar as cartas de missão como dados: 119, 120, 121, 122, com lados A e B
+- [ ] Corrigir `ScenarioData` de Passage Through Mirkwood para incluir os três estágios
+
+**Núcleo**
+- [ ] `GameState`, `PlayerState`, `CardState`, zonas (deck, mão, descarte, área de jogo, staging, engajados, local ativo, victory display, deck de missão, deck e descarte de encontro)
+- [ ] Máquina de turno com as 7 fases e seus passos explícitos (ainda que vazios)
+- [ ] Sistema de eventos para a apresentação
+- [ ] `DecisionRequest` + controladores local e de script
+- [ ] Sistema de modificadores com duração (princípio 3)
+- [ ] RNG com seed no estado; gravação e replay de comandos
+- [ ] Serialização do estado (salvar/carregar)
+
+**Portar o que existe**
+- [ ] Setup: heróis, ameaça inicial, embaralhar, mão inicial, efeitos de setup da missão — corrigindo `find_by_name` que não remove do deck
+- [ ] Resource: 1 recurso por herói e 1 compra
+- [ ] Planning: jogar aliado pagando com recursos da esfera, combinando heróis da mesma esfera — corrigindo `remove_resources`
+- [ ] Quest: comprometer, staging, resolução (progresso e ameaça) — usando vontade calculada
+- [ ] Apresentação reescrita como consumidora de eventos: `Card`, `Player`, `PlayArea`, `Scenario` sem regras
+
+**Higiene**
+- [ ] Renomear `quest_effect _data.gd`; padronizar `exhaust`
+- [ ] Remover o modelo `AbilityData` antigo depois de migrar Beravor e Faramir para scripts
+- [ ] Decidir o tamanho do repositório (ver [decisões em aberto](#decisões-em-aberto))
+
+**Fora de escopo:** qualquer mecânica nova. Se M0 tentar também completar fases, vira uma reescrita sem ponto de checagem.
+
+---
+
+## M1 — Mecânicas básicas
+
+**Objetivo:** o loop completo do jogo funcionando, de ponta a ponta, com um subconjunto de cartas.
+
+**Critério de pronto:**
+- Jogar *Passage Through Mirkwood* solo do setup até **vitória ou derrota**, pela UI
+- Baralho de jogador e baralho de encontro filtrados para cartas com `implemented = true`, ainda assim com tamanho jogável
+- Testes cobrindo cada fase e cada condição de fim de jogo
+- Bot contra bot roda 500 partidas headless sem crash
+
+**Regras para N jogadores já no engine**, testadas com controladores de script, mesmo que a UI mostre só um jogador. Revelar N cartas no staging, engajamento por jogador, primeiro jogador passando a cada rodada: isso é barato agora e caro de encaixar depois (e é pré-requisito do M2).
+
+### Tarefas
+
+**Fases**
+- [ ] Setup completo: mulligan, virar a missão para o lado B
+- [ ] Planning: anexos (além de aliados), regra de cartas únicas
+- [ ] Quest: local ativo recebendo progresso antes da missão; tokens de progresso
+- [ ] Travel: viajar para um local da staging; local ativo; exploração ao completar quest points
+- [ ] Encounter: engajamento opcional; engagement checks por jogador
+- [ ] Combat: cartas de sombra; ataque inimigo com defensor ou sem defesa; dano; ataques dos jogadores; destruição de inimigos
+- [ ] Refresh: renovar, +1 de ameaça, passar o token de primeiro jogador
+
+**Estado do jogo**
+- [ ] Dano e morte de personagens; heróis mortos
+- [ ] Avanço de estágio da missão, incluindo a escolha 3A/3B do estágio 2
+- [ ] Fim de jogo: vitória no último estágio; derrota com ameaça 50 ou todos os heróis mortos; eliminação de jogador
+- [ ] Victory display
+
+**Cartas e efeitos**
+- [ ] Gatilhos: `forced`, `response`, `when_revealed`, `travel`, `shadow`
+- [ ] Janelas de ação entre os passos: jogar eventos e ativar ações
+- [ ] Texto das 4 cartas de missão (necessário para terminar o cenário)
+- [ ] Subconjunto de cartas de encontro: começar pelas sem texto ou de texto simples (East Bight Patrol, Forest Spider, Old Forest Road, Forest Gate, The Necromancer's Reach…)
+- [ ] Subconjunto de cartas de jogador: os heróis do deck usado e aliados/eventos simples
+
+**Apresentação**
+- [ ] UI para cada tipo de decisão: escolher cartas, sim/não, escolher opção
+- [ ] Mostrar staging, local ativo, inimigos engajados, tokens de dano e progresso
+- [ ] Log de texto dos eventos da partida (vale também como ferramenta de debug)
+
+**Fora de escopo:** cartas complexas (cancelamento, efeitos de "qualquer jogador", limites por fase), fidelidade total de janelas de resposta.
+
+---
+
+## M2 — Multiplayer online
+
+**Objetivo:** jogar com amigos pela internet.
+
+**Critério de pronto:**
+- Duas pessoas, em máquinas diferentes, terminam *Passage Through Mirkwood* juntas
+- Mão de cada jogador visível só para ele
+- Desconectar e reconectar no meio da partida retoma o estado
+- Detecção de dessincronização (hash do estado) com log claro
+
+### Arquitetura proposta: host autoritativo
+
+- O host roda o engine; os outros clientes só enviam comandos e respostas a decisões
+- O host transmite eventos (filtrados por jogador, para esconder mãos) e, ao entrar ou reconectar, o estado completo
+- Encaixa direto no princípio 2: um jogador remoto é um controlador que responde decisões pela rede
+
+A alternativa, *lockstep* (todos rodam o engine e trocam só comandos), usa menos banda, mas exige determinismo perfeito em todos os clientes e torna a reconexão mais difícil. Para um jogo por turnos com poucos jogadores, a banda não é problema; host autoritativo é mais simples de acertar.
+
+### Tarefas
+
+- [ ] Transporte (ver [decisões em aberto](#decisões-em-aberto)); começar por `ENetMultiplayerPeer`
+- [ ] Lobby: criar partida, entrar, escolher deck, pronto
+- [ ] Controlador remoto e filtragem de eventos por jogador
+- [ ] UI multijogador: áreas de jogo dos outros, ameaça de cada um, de quem é a vez de decidir, primeiro jogador
+- [ ] Snapshot de estado para entrar e reconectar
+- [ ] Hash de estado para detectar dessincronização
+- [ ] Testes: dois engines conectados localmente, jogados por bots
+
+### Por que rede antes do M3
+
+O pedido original colocava rede como talvez, depois do feature complete. A recomendação é fazer logo após o M1:
+
+- **O M3 é a maior parte do trabalho**: cerca de 70 cartas de jogador e 20 de encontro, cada uma com script e teste. Muitas pedem escolhas de jogador ("qualquer jogador", "o primeiro jogador escolhe", respostas fora da sua vez). Se essas cartas forem escritas antes da rede, cada uma é escrita contra um sistema de decisão que nunca foi testado com jogador remoto — e os problemas aparecem cem cartas depois
+- **Com poucas cartas, os bugs de rede são de rede**; com o jogo completo, é difícil separar bug de rede de bug de carta
+- **Jogar com amigos cedo dá retorno real** sobre o que importa polir
+
+O contrapeso: se jogar online não for prioridade, adiar custa pouco **desde que** os princípios 1, 2 e 5 sejam respeitados no M0 e no M1. Nesse caso, a ordem vira M0 → M1 → M3 → M2 → M4 sem retrabalho grande.
+
+---
+
+## M3 — Feature complete: cenário 1 e core set
+
+**Objetivo:** jogar o primeiro cenário fielmente, com qualquer deck legal do core set.
+
+**Critério de pronto:**
+- Todas as 73 cartas de jogador do core set implementadas: 12 heróis, 20 aliados, 28 eventos, 13 anexos
+- Todas as cartas de encontro de *Passage Through Mirkwood* (36 cartas, 19 distintas) com texto e efeito de sombra
+- Cada carta com pelo menos um teste do seu efeito
+- Regras completas: keywords, limites ("uma vez por fase"), cancelamento, respostas e forçados com a ordem certa, efeitos contínuos, pontuação final
+- Errata aplicada (o JSON marca `has_errata`)
+
+### Tarefas
+
+- [ ] Keywords: Sentinel, Ranged, Surge, Doomed X, Restricted
+- [ ] Janelas de ação e de resposta completas, inclusive fora da sua vez
+- [ ] Cancelamento de efeitos (ex.: *A Test of Will*)
+- [ ] Limites por fase/rodada
+- [ ] Cartas de jogador, em lotes por esfera (Leadership, Tactics, Spirit, Lore, Neutral)
+- [ ] Cartas de encontro restantes do cenário, com sombras
+- [ ] Pontuação final e victory points
+- [ ] Carregar decklists (formato RingsDB, que já é suportado) e validar deck legal
+- [ ] Remover a flag de filtro de cartas dos decks padrão
+
+**Fora de escopo:** os outros dois cenários do core set (*Journey Along the Anduin*, *Escape from Dol Guldur*), modo campanha (boons e burdens), expansões. São candidatos naturais para depois do M4.
+
+---
+
+## M4 — Polimento
+
+**Objetivo:** um jogo que dá para entregar a alguém sem explicação.
+
+### Tarefas
+
+**UX**
+- [ ] Destacar cartas jogáveis e alvos válidos
+- [ ] Prompts claros para cada decisão, com o que está pendente e por quê
+- [ ] Desfazer dentro do planejamento (viável com o modelo de comandos)
+- [ ] Ajustar a câmera: hoje a quest e o deck de encontro ficam parcialmente atrás do painel de fases
+
+**Visual e som**
+- [ ] Animações de ataque, dano, progresso, carta de sombra, virar a missão
+- [ ] Tokens visuais de dano, progresso e recurso
+- [ ] Música e efeitos sonoros
+
+**Jogo**
+- [ ] Menu principal, escolha de cenário e de deck, configurações
+- [ ] Salvar e carregar partida (a serialização já vem do M0)
+- [ ] Tutorial ou partida guiada
+
+**Distribuição**
+- [ ] Compressão de texturas; tamanho dos scans; tempo de carregamento (o `CardDatabase` carrega tudo no boot)
+- [ ] Builds de exportação para macOS e Windows
+
+---
+
+## Decisões em aberto
+
+Decisões que são suas; as técnicas já estão tomadas nos princípios acima.
+
+1. **Ordem da rede** — recomendação: M2 logo após o M1 (ver argumento acima)
+2. **Número de jogadores** — o core revisado suporta até 4. Sugestão: engine para N desde o M1, UI e testes de rede focados em 2 no M2, e 3–4 no M4
+3. **Transporte da rede** — opções, da mais simples para a mais robusta:
+   - ENet direto, com amigos usando Tailscale/ZeroTier ou redirecionamento de porta (zero infraestrutura)
+   - WebRTC com um servidor de sinalização pequeno
+   - Steam (GodotSteam): resolve NAT e convites, mas exige app no Steam
+4. **Tamanho do repositório** — o `.git` tem ~480 MB, a maior parte scans brutos (`assets/database/scans/raw/`) que o jogo não usa. Opções: tirar do repositório daqui para frente, mover para Git LFS, ou reescrever o histórico para recuperar o espaço (destrutivo, só com sua confirmação)
+
+---
+
+## Como trabalhar neste plano
+
+- Uma tarefa só está pronta com teste ou verificação headless que comprove; para mudanças visuais, render de frames
+- Ao terminar uma tarefa, marque o checkbox aqui; ao descobrir trabalho novo, adicione no milestone certo
+- Bugs encontrados no caminho entram em [Bugs conhecidos](#bugs-conhecidos) até serem alocados
+- Mudança de regra: confira em `rules/RULES.md` e no PDF antes de implementar
