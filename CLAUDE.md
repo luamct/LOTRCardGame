@@ -44,6 +44,8 @@ Criadas por `Card.create(data, zone, scenario, player)`, nunca instanciadas dire
 
 **`abilities/ability_controller.gd`** — valida custos, paga, resolve efeitos.
 
+**Rig da câmera (`player.tscn`)** — `Player/View` é um `Node3D` inclinado +15° em X que contém `Camera3D`, `CardsContainer` (a mão), `DraggingSurface` e `ReadingViewport`. Mover só a `Camera3D` desalinha a mão, que fica parada entre a câmera e o tabuleiro. Para reenquadrar a mesa, mova o `View` e tudo vai junto. A câmera de referência, relativa ao `View`, fica em position `(0, 14.561, -9)` e rotation `(-90, 0, 0)`: enquadra heróis, staging, quest, os dois decks e a mão.
+
 ### Camadas de física 3D
 
 1. `board` · 2. `cards` · 3. `tokens` · 4. `drop_to_play` · 5. `dragging_surface`
@@ -98,3 +100,15 @@ Pontos a conferir quando mexer nessas partes:
 - O código escreve **"exaust"** onde o termo oficial do jogo é "exhaust" — mantenha a grafia existente para não quebrar referências, ou renomeie tudo de uma vez
 - `scripts/resources/quest_effect _data.gd` tem um espaço no nome do arquivo
 - Mensagens de commit em português, curtas e no presente ("Resolvendo questing", "Física melhor das chips")
+
+## Editando cenas e validando sem o editor
+
+Lições de erros reais neste projeto:
+
+- **`Transform3D` no `.tscn` é gravado por linhas**: `Transform3D(linha0, linha1, linha2, origem)`. Já `basis.x/.y/.z` no GDScript são **colunas**. Montar a string à mão a partir das colunas grava a matriz transposta, que é a rotação inversa: foi assim que a câmera passou a olhar pro céu. **Nunca monte transform à mão**: calcule num script e gere a string com `var_to_str()`.
+- **Teste o passo que escreve no arquivo, não só a conta.** Um transform certo em runtime pode virar errado na serialização. Leia de volta com `str_to_var()` e avalie num script (`is_position_behind()`, `unproject_position()`) antes de editar a cena.
+- **Validação visual**: `~/GameDev/GodotEngine/current/Contents/MacOS/Godot --path . --write-movie <dir>/f.png --fixed-fps 10 --quit-after 60` grava frames. No frame ~58 o jogo já está em Planning, com a mão completa.
+- **Inspecionar estado em runtime**: registre um autoload temporário (sonda) no `project.godot` e imprima o que precisar. `--check-only --script` acusa `Identifier not found` falso para autoloads. Depois reverta o `project.godot` e apague o `.gd` e o `.gd.uid` da sonda.
+- **Valor estranho numa cena?** `git log -L <linha>,<linha>:<arquivo>` mostra qual commit mexeu nele. Foi assim que o x = -15 da câmera apareceu dentro de um commit sobre física das chips.
+- **Câmera e layout**: confirme com render antes de dar como resolvido. Depois de duas tentativas falhas, pare de ajustar valores e isole a etapa que está quebrando.
+- macOS não tem `timeout`.
