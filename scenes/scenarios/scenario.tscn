@@ -61,9 +61,9 @@ anchor_top = 0.5
 anchor_right = 1.0
 anchor_bottom = 0.5
 offset_left = -233.0
-offset_top = 170.0
+offset_top = -272.0
 offset_right = -33.0
-offset_bottom = 230.0
+offset_bottom = -198.0
 grow_horizontal = 0
 grow_vertical = 2
 
@@ -78,7 +78,7 @@ theme_override_constants/margin_bottom = 10
 unique_name_in_owner = true
 custom_minimum_size = Vector2(120, 30)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 15
 text = "Choose characters to 
 send Questing"
 autowrap_mode = 2

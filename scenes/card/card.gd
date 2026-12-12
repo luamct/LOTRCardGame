@@ -191,8 +191,25 @@ func set_exhausted(on: bool):
 func rest_rotation_y() -> float:
 	return -90.0 if exhausted else float(rotation_at_rest)
 
+const SELECTED_COLOR := Color(0.5, 1.0, 1.0, 1.0)
+const SELECTABLE_COLOR := Color(1.0, 0.85, 0.35, 0.45)
+
+var _selected := false
+var _selectable := false
+
+# Bright outline: chosen (committed, or picked in the current decision)
 func set_selected(on: bool):
-	highlight_mesh.visible = on
+	_selected = on
+	_update_highlight()
+
+# Faint outline: can be clicked to answer the current decision
+func set_selectable(on: bool):
+	_selectable = on
+	_update_highlight()
+
+func _update_highlight():
+	highlight_mesh.visible = _selected or _selectable
+	highlight_mesh.set_instance_shader_parameter("aura_color", SELECTED_COLOR if _selected else SELECTABLE_COLOR)
 
 func set_face_down(on: bool):
 	face_down = on

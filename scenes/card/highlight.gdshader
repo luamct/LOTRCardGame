@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded;
 
-uniform vec4 aura_color : source_color = vec4(0.5, 1.0, 1.0, 1.0);
+instance uniform vec4 aura_color : source_color = vec4(0.5, 1.0, 1.0, 1.0);
 uniform float glow_strength = 2.0;
 
 void fragment() {

@@ -35,6 +35,7 @@ var _clock: float = 0.0
 var _busy_until: float = 0.0
 var _decision: Decision
 var _selected: Array[int] = []
+var _selectable: Array[int] = []
 var _encounter_discard: Node3D
 var _offstage: Node3D
 
@@ -269,8 +270,19 @@ func _ask_on_table(decision: Decision, button_text: String):
 	interaction_button.text = button_text
 	interaction_button.visible = true
 	if decision.type == Decision.Type.SELECT_CARDS:
-		for card_id in decision.options:
-			cards[card_id].set_selected(false)
+		_mark_selectable(decision.options)
+	else:
+		var usable := {}
+		for option: Dictionary in decision.options:
+			if option["type"] == "activate":
+				usable[option["card"]] = true
+		_mark_selectable(usable.keys())
+
+func _mark_selectable(card_ids: Array):
+	for card_id: int in card_ids:
+		if _is_on_table(card_id):
+			cards[card_id].set_selectable(true)
+			_selectable.append(card_id)
 
 func _is_on_table(card_id: int) -> bool:
 	var zone := engine.state.card(card_id).zone
@@ -284,6 +296,9 @@ func _show_picker(decision: Decision):
 	ui.show_picker(decision.prompt, entries, decision.min_count, decision.max_count, func(selected: Array): _answer(selected))
 
 func _clear_prompt():
+	for card_id in _selectable:
+		cards[card_id].set_selectable(false)
+	_selectable.clear()
 	_decision = null
 	interaction_button.visible = false
 	instructions_label.text = ""
