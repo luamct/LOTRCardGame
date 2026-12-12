@@ -30,16 +30,25 @@ func _ask_optional_engagement(player: int) -> void:
 	)
 
 # Each player in turn engages the enemy with the highest engagement cost at or
-# below their threat; repeats until a full pass engages nothing.
+# below their threat, choosing among ties; repeats until a full pass engages nothing.
 func engagement_checks() -> void:
-	var engaged_any := false
-	for player in state.turn_order():
-		var enemy := _engagement_candidate(player)
-		if enemy != null:
-			engage(enemy, player)
-			engaged_any = true
-	if engaged_any and not staging_enemies().is_empty():
-		engine.later(engagement_checks)
+	_check_player(state.turn_order(), 0, false)
+
+func _check_player(order: Array[int], index: int, engaged_any: bool) -> void:
+	var e := engine
+	if index >= order.size():
+		if engaged_any and not staging_enemies().is_empty():
+			e.later(engagement_checks)
+		return
+	var player := order[index]
+	var candidates := _engagement_candidates(player)
+	if candidates.is_empty():
+		e.later(_check_player.bind(order, index + 1, engaged_any))
+		return
+	e.select_cards(player, &"engage_tie", "These enemies tie for the engagement check: choose the one that engages you",
+		candidates, 1, 1, func(chosen: Array):
+			engage(chosen[0], player)
+			e.later(_check_player.bind(order, index + 1, true)))
 
 func engage(enemy: CardState, player: int) -> void:
 	var e := engine
@@ -49,14 +58,18 @@ func engage(enemy: CardState, player: int) -> void:
 	if script != null:
 		e.later(script.after_engaged.bind(e, enemy, player))
 
-func _engagement_candidate(player: int) -> CardState:
+# The enemies tied for the highest engagement cost at or below the player's threat
+func _engagement_candidates(player: int) -> Array[CardState]:
 	var e := engine
 	var threat := state.players[player].threat
-	var best: CardState = null
+	var best: Array[CardState] = []
 	var best_cost := -1
 	for enemy in staging_enemies():
 		var cost := e.stat(enemy, &"engagement_cost")
-		if cost <= threat and cost > best_cost:
-			best = enemy
+		if cost > threat or cost < best_cost:
+			continue
+		if cost > best_cost:
+			best.clear()
 			best_cost = cost
+		best.append(enemy)
 	return best

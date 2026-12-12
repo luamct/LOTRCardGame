@@ -118,6 +118,8 @@ func _select(decision: Decision) -> Array:
 			chosen = _best(cards, func(c: CardState): return engine.stat(c, &"threat"))
 		&"optional_engage":
 			chosen = []
+		&"engage_tie":
+			chosen = _best(cards, func(c: CardState): return -engine.stat(c, &"attack"))
 		&"defend":
 			chosen = _defender(cards, state.card(decision.context["enemy"]))
 		&"attack_target":
@@ -157,12 +159,14 @@ func _select(decision: Decision) -> Array:
 func _commit(cards: Array[CardState]) -> Array[CardState]:
 	var threat := engine.staging_threat() + 2 * state.turn_order().size() + 1
 	var candidates := cards.filter(func(c: CardState): return engine.stat(c, &"willpower") > 0)
-	candidates.sort_custom(func(a: CardState, b: CardState): return engine.stat(a, &"willpower") > engine.stat(b, &"willpower"))
-	var threats_coming := not state.engaged(player).is_empty() \
-		or state.zone_cards(GameState.Zone.STAGING_AREA).any(func(c: CardState): return c.is_type("Enemy"))
-	if threats_coming and cards.size() > 1:
-		var guard: CardState = _best(cards, func(c: CardState): return engine.stat(c, &"defense") * 10 - engine.stat(c, &"willpower"))[0]
+	# Keep one ready defender for each enemy expected to attack this round
+	var guards_needed := mini(_expected_attackers().size(), cards.size() - 1)
+	var by_defense := cards.duplicate()
+	by_defense.sort_custom(func(a: CardState, b: CardState):
+		return engine.stat(a, &"defense") * 10 - engine.stat(a, &"willpower") > engine.stat(b, &"defense") * 10 - engine.stat(b, &"willpower"))
+	for guard: CardState in by_defense.slice(0, guards_needed):
 		candidates.erase(guard)
+	candidates.sort_custom(func(a: CardState, b: CardState): return engine.stat(a, &"willpower") > engine.stat(b, &"willpower"))
 	var chosen: Array[CardState] = []
 	var total := 0
 	for card: CardState in candidates:
@@ -172,17 +176,34 @@ func _commit(cards: Array[CardState]) -> Array[CardState]:
 		total += engine.stat(card, &"willpower")
 	return chosen
 
+# Enemies engaged with this player, plus those in the staging area cheap enough to engage
+func _expected_attackers() -> Array[CardState]:
+	var threat := state.players[player].threat
+	var enemies: Array[CardState] = state.engaged(player)
+	for card in state.zone_cards(GameState.Zone.STAGING_AREA):
+		if card.is_type("Enemy") and engine.stat(card, &"engagement_cost") <= threat + 2:
+			enemies.append(card)
+	return enemies
+
+# Assumes a shadow card may add 1 attack
 func _defender(cards: Array[CardState], enemy: CardState) -> Array[CardState]:
-	var power := engine.stat(enemy, &"attack")
-	var survivors := cards.filter(func(c: CardState):
-		return engine.stat(c, &"hit_points") - c.damage > power - engine.stat(c, &"defense"))
+	var power := engine.stat(enemy, &"attack") + 1
+	var left := func(c: CardState) -> int: return engine.stat(c, &"hit_points") - c.damage
+	var taken := func(c: CardState) -> int: return maxi(power - engine.stat(c, &"defense"), 0)
+	# Best: someone who takes no damage, or survives it; allies take the hit before heroes
+	var survivors := cards.filter(func(c: CardState): return left.call(c) > taken.call(c))
 	if not survivors.is_empty():
-		return _best(survivors, func(c: CardState): return engine.stat(c, &"defense") * 10 - (5 if c.is_type("Hero") else 0))
-	var heroes_survive := state.heroes(player).any(func(c: CardState): return engine.stat(c, &"hit_points") - c.damage > power)
+		return _best(survivors, func(c: CardState):
+			return -taken.call(c) * 10 + (3 if c.is_type("Ally") else 0) + left.call(c))
+	# Otherwise give up the cheapest ally rather than wound a hero
+	var allies := cards.filter(func(c: CardState): return c.is_type("Ally"))
+	if not allies.is_empty():
+		return _best(allies, func(c: CardState): return -c.definition.cost)
+	# Undefended only when a hero can soak the whole attack
+	var heroes_survive := state.heroes(player).any(func(c: CardState): return left.call(c) > power)
 	if heroes_survive:
 		return []
-	var allies := cards.filter(func(c: CardState): return c.is_type("Ally"))
-	return _best(allies, func(c: CardState): return -c.definition.cost)
+	return _best(cards, func(c: CardState): return left.call(c) - taken.call(c))
 
 func _attack_target(cards: Array[CardState]) -> Array[CardState]:
 	var total := 0

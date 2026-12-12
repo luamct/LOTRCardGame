@@ -198,8 +198,9 @@ O ciclo de trabalho com LLM depende de verificar sozinho que algo funciona:
 
 - [x] Bot contra bot: 500 partidas a 0% de aleatoriedade e 500 a 30%, nenhum problema (`tools/bot_games.gd 500 1000 0.0`)
 - [x] Testes para cada fase e cada fim de jogo, com regras quebradas de propósito para conferir que algum teste falha
-- [x] Partida inteira na mesa dirigida por uma sonda (bot respondendo pelo controlador local), gravada com `--write-movie`: 8 rodadas sem erro, e a tela de derrota forçando ameaça 50
-- [ ] **Jogar uma partida com o mouse até vitória ou derrota.** Ninguém fez isso ainda: as respostas da sonda passam por `Scenario._answer`, mas o clique e o arraste de verdade não foram exercitados com as decisões novas (defender, atacar, anexar, picker)
+- [x] Partida inteira na mesa dirigida por uma sonda, gravada com `--write-movie`: 8 rodadas sem erro, e a tela de derrota forçando ameaça 50
+- [x] 3 partidas inteiras, até a derrota e o "New game", com a sonda respondendo pelas mesmas portas que o mouse usa (`on_card_clicked`, `on_card_dropped_to_play`, botão PASS/CONFIRM, botões de opção, picker): 370 respostas, nenhuma recusada, nenhum erro
+- [ ] **Jogar uma partida com o mouse de verdade até vitória ou derrota.** Falta só o que a sonda não cobre: o raycast do clique, o arraste até a área de jogo e a leitura da tela por uma pessoa
 
 ### Como ficou
 
@@ -210,8 +211,8 @@ O ciclo de trabalho com LLM depende de verificar sozinho que algo funciona:
 
 ### Limitações conhecidas do M1
 
-- **O bot perde ~88% das partidas.** Ele deixa ataques sem defesa e compromete defensores na missão. Para caçar crash isso não importa; para medir dificuldade, sim
-- **A UI não destaca quais cartas podem ser escolhidas** numa decisão sobre a mesa: o jogador lê o prompt e clica. O controlador recusa escolhas inválidas e mostra o motivo no log
+- **O bot perde ~89% das partidas.** Ele guarda defensores e usa aliados como escudo, mas quem defende fica exausto e não sobra ninguém pra atacar: os inimigos se acumulam. Para caçar crash isso não importa; para medir dificuldade, sim
+- **O destaque não diferencia ações**: numa janela de ação, toda carta com ação disponível ganha o contorno dourado, mas a mão não é destacada (o que dá pra jogar só se descobre arrastando)
 - **Janelas de ação param sempre que há algo a ativar** (Beravor fica disponível em quase toda janela). Se incomodar, dá para passar sozinho fora do Planning
 - Wandering Took precisa de outro jogador: em solo a ação nunca aparece
 - O tabuleiro foi pensado para menos zonas: com muitos aliados ou inimigos as fileiras se apertam, e a mesa ainda mostra um jogador só

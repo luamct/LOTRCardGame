@@ -52,3 +52,10 @@ func test_each_player_makes_their_own_engagement_check() -> void:
 	game.advance_to_phase(GameState.Phase.COMBAT)
 	assert_eq(game.state.engaged(0).map(func(c): return c.definition.name), ["Forest Spider"])
 	assert_eq(game.state.engaged(1).map(func(c): return c.definition.name), ["King Spider"])
+
+func test_the_player_chooses_between_enemies_tied_for_engagement() -> void:
+	var spiders := _staging(["Forest Spider", "Forest Spider"])
+	game.advance_to_decision(&"engage_tie")
+	game.answer([spiders[1].id])
+	var engaged := game.events_of(&"enemy_engaged").map(func(e): return e["card"])
+	assert_eq(engaged, [spiders[1].id, spiders[0].id])

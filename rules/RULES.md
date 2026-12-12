@@ -218,7 +218,7 @@ Onde cada regra vive no projeto (ver também o [CLAUDE.md](../CLAUDE.md) na raiz
 | Viagem e custo de viagem | `QuestRules.travel()` | ok; um local ativo por vez |
 | Avançar de estágio, 3A ou 3B | `QuestRules.check_stage_defeated()`, `advance()`, `a_fork_in_the_road.gd` | ok |
 | Engajamento opcional | `EncounterRules.optional_engagement()` | ok |
-| Engagement checks por jogador | `EncounterRules.engagement_checks()` | ok; empate pega o primeiro encontrado |
+| Engagement checks por jogador | `EncounterRules.engagement_checks()` | ok; em empate o jogador escolhe |
 | Cartas de sombra | `CombatRules.deal_shadows()`, `_attack()` | ok; descartadas no fim do combate |
 | Ataque inimigo, defensor, sem defesa | `CombatRules._attack()` | ok |
 | Ataques dos jogadores | `CombatRules._next_player_attack()` | ok |
@@ -230,8 +230,6 @@ Onde cada regra vive no projeto (ver também o [CLAUDE.md](../CLAUDE.md) na raiz
 | Refresh: renovar, +1 de ameaça, primeiro jogador | `GameEngine._refresh()` | ok |
 
 ### Divergências conhecidas
-
-**Empate no engagement check.** Com dois inimigos de mesmo custo, o engine engaja o primeiro que encontra na staging; a regra deixa o jogador escolher.
 
 **Janelas de resposta simplificadas.** Respostas são oferecidas nos gatilhos que as cartas implementadas usam (carta revelada, efeito de sombra, personagem comprometido...), não em todo ponto de resposta do jogo.
 
