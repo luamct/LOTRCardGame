@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plano do LOTRCardGame</title>
+<meta name="claude:search" content="Plano de desenvolvimento do LOTRCardGame, um jogo de cartas digital em Godot. Mostra um roteiro com cinco milestones e o progresso de cada um, seguido de objetivos, critérios de pronto e listas de tarefas com checkbox. Fundo escuro ameixa com destaques rosa, no estilo de um roadmap.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1a0f1f;--bg2:#241629;--ink:#fff;--soft:#d9cfe0;--dusk:#8f7aa8;--rose:#ff8fa3;--line:#3a2a42}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--rose)}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-bottom:24px}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;font-weight:300;line-height:1.05;margin:0}
+h1{font-size:clamp(36px,6vw,52px)}
+h2{font-size:clamp(28px,4vw,40px);margin-bottom:20px}
+h3{font:600 19px/1.3 "Inter Tight",Inter,sans-serif;margin:32px 0 10px}
+h4{font-size:16px;margin:24px 0 8px}
+.lede{font-size:clamp(17px,2vw,20px);color:var(--soft);max-width:62ch;margin:16px 0 0}
+.lede strong{color:var(--ink)}
+.updated{color:var(--dusk);font-size:14px;margin-top:8px}
+.track{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin-top:36px;background:var(--line)}
+.stop{display:grid;grid-template-columns:88px minmax(0,1fr);column-gap:16px;row-gap:4px;padding:18px 16px;background:var(--bg);color:var(--ink);text-decoration:none}
+.stop .key{grid-row:span 4}
+@media(min-width:1000px){.track{grid-template-columns:repeat(5,minmax(0,1fr))}.stop{display:flex;flex-direction:column;gap:6px;padding:22px 20px 24px;min-height:250px}}
+.stop:hover,.stop:focus-visible{background:var(--bg2)}
+.stop .key{font:300 56px/1 "Inter Tight",Inter,sans-serif;color:var(--dusk)}
+.stop.now .key{color:var(--rose)}
+.stop.done .key{color:var(--ink)}
+.stop .name{font-weight:600;font-size:18px}
+.stop .status{font-size:14px;color:var(--soft)}
+.stop .crit{font-size:14px;color:var(--soft);line-height:1.45}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:4px 0}
+.bar span{display:block;height:100%;background:var(--dusk)}
+.now .bar span,.milestone .bar span{background:var(--rose)}
+.is-done .bar span{background:var(--ink)}
+nav.scroll{display:flex;gap:4px;overflow-x:auto;position:sticky;top:0;z-index:2;background:var(--bg);border-block:1px solid var(--line);padding:8px max(5vw,16px)}
+nav.scroll a{flex:none;color:var(--soft);text-decoration:none;padding:10px 12px;border-radius:6px;font-size:15px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--bg2);color:var(--ink)}
+section.band:nth-of-type(even){background:var(--bg2)}
+.mhead{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;align-items:center;margin-bottom:24px}
+.mhead h2{margin:0}
+.mkey{font:300 clamp(64px,10vw,110px)/0.9 "Inter Tight",Inter,sans-serif;color:var(--rose)}
+.is-done .mkey{color:var(--ink)}
+.count{margin:8px 0 4px;color:var(--soft);font-size:15px}
+p,li{max-width:75ch}
+ul,ol{padding-left:22px}
+li{margin:4px 0}
+ul.tasks{list-style:none;padding:0}
+ul.tasks li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.box{width:16px;height:16px;border:2px solid var(--dusk);border-radius:50%;margin-top:4px}
+li.done .box{background:var(--rose);border-color:var(--rose)}
+li.done>span:last-child{color:var(--soft)}
+code{font:14px ui-monospace,Menlo,monospace;background:var(--line);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:#120a16;padding:16px;border-radius:8px;overflow-x:auto;line-height:1.45}
+pre code{background:none;padding:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--dusk);font-weight:600}
+footer{color:var(--dusk);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--dusk)}.stack td:empty{display:none}.mhead{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+html{scroll-padding-top:72px}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Plano do LOTRCardGame</h1>
+<p class="lede">M0 concluído. Próximo: <strong>M1 — Mecânicas básicas</strong>. Dá para jogar <em>Passage Through Mirkwood</em> solo do setup até vitória ou derrota, com baralhos restritos às cartas implementadas</p>
+<p class="updated">Gerado de PLAN.md · atualizado em 12/12/2026 · ver também a <a href="arquitetura.html">arquitetura</a></p>
+<div class="track"><a class="stop done" href="#m0-reestruturação"><span class="key">M0</span><span class="name">Reestruturação</span><span class="status">concluído · 21 de 22 tarefas</span><div class="bar" role="img" aria-label="21 de 22 tarefas"><span style="width:95%"></span></div><span class="crit">O jogo faz o mesmo que hoje, mas sobre um núcleo de regras separado da apresentação e coberto por testes</span></a><a class="stop now" href="#m1-mecânicas-básicas"><span class="key">M1</span><span class="name">Mecânicas básicas</span><span class="status">próximo · 1 de 19 tarefas</span><div class="bar" role="img" aria-label="1 de 19 tarefas"><span style="width:5%"></span></div><span class="crit">Dá para jogar <em>Passage Through Mirkwood</em> solo do setup até vitória ou derrota, com baralhos restritos às cartas implementadas</span></a><a class="stop later" href="#m2-multiplayer-online"><span class="key">M2</span><span class="name">Multiplayer online</span><span class="status">adiante · 0 de 7 tarefas</span><div class="bar" role="img" aria-label="0 de 7 tarefas"><span style="width:0%"></span></div><span class="crit">Duas pessoas em máquinas diferentes terminam o cenário juntas</span></a><a class="stop later" href="#m3-feature-complete-cenário-1-e-core-set"><span class="key">M3</span><span class="name">Feature complete</span><span class="status">adiante · 0 de 9 tarefas</span><div class="bar" role="img" aria-label="0 de 9 tarefas"><span style="width:0%"></span></div><span class="crit">Cenário 1 e todas as cartas de jogador do core set funcionando fielmente às regras</span></a><a class="stop later" href="#m4-polimento"><span class="key">M4</span><span class="name">Polimento</span><span class="status">adiante · 0 de 12 tarefas</span><div class="bar" role="img" aria-label="0 de 12 tarefas"><span style="width:0%"></span></div><span class="crit">Jogo apresentável: UX clara, animações, som, menus, builds para distribuir</span></a></div>
+</div></header>
+<nav class="scroll" aria-label="Seções"><a href="#estado-atual-dezembro-de-2026">Estado atual</a><a href="#princípios-de-arquitetura">Princípios de arquitetura</a><a href="#m0-reestruturação">M0</a><a href="#m1-mecânicas-básicas">M1</a><a href="#m2-multiplayer-online">M2</a><a href="#m3-feature-complete-cenário-1-e-core-set">M3</a><a href="#m4-polimento">M4</a><a href="#decisões">Decisões</a><a href="#como-trabalhar-neste-plano">Como trabalhar neste plano</a></nav>
+<section class="band" id="estado-atual-dezembro-de-2026"><div class="wrap"><h2>Estado atual (dezembro de 2026)</h2><p>M0 concluído. O que existe, para calibrar os próximos milestones:</p>
+<ul><li><strong>Núcleo de regras</strong> em <code>core/</code>, testado headless (<code>./tools/test.sh</code>): setup, recursos, planejamento, missão e refresh, com decisões, eventos, modificadores com duração e replay por seed + respostas</li><li><strong>Apresentação</strong> em <code>scenes/</code>, só consumindo eventos: mesa 3D com mapa, cartas com arte, mão em leque, arrastar para jogar, carta ampliada no hover, chips de recurso com física, painel de fases</li><li><strong>Texto de carta</strong> como script por carta: Beravor, Faramir e o setup de Flies and Spiders</li><li><strong>Dados completos</strong> para as 122 cartas, gerados por <code>tools/generate_cards.gd</code></li><li><strong>Fases vazias</strong>: Travel, Encounter e Combat só têm janelas de ação</li></ul>
+<h3 id="bugs-conhecidos">Bugs conhecidos</h3>
+<p>Todos os bugs listados no início do M0 foram corrigidos no núcleo: <code>find_by_name</code> duplicando cartas do setup, vontade ignorando bônus, pagamento em dobro, habilidade resolvida sem pagar custo, ameaça inicial acumulando, 5 recursos sem compra, Refresh sem +1 de ameaça, arquivo com espaço no nome e grafia <code>exaust</code>.</p></div></section>
+<section class="band" id="princípios-de-arquitetura"><div class="wrap"><h2>Princípios de arquitetura</h2><p>Decisões que valem para todos os milestones. São a razão de existir do M0.</p>
+<h3 id="1-núcleo-de-regras-separado-da-apresentação">1. Núcleo de regras separado da apresentação</h3>
+<pre><code>core/                 GDScript puro (RefCounted), sem Node3D, sem await de animação
+  state/              GameState, PlayerState, CardState — serializável
+  engine/             máquina de turno, janelas de ação, fila de efeitos
+  effects/            modificadores, gatilhos, efeitos contínuos
+  decisions/          pedidos de escolha feitos a um jogador
+cards/
+  definitions/        dados de cada carta (.tres regenerado com todos os campos)
+  scripts/            um .gd por carta com texto não trivial
+presentation/         as cenas atuais: escutam eventos, animam, viram input em comandos</code></pre>
+<ul><li>O <strong>estado</strong> é dado puro: cartas são instâncias com id (<code>CardState</code>), não nós da cena. Zona, dano, recursos, exaustão, anexos e tokens moram ali</li><li>O <strong>engine</strong> avança o jogo de forma síncrona e só para quando precisa que um jogador decida algo</li><li>A <strong>apresentação</strong> nunca decide regra: recebe eventos (<code>CardMoved</code>, <code>DamageDealt</code>, <code>PhaseChanged</code>…) e anima no seu ritmo; o input do jogador vira um comando ou a resposta a uma decisão</li></ul>
+<p>É essa separação que torna possível testar sem abrir o jogo, salvar partida, gravar e repetir uma partida para achar um bug, e jogar pela rede.</p>
+<h3 id="2-decisões-como-ponto-de-extensão">2. Decisões como ponto de extensão</h3>
+<p>Toda escolha de jogador passa por um <code>DecisionRequest</code> ("escolha um defensor", "escolha personagens para a missão", "jogar resposta?"). Quem responde é um <strong>controlador</strong>, e existem vários:</p>
+<ul><li><strong>local</strong>: a UI</li><li><strong>script</strong>: testes, com respostas pré-definidas</li><li><strong>bot</strong>: escolhas aleatórias legais, para testes de estresse</li><li><strong>remoto</strong>: um jogador do outro lado da rede (M2)</li></ul>
+<p>O engine não sabe qual está do outro lado. Por isso a rede no M2 é "só" mais um controlador.</p>
+<h3 id="3-atributos-sempre-calculados-nunca-mutados">3. Atributos sempre calculados, nunca mutados</h3>
+<p>Vontade, ataque, defesa, custo etc. são lidos por uma função (<code>stat(card, WILLPOWER)</code>) que soma o valor base com os modificadores ativos. Modificadores têm duração (até o fim da fase, da rodada, enquanto algo estiver em jogo). Isso elimina de vez a classe de bug <code>card.data.willpower</code> × <code>card.willpower</code>.</p>
+<h3 id="4-cartas-script-por-carta-keywords-por-dados">4. Cartas: script por carta, keywords por dados</h3>
+<p>O texto das cartas de LOTR é variado demais para um esquema só de dados — o modelo <code>AbilityData</code> atual ia crescer sem parar. Então:</p>
+<ul><li><strong>Keywords e regras simples</strong> (Sentinel, Ranged, Surge, Doomed X, Restricted, Unique) ficam nos dados da carta</li><li><strong>Texto de carta</strong> vira um script pequeno por carta, implementando ganchos de uma API do engine (<code>on_play</code>, gatilhos <code>forced</code>/<code>response</code>/<code>when_revealed</code>/<code>shadow</code>/<code>travel</code>, efeitos contínuos, ações)</li><li>Cada carta tem uma flag <code>implemented</code>; baralhos podem ser filtrados por ela. É assim que o M1 roda com um subconjunto de cartas</li></ul>
+<p>Scripts curtos e uniformes também são o formato mais fácil de uma LLM escrever e revisar em lote.</p>
+<h3 id="5-determinismo-e-repetição">5. Determinismo e repetição</h3>
+<ul><li>Toda aleatoriedade (embaralhar, cartas de sombra, descarte aleatório) usa um RNG com seed guardado no estado</li><li>Uma partida é reproduzível a partir de seed + lista de comandos: bug reportado vira um arquivo de replay que roda headless</li></ul>
+<h3 id="6-validação-sem-o-editor">6. Validação sem o editor</h3>
+<p>O ciclo de trabalho com LLM depende de verificar sozinho que algo funciona:</p>
+<ul><li>framework de testes rodando headless (GUT ou gdUnit4, escolher no início do M0 conferindo compatibilidade com 4.8)</li><li><strong>fixtures</strong>: montar um estado específico em poucas linhas (estes heróis, esta mão, esta staging) para testar uma interação</li><li><strong>bot contra bot</strong>: rodar centenas de partidas headless procurando crash ou estado inválido</li><li>render de frames para checagem visual (já documentado no CLAUDE.md)</li></ul></div></section>
+<section class="band milestone is-done" id="m0-reestruturação"><div class="wrap"><div class="mhead"><span class="mkey">M0</span><div><h2>Reestruturação</h2><p class="count">21 de 22 tarefas</p><div class="bar" role="img" aria-label="21 de 22 tarefas"><span style="width:95%"></span></div></div></div><p><strong>Objetivo:</strong> trocar a fundação sem perder o que já funciona, para que o resto do plano seja expansão e não reescrita.</p>
+<p><strong>Critério de pronto:</strong></p>
+<ul><li>O jogo faz pelo menos o que faz hoje (setup, recursos, jogar aliados, comprometer na missão, resolver a missão), agora rodando sobre <code>core/</code></li><li>Nenhuma regra em <code>card.gd</code>, <code>player.gd</code> ou <code>scenario.gd</code>; esses arquivos só apresentam</li><li>Testes headless cobrindo setup, recursos, planejamento e missão, rodando com um comando</li><li>Uma partida pode ser gravada e repetida a partir de seed + comandos</li></ul>
+<p><strong>Estratégia:</strong> construir <code>core/</code> ao lado do código atual, com testes, e trocar a apresentação para consumir o núcleo fase por fase, mantendo o jogo rodando a cada passo. Não é reescrever a apresentação: mesa, cartas, mão, arrastar, carta ampliada e chips são reaproveitados.</p>
+<h3 id="tarefas">Tarefas</h3>
+<p><strong>Infraestrutura</strong></p>
+<ul class="tasks"><li class="done"><span class="box" aria-label="feito"></span><span>Escolher e instalar framework de testes; comando único para rodar tudo headless — runner próprio em <code>tests/runner.gd</code> (<code>./tools/test.sh</code>): sem dependência externa pra acompanhar versões da engine, e captura qualquer erro de script como falha</span></li><li class="done"><span class="box" aria-label="feito"></span><span>Documentar no CLAUDE.md como rodar testes, fixtures e replays</span></li></ul>
+<p><strong>Dados das cartas</strong></p>
+<ul class="tasks"><li class="done"><span class="box" aria-label="feito"></span><span>Redefinir <code>CardData</code> com todos os campos: traits, unique, keywords, victory points, <code>engagement_cost</code> com nome próprio, <code>hit_points</code> de inimigo, encounter set, número do estágio</span></li><li class="done"><span class="box" aria-label="feito"></span><span>Completar os dados faltantes — HP de inimigo e quest points já estavam no JSON (<code>hitpoints</code>), só o gerador antigo os descartava; pontos de vitória vieram do HTML para <code>Revised Core Set - extras.json</code></span></li><li class="done"><span class="box" aria-label="feito"></span><span>Regenerar os 118 <code>.tres</code> a partir do JSON/HTML, sem a lista de ids editados à mão — <code>tools/generate_cards.gd</code></span></li><li class="done"><span class="box" aria-label="feito"></span><span>Criar as cartas de missão como dados: 119, 120, 121, 122, com lados A e B (textos resumidos dos scans)</span></li><li class="done"><span class="box" aria-label="feito"></span><span>Corrigir <code>ScenarioData</code> de Passage Through Mirkwood para incluir os três estágios</span></li></ul>
+<p><strong>Núcleo</strong></p>
+<ul class="tasks"><li class="done"><span class="box" aria-label="feito"></span><span><code>GameState</code>, <code>PlayerState</code>, <code>CardState</code>, zonas (deck, mão, descarte, área de jogo, staging, engajados, local ativo, victory display, deck de missão, deck e descarte de encontro)</span></li><li class="done"><span class="box" aria-label="feito"></span><span>Máquina de turno com as 7 fases e seus passos explícitos (ainda que vazios)</span></li><li class="done"><span class="box" aria-label="feito"></span><span>Sistema de eventos para a apresentação</span></li><li class="done"><span class="box" aria-label="feito"></span><span><code>DecisionRequest</code> + controladores local e de script — <code>Decision</code>, <code>ScriptedPlayer</code> e o controlador local em <code>scenario.gd</code></span></li><li class="done"><span class="box" aria-label="feito"></span><span>Sistema de modificadores com duração (princípio 3)</span></li><li class="done"><span class="box" aria-label="feito"></span><span>RNG com seed no estado; gravação e replay de comandos</span></li><li class="done"><span class="box" aria-label="feito"></span><span>Serialização do estado (salvar/carregar) — via replay: seed + setup + respostas, sem serializar o estado em si</span></li></ul>
+<p><strong>Portar o que existe</strong></p>
+<ul class="tasks"><li class="done"><span class="box" aria-label="feito"></span><span>Setup: heróis, ameaça inicial, embaralhar, mão inicial, efeitos de setup da missão — corrigindo <code>find_by_name</code> que não remove do deck</span></li><li class="done"><span class="box" aria-label="feito"></span><span>Resource: 1 recurso por herói e 1 compra</span></li><li class="done"><span class="box" aria-label="feito"></span><span>Planning: jogar aliado pagando com recursos da esfera, combinando heróis da mesma esfera — corrigindo <code>remove_resources</code></span></li><li class="done"><span class="box" aria-label="feito"></span><span>Quest: comprometer, staging, resolução (progresso e ameaça) — usando vontade calculada; traições vão pro descarte (efeito ainda não resolvido)</span></li><li class="done"><span class="box" aria-label="feito"></span><span>Apresentação reescrita como consumidora de eventos: <code>Card</code>, <code>Player</code>, <code>PlayArea</code>, <code>Scenario</code> sem regras</span></li></ul>
+<p><strong>Higiene</strong></p>
+<ul class="tasks"><li class="done"><span class="box" aria-label="feito"></span><span>Renomear <code>quest_effect _data.gd</code>; padronizar <code>exhaust</code> (o arquivo acabou removido junto com o modelo antigo)</span></li><li class="done"><span class="box" aria-label="feito"></span><span>Remover o modelo <code>AbilityData</code> antigo depois de migrar Beravor e Faramir para scripts</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Decidir o tamanho do repositório (ver <a href="#em-aberto">decisões em aberto</a>)</span></li></ul>
+<p><strong>Fora de escopo:</strong> qualquer mecânica nova. Se M0 tentar também completar fases, vira uma reescrita sem ponto de checagem.</p></div></section>
+<section class="band milestone " id="m1-mecânicas-básicas"><div class="wrap"><div class="mhead"><span class="mkey">M1</span><div><h2>Mecânicas básicas</h2><p class="count">1 de 19 tarefas</p><div class="bar" role="img" aria-label="1 de 19 tarefas"><span style="width:5%"></span></div></div></div><p><strong>Objetivo:</strong> o loop completo do jogo funcionando, de ponta a ponta, com um subconjunto de cartas.</p>
+<p><strong>Critério de pronto:</strong></p>
+<ul><li>Jogar <em>Passage Through Mirkwood</em> solo do setup até <strong>vitória ou derrota</strong>, pela UI</li><li>Baralho de jogador e baralho de encontro filtrados para cartas com <code>implemented = true</code>, ainda assim com tamanho jogável</li><li>Testes cobrindo cada fase e cada condição de fim de jogo</li><li>Bot contra bot roda 500 partidas headless sem crash</li></ul>
+<p><strong>Regras para N jogadores já no engine</strong>, testadas com controladores de script, mesmo que a UI mostre só um jogador. Revelar N cartas no staging, engajamento por jogador, primeiro jogador passando a cada rodada: isso é barato agora e caro de encaixar depois (e é pré-requisito do M2).</p>
+<h3 id="tarefas">Tarefas</h3>
+<p><strong>Fases</strong></p>
+<ul class="tasks"><li class="open"><span class="box" aria-label="pendente"></span><span>Setup completo: mulligan, virar a missão para o lado B</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Planning: anexos (além de aliados); a regra de cartas únicas já está no núcleo</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Quest: local ativo recebendo progresso antes da missão; tokens de progresso</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Travel: viajar para um local da staging; local ativo; exploração ao completar quest points</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Encounter: engajamento opcional; engagement checks por jogador</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Combat: cartas de sombra; ataque inimigo com defensor ou sem defesa; dano; ataques dos jogadores; destruição de inimigos</span></li><li class="done"><span class="box" aria-label="feito"></span><span>Refresh: renovar, +1 de ameaça, passar o token de primeiro jogador (feito no núcleo durante o M0)</span></li></ul>
+<p><strong>Estado do jogo</strong></p>
+<ul class="tasks"><li class="open"><span class="box" aria-label="pendente"></span><span>Dano e morte de personagens; heróis mortos</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Avanço de estágio da missão, incluindo a escolha 3A/3B do estágio 2</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Fim de jogo: vitória no último estágio; derrota com ameaça 50 ou todos os heróis mortos; eliminação de jogador</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Victory display</span></li></ul>
+<p><strong>Cartas e efeitos</strong></p>
+<ul class="tasks"><li class="open"><span class="box" aria-label="pendente"></span><span>Gatilhos: <code>forced</code>, <code>response</code>, <code>when_revealed</code>, <code>travel</code>, <code>shadow</code></span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Janelas de ação entre os passos: jogar eventos e ativar ações</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Texto das 4 cartas de missão (necessário para terminar o cenário)</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Subconjunto de cartas de encontro: começar pelas sem texto ou de texto simples (East Bight Patrol, Forest Spider, Old Forest Road, Forest Gate, The Necromancer's Reach…)</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Subconjunto de cartas de jogador: os heróis do deck usado e aliados/eventos simples</span></li></ul>
+<p><strong>Apresentação</strong></p>
+<ul class="tasks"><li class="open"><span class="box" aria-label="pendente"></span><span>UI para cada tipo de decisão: escolher cartas, sim/não, escolher opção</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Mostrar staging, local ativo, inimigos engajados, tokens de dano e progresso</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Log de texto dos eventos da partida (vale também como ferramenta de debug)</span></li></ul>
+<p><strong>Fora de escopo:</strong> cartas complexas (cancelamento, efeitos de "qualquer jogador", limites por fase), fidelidade total de janelas de resposta.</p></div></section>
+<section class="band milestone " id="m2-multiplayer-online"><div class="wrap"><div class="mhead"><span class="mkey">M2</span><div><h2>Multiplayer online</h2><p class="count">0 de 7 tarefas</p><div class="bar" role="img" aria-label="0 de 7 tarefas"><span style="width:0%"></span></div></div></div><p><strong>Objetivo:</strong> jogar com amigos pela internet.</p>
+<p><strong>Critério de pronto:</strong></p>
+<ul><li>Duas pessoas, em máquinas diferentes, terminam <em>Passage Through Mirkwood</em> juntas</li><li>Mão de cada jogador visível só para ele</li><li>Desconectar e reconectar no meio da partida retoma o estado</li><li>Detecção de dessincronização (hash do estado) com log claro</li></ul>
+<h3 id="arquitetura-proposta-host-autoritativo">Arquitetura proposta: host autoritativo</h3>
+<ul><li>O host roda o engine; os outros clientes só enviam comandos e respostas a decisões</li><li>O host transmite eventos (filtrados por jogador, para esconder mãos) e, ao entrar ou reconectar, o estado completo</li><li>Encaixa direto no princípio 2: um jogador remoto é um controlador que responde decisões pela rede</li></ul>
+<p>A alternativa, <em>lockstep</em> (todos rodam o engine e trocam só comandos), usa menos banda, mas exige determinismo perfeito em todos os clientes e torna a reconexão mais difícil. Para um jogo por turnos com poucos jogadores, a banda não é problema; host autoritativo é mais simples de acertar.</p>
+<h3 id="tarefas">Tarefas</h3>
+<ul class="tasks"><li class="open"><span class="box" aria-label="pendente"></span><span>Transporte (ver <a href="#em-aberto">decisões em aberto</a>); começar por <code>ENetMultiplayerPeer</code></span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Lobby: criar partida, entrar, escolher deck, pronto</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Controlador remoto e filtragem de eventos por jogador</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>UI multijogador: áreas de jogo dos outros, ameaça de cada um, de quem é a vez de decidir, primeiro jogador</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Snapshot de estado para entrar e reconectar</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Hash de estado para detectar dessincronização</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Testes: dois engines conectados localmente, jogados por bots</span></li></ul>
+<h3 id="por-que-rede-antes-do-m3">Por que rede antes do M3</h3>
+<p>Decidido: rede logo após o M1. A ideia inicial era deixar a rede como talvez, depois do feature complete. Os motivos da mudança:</p>
+<ul><li><strong>O M3 é a maior parte do trabalho</strong>: cerca de 70 cartas de jogador e 20 de encontro, cada uma com script e teste. Muitas pedem escolhas de jogador ("qualquer jogador", "o primeiro jogador escolhe", respostas fora da sua vez). Se essas cartas forem escritas antes da rede, cada uma é escrita contra um sistema de decisão que nunca foi testado com jogador remoto — e os problemas aparecem cem cartas depois</li><li><strong>Com poucas cartas, os bugs de rede são de rede</strong>; com o jogo completo, é difícil separar bug de rede de bug de carta</li><li><strong>Jogar com amigos cedo dá retorno real</strong> sobre o que importa polir</li></ul>
+<p>O contrapeso considerado: se jogar online não fosse prioridade, adiar custa pouco <strong>desde que</strong> os princípios 1, 2 e 5 sejam respeitados no M0 e no M1. Nesse caso, a ordem vira M0 → M1 → M3 → M2 → M4 sem retrabalho grande.</p></div></section>
+<section class="band milestone " id="m3-feature-complete-cenário-1-e-core-set"><div class="wrap"><div class="mhead"><span class="mkey">M3</span><div><h2>Feature complete: cenário 1 e core set</h2><p class="count">0 de 9 tarefas</p><div class="bar" role="img" aria-label="0 de 9 tarefas"><span style="width:0%"></span></div></div></div><p><strong>Objetivo:</strong> jogar o primeiro cenário fielmente, com qualquer deck legal do core set.</p>
+<p><strong>Critério de pronto:</strong></p>
+<ul><li>Todas as 73 cartas de jogador do core set implementadas: 12 heróis, 20 aliados, 28 eventos, 13 anexos</li><li>Todas as cartas de encontro de <em>Passage Through Mirkwood</em> (36 cartas, 19 distintas) com texto e efeito de sombra</li><li>Cada carta com pelo menos um teste do seu efeito</li><li>Regras completas: keywords, limites ("uma vez por fase"), cancelamento, respostas e forçados com a ordem certa, efeitos contínuos, pontuação final</li><li>Errata aplicada (o JSON marca <code>has_errata</code>)</li></ul>
+<h3 id="tarefas">Tarefas</h3>
+<ul class="tasks"><li class="open"><span class="box" aria-label="pendente"></span><span>Keywords: Sentinel, Ranged, Surge, Doomed X, Restricted</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Janelas de ação e de resposta completas, inclusive fora da sua vez</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Cancelamento de efeitos (ex.: <em>A Test of Will</em>)</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Limites por fase/rodada</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Cartas de jogador, em lotes por esfera (Leadership, Tactics, Spirit, Lore, Neutral)</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Cartas de encontro restantes do cenário, com sombras</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Pontuação final e victory points</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Carregar decklists (formato RingsDB, que já é suportado) e validar deck legal</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Remover a flag de filtro de cartas dos decks padrão</span></li></ul>
+<p><strong>Fora de escopo:</strong> os outros dois cenários do core set (<em>Journey Along the Anduin</em>, <em>Escape from Dol Guldur</em>), modo campanha (boons e burdens), expansões. São candidatos naturais para depois do M4.</p></div></section>
+<section class="band milestone " id="m4-polimento"><div class="wrap"><div class="mhead"><span class="mkey">M4</span><div><h2>Polimento</h2><p class="count">0 de 12 tarefas</p><div class="bar" role="img" aria-label="0 de 12 tarefas"><span style="width:0%"></span></div></div></div><p><strong>Objetivo:</strong> um jogo que dá para entregar a alguém sem explicação.</p>
+<h3 id="tarefas">Tarefas</h3>
+<p><strong>UX</strong></p>
+<ul class="tasks"><li class="open"><span class="box" aria-label="pendente"></span><span>Destacar cartas jogáveis e alvos válidos</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Prompts claros para cada decisão, com o que está pendente e por quê</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Desfazer dentro do planejamento (viável com o modelo de comandos)</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Ajustar a câmera: hoje a quest e o deck de encontro ficam parcialmente atrás do painel de fases</span></li></ul>
+<p><strong>Visual e som</strong></p>
+<ul class="tasks"><li class="open"><span class="box" aria-label="pendente"></span><span>Animações de ataque, dano, progresso, carta de sombra, virar a missão</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Tokens visuais de dano, progresso e recurso</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Música e efeitos sonoros</span></li></ul>
+<p><strong>Jogo</strong></p>
+<ul class="tasks"><li class="open"><span class="box" aria-label="pendente"></span><span>Menu principal, escolha de cenário e de deck, configurações</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Salvar e carregar partida (a serialização já vem do M0)</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Tutorial ou partida guiada</span></li></ul>
+<p><strong>Distribuição</strong></p>
+<ul class="tasks"><li class="open"><span class="box" aria-label="pendente"></span><span>Compressão de texturas; tamanho dos scans; tempo de carregamento (o <code>CardDatabase</code> carrega tudo no boot)</span></li><li class="open"><span class="box" aria-label="pendente"></span><span>Builds de exportação para macOS e Windows</span></li></ul></div></section>
+<section class="band" id="decisões"><div class="wrap"><h2>Decisões</h2><h3 id="tomadas">Tomadas</h3>
+<ul><li><strong>Ordem da rede</strong> (dezembro de 2026): M2 logo após o M1, antes do feature complete</li></ul>
+<h3 id="em-aberto">Em aberto</h3>
+<p>Decisões que são suas; as técnicas já estão tomadas nos princípios acima.</p>
+<ol><li><strong>Número de jogadores</strong> — o core revisado suporta até 4. Sugestão: engine para N desde o M1, UI e testes de rede focados em 2 no M2, e 3–4 no M4</li><li><strong>Transporte da rede</strong> — opções, da mais simples para a mais robusta:<ul><li>ENet direto, com amigos usando Tailscale/ZeroTier ou redirecionamento de porta (zero infraestrutura)</li><li>WebRTC com um servidor de sinalização pequeno</li><li>Steam (GodotSteam): resolve NAT e convites, mas exige app no Steam</li></ul></li><li><strong>Tamanho do repositório</strong> — o <code>.git</code> tem ~480 MB, a maior parte scans brutos (<code>assets/database/scans/raw/</code>) que o jogo não usa. Opções: tirar do repositório daqui para frente, mover para Git LFS, ou reescrever o histórico para recuperar o espaço (destrutivo, só com sua confirmação)</li></ol></div></section>
+<section class="band" id="como-trabalhar-neste-plano"><div class="wrap"><h2>Como trabalhar neste plano</h2><ul><li>Uma tarefa só está pronta com teste ou verificação headless que comprove; para mudanças visuais, render de frames</li><li>Ao terminar uma tarefa, marque o checkbox aqui; ao descobrir trabalho novo, adicione no milestone certo</li><li>Bugs encontrados no caminho entram em <a href="#bugs-conhecidos">Bugs conhecidos</a> até serem alocados</li><li>Mudança de regra: confira em <code>rules/RULES.md</code> e no PDF antes de implementar</li></ul></div></section>
+<footer class="band"><div class="wrap">Esta página é gerada por <code>tools/build_plan_html.py</code>; edite PLAN.md e rode o script de novo.</div></footer>
+</body>
+</html>

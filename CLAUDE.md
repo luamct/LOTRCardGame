@@ -6,6 +6,10 @@ Cena principal: `res://scenes/scenarios/scenario.tscn`.
 
 **Plano de desenvolvimento em [PLAN.md](PLAN.md)**: milestones, critérios de pronto, princípios de arquitetura e bugs conhecidos. Consulte antes de começar um trabalho e marque os checkboxes ao concluir.
 
+Versões em HTML em `docs/`:
+- `docs/plano.html` é **gerado** de PLAN.md: rode `python3 tools/build_plan_html.py` sempre que editar o PLAN.md, e nunca edite o HTML
+- `docs/arquitetura.html` é escrito à mão (diagramas da conversa núcleo ↔ mesa, pastas, eventos, decisões, dados). Atualize junto quando mudar a forma da arquitetura: eventos, tipos de decisão, pastas, API de `CardScript`
+
 ## Autoloads
 
 | Nome | Caminho | Função |
