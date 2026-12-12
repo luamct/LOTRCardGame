@@ -152,32 +152,34 @@ html{scroll-padding-top:72px}
 <thead><tr><th>Pasta</th><th>O que tem</th><th>Arquivos principais</th></tr></thead>
 <tbody>
 <tr><td><code>core/state/</code></td><td>O jogo como dado puro: nenhuma classe aqui conhece nós de cena</td><td><code>game_state.gd</code> (zonas, fases, RNG), <code>card_state.gd</code>, <code>player_state.gd</code>, <code>modifier.gd</code></td></tr>
-<tr><td><code>core/engine/</code></td><td>As regras: setup, as 7 fases, pagamento, missão, refresh</td><td><code>game_engine.gd</code>, <code>game_setup.gd</code></td></tr>
-<tr><td><code>core/decisions/</code></td><td>Pedidos de escolha e quem responde em teste</td><td><code>decision.gd</code>, <code>scripted_player.gd</code></td></tr>
-<tr><td><code>cards/</code></td><td>Texto de carta como código, um script por carta</td><td><code>card_script.gd</code>, <code>card_scripts.gd</code>, <code>scripts/*.gd</code></td></tr>
+<tr><td><code>core/engine/</code></td><td>As regras: setup, as 7 fases, pagamento, dano, fim de jogo; módulos por parte do turno</td><td><code>game_engine.gd</code>, <code>quest_rules.gd</code>, <code>encounter_rules.gd</code>, <code>combat_rules.gd</code>, <code>game_setup.gd</code></td></tr>
+<tr><td><code>core/decisions/</code></td><td>Pedidos de escolha e quem responde sem a mesa: script em teste, bot em partidas headless</td><td><code>decision.gd</code>, <code>scripted_player.gd</code>, <code>bot_player.gd</code>, <code>bot_match.gd</code></td></tr>
+<tr><td><code>core/log/</code></td><td>Eventos viram linhas de texto</td><td><code>game_log.gd</code></td></tr>
+<tr><td><code>cards/</code></td><td>Texto de carta como código, um script por carta, mais ajudantes compartilhados</td><td><code>card_script.gd</code>, <code>card_scripts.gd</code>, <code>attachments.gd</code>, <code>encounter.gd</code>, <code>scripts/*.gd</code> (48)</td></tr>
 <tr><td><code>scenes/</code></td><td>A mesa 3D: só mostra estado e coleta input</td><td><code>scenarios/scenario.gd</code>, <code>card/card.gd</code>, <code>player/player.gd</code>, <code>scenarios/play_area.gd</code>, <code>deck/deck.gd</code></td></tr>
 <tr><td><code>scenes/global/</code></td><td>Autoloads</td><td><code>card_database.gd</code> (carrega as cartas), <code>enums.gd</code>, <code>debug.gd</code></td></tr>
 <tr><td><code>scripts/resources/</code></td><td>Tipos de dado editáveis no inspetor</td><td><code>card_data.gd</code>, <code>quest_card_data.gd</code>, <code>decklist.gd</code>, <code>scenario_data.gd</code></td></tr>
 <tr><td><code>assets/resources/</code></td><td>Os dados em si: cartas geradas, decks, cenário</td><td><code>cards/Revised Core Set/*.tres</code>, <code>decks/decklist_1.tres</code>, <code>scenarios/Passage Through Mirkwood.tres</code></td></tr>
 <tr><td><code>assets/database/</code></td><td>Fontes brutas: JSON scrapeado, extras curados, scans</td><td><code>jsons/Revised Core Set.json</code>, <code>jsons/Revised Core Set - extras.json</code>, <code>scans/final/</code></td></tr>
 <tr><td><code>tests/</code></td><td>Runner headless e testes</td><td><code>runner.gd</code>, <code>test_case.gd</code>, <code>helpers/game_fixture.gd</code>, <code>core/</code>, <code>cards/</code>, <code>data/</code></td></tr>
-<tr><td><code>tools/</code></td><td>Scripts de linha de comando</td><td><code>test.sh</code>, <code>generate_cards.gd</code>, <code>build_plan_html.py</code></td></tr>
+<tr><td><code>tools/</code></td><td>Scripts de linha de comando</td><td><code>test.sh</code>, <code>bot_games.gd</code>, <code>generate_cards.gd</code>, <code>build_plan_html.py</code></td></tr>
 <tr><td><code>rules/</code>, <code>docs/</code></td><td>Regras do jogo e estas páginas</td><td><code>RULES.md</code>, <code>LOTR Rules.pdf</code>, <code>plano.html</code>, <code>arquitetura.html</code></td></tr>
 </tbody></table></div>
 </div></section>
 
 <section class="band" id="rodada"><div class="wrap">
 <h2>Uma rodada, como o engine a executa</h2>
-<p>O engine não tem um laço de jogo. Ele tem uma <strong>fila de tarefas</strong>: cada fase empurra seus passos para a frente da fila, e o último passo empurra a próxima fase. <code>run()</code> executa tarefas até uma delas chamar <code>request(decision)</code>; aí para e espera <code>submit()</code>. Os passos em rosa podem parar para pedir uma decisão.</p>
+<p>O engine não tem um laço de jogo. Ele tem uma <strong>fila de tarefas</strong>: cada fase empurra seus passos para a frente da fila, e o último passo empurra a próxima fase. <code>run()</code> executa tarefas até uma delas abrir uma decisão (<code>ask()</code>, ou os atalhos <code>select_cards()</code> e <code>choose_option()</code>); aí para e espera <code>submit()</code>. <code>later(tarefa)</code> agenda logo depois da tarefa atual, na ordem das chamadas, então um efeito com vários passos se escreve em sequência. Os passos em rosa podem parar para pedir uma decisão.</p>
 <div class="round">
 <div class="phase"><b>Resource</b><div class="steps"><span>+1 recurso por herói</span><span>compra 1</span><span class="d">janela de ação</span></div></div>
-<div class="phase"><b>Planning</b><div class="steps"><span class="d">janela com jogar carta, até passar</span></div></div>
-<div class="phase"><b>Quest</b><div class="steps"><span class="d">comprometer personagens</span><span class="d">janela</span><span>revelar 1 carta por jogador</span><span class="d">janela</span><span>resolver: progresso ou ameaça</span><span class="d">janela</span></div></div>
-<div class="phase"><b>Travel</b><div class="steps"><span class="d">janela</span><span>viajar (M1)</span></div></div>
-<div class="phase"><b>Encounter</b><div class="steps"><span class="d">janela</span><span>engajar (M1)</span></div></div>
-<div class="phase"><b>Combat</b><div class="steps"><span class="d">janela</span><span>combate (M1)</span></div></div>
+<div class="phase"><b>Planning</b><div class="steps"><span class="d">janela: aliados, anexos, eventos, ações, até passar</span></div></div>
+<div class="phase"><b>Quest</b><div class="steps"><span class="d">comprometer personagens</span><span class="d">janela</span><span class="d">revelar 1 carta por jogador (surge, When Revealed, respostas)</span><span class="d">janela</span><span>resolver: progresso no local ativo e na missão, ou ameaça</span><span class="d">janela</span></div></div>
+<div class="phase"><b>Travel</b><div class="steps"><span class="d">viajar, se não há local ativo</span><span class="d">janela</span></div></div>
+<div class="phase"><b>Encounter</b><div class="steps"><span class="d">engajamento opcional</span><span>engagement checks</span><span class="d">janela</span></div></div>
+<div class="phase"><b>Combat</b><div class="steps"><span>uma sombra por inimigo engajado</span><span class="d">janela</span><span class="d">ataques inimigos: defensor, sombra, dano</span><span class="d">janela</span><span class="d">ataques dos jogadores</span><span class="d">janela</span><span>descarta sombras</span></div></div>
 <div class="phase"><b>Refresh</b><div class="steps"><span>renovar tudo</span><span>+1 de ameaça</span><span>passa o primeiro jogador</span><span class="d">janela</span></div></div>
 </div>
+<p>O jogo acaba no meio de qualquer passo: ameaça 50 ou o último herói morto elimina o jogador, e sem jogadores é derrota; derrotar o último estágio é vitória. <code>run()</code> para assim que <code>state.game_over</code> fica verdadeiro, e <code>game_over</code> é o último evento.</p>
 <p>No fim de cada fase expiram os modificadores "até o fim da fase"; no fim da rodada, os "até o fim da rodada" e os limites "uma vez por rodada". Na mesa, uma janela cuja única opção é passar é respondida sozinha, então o jogador só para quando há escolha de verdade.</p>
 </div></section>
 
@@ -232,28 +234,37 @@ html{scroll-padding-top:72px}
 <thead><tr><th>Evento</th><th>Campos</th><th>O que a mesa faz</th></tr></thead>
 <tbody>
 <tr><td><code>card_created</code></td><td>card, zone, owner</td><td>Cria o nó <code>Card</code> e o põe na zona</td></tr>
-<tr><td><code>card_moved</code></td><td>card, from, to, owner</td><td>Tira o nó de onde estava e anima até o destino; compra espera 0.2 s</td></tr>
+<tr><td><code>card_moved</code></td><td>card, from, to, owner, controller, attached_to, face_down</td><td>Tira o nó de onde estava e anima até o destino; anexos e sombras vão para debaixo da carta <code>attached_to</code>. Ao sair de jogo, zera fichas</td></tr>
 <tr><td><code>card_exhausted</code></td><td>card, exhausted</td><td>Gira a carta -90° ou de volta</td></tr>
 <tr><td><code>resources_changed</code></td><td>card, resources</td><td>Ajusta o número de chips no herói</td></tr>
 <tr><td><code>threat_changed</code></td><td>player, threat</td><td>Atualiza o contador de ameaça</td></tr>
 <tr><td><code>committed_changed</code></td><td>card, committed</td><td>Liga ou desliga o contorno de seleção</td></tr>
-<tr><td><code>progress_changed</code></td><td>card, progress</td><td>Imprime no console (tokens visuais são do M1)</td></tr>
+<tr><td><code>progress_changed</code></td><td>card, progress</td><td>Ficha dourada na missão ou no local</td></tr>
+<tr><td><code>damage_changed</code></td><td>card, damage, amount</td><td>Ficha vermelha; espera 0.3 s quando é dano</td></tr>
 <tr><td><code>phase_started</code></td><td>phase, round</td><td>Move o destaque do painel de fases, abre ou fecha o painel da missão; espera 0.4 s</td></tr>
-<tr><td><code>encounter_revealed</code></td><td>card</td><td>Espera 0.5 s antes do próximo evento</td></tr>
+<tr><td><code>encounter_revealed</code>, <code>traveled</code>, <code>location_explored</code>, <code>stage_defeated</code></td><td>card (stage)</td><td>Espera 0.6 s antes do próximo evento</td></tr>
+<tr><td><code>quest_flipped</code></td><td>card</td><td>Vira a carta de missão para o lado B</td></tr>
+<tr><td><code>shadow_dealt</code>, <code>shadow_revealed</code></td><td>card, enemy</td><td>A sombra entra virada debaixo do inimigo; ao ser revelada, desvira</td></tr>
+<tr><td><code>enemy_engaged</code>, <code>enemy_attacks</code>, <code>defender_declared</code>, <code>attack_resolved</code>, <code>player_attack</code>, <code>attack_prevented</code></td><td>enemy/card, player, defender, attackers…</td><td>Pausas entre os passos do combate; linhas no log</td></tr>
+<tr><td><code>card_destroyed</code>, <code>player_eliminated</code></td><td>card / player, reason</td><td>Pausa curta; a carta segue pelo <code>card_moved</code> seguinte</td></tr>
+<tr><td><code>game_over</code></td><td>result, reason, score</td><td>Tela de vitória ou derrota com "New game"</td></tr>
+<tr><td><code>log</code></td><td>text</td><td>Linha livre no log, para scripts de carta</td></tr>
 <tr><td><code>quest_resolved</code></td><td>willpower, threat</td><td>Mostra os totais no painel da missão</td></tr>
-<tr><td><code>decision_requested</code></td><td>player, type</td><td>Vira UI: prompt, botão, cartas clicáveis</td></tr>
-<tr><td><code>stats_changed</code>, <code>zone_shuffled</code>, <code>card_played</code>, <code>round_started</code>, <code>round_ended</code>, <code>phase_ended</code>, <code>setup_finished</code></td><td>varia</td><td>Ainda ignorados pela mesa; existem para log, testes e animações futuras</td></tr>
+<tr><td><code>decision_requested</code></td><td>player, type, kind</td><td>Vira UI: prompt e botão, cartas clicáveis, picker ou botões de opção</td></tr>
+<tr><td><code>round_started</code></td><td>round</td><td>Atualiza "Round N"</td></tr>
+<tr><td><code>stats_changed</code>, <code>zone_shuffled</code>, <code>card_played</code>, <code>card_attached</code>, <code>card_activated</code>, <code>mulligan</code>, <code>encounter_peeked</code>, <code>draw_prevented</code>, <code>first_player_changed</code>, <code>round_ended</code>, <code>phase_ended</code>, <code>setup_finished</code></td><td>varia</td><td>Só viram linhas no log (por <code>GameLog</code>); existem também para testes e animações futuras</td></tr>
 </tbody></table></div>
 </div></section>
 
 <section class="band" id="decisoes"><div class="wrap">
 <h2>Decisões e como respondê-las</h2>
-<p>Quando precisa de uma escolha, o engine cria uma <code>Decision</code> e para. As opções legais já vêm prontas em <code>options</code>; a resposta tem que ser uma delas, senão <code>submit()</code> devolve o motivo da recusa e nada muda.</p>
+<p>Quando precisa de uma escolha, o engine cria uma <code>Decision</code> e para. As opções legais já vêm prontas em <code>options</code>; a resposta tem que ser uma delas, senão <code>submit()</code> devolve o motivo da recusa e nada muda. Cada decisão tem um <code>kind</code> que diz qual é a pergunta (<code>commit</code>, <code>defend</code>, <code>undefended_damage</code>, <code>attack_target</code>, <code>attackers</code>, <code>travel</code>, <code>optional_engage</code>, <code>attach_target</code>, <code>mulligan</code>, <code>response</code>, e uma por carta com escolha, como <code>gandalf</code> ou <code>sneak_attack</code>) e um <code>context</code> com ids úteis, como o inimigo que ataca. O bot decide pelo <code>kind</code>; a mesa usa para o painel da missão.</p>
 <div class="scroll"><table class="stack">
 <thead><tr><th>Tipo</th><th>Quando</th><th>Resposta</th><th>Na mesa</th></tr></thead>
 <tbody>
 <tr><td><code>ACTION_WINDOW</code></td><td>Janelas de ação de cada fase</td><td><code>{"type": "pass"}</code>, <code>{"type": "play", "card": id}</code> (com <code>payment</code> opcional) ou <code>{"type": "activate", "card": id, "action": nome}</code></td><td>PASS, arrastar da mão, clicar na carta</td></tr>
-<tr><td><code>SELECT_CARDS</code></td><td>Comprometer na missão</td><td>Lista de ids tirados de <code>options</code>, entre <code>min_count</code> e <code>max_count</code></td><td>Clicar nas cartas e CONFIRM</td></tr>
+<tr><td><code>SELECT_CARDS</code></td><td>Comprometer, defender, atacar, viajar, engajar, alvo de anexo, cartas de efeitos</td><td>Lista de ids tirados de <code>options</code>, entre <code>min_count</code> e <code>max_count</code></td><td>Opções na mesa: clicar nas cartas e CONFIRM (ou NONE). Opções fora da mesa: picker com as imagens</td></tr>
+<tr><td><code>CHOOSE_OPTION</code></td><td>Mulligan, responder com um evento, efeitos com modos</td><td>Uma das strings de <code>options</code></td><td>Um botão por opção</td></tr>
 <tr><td><code>CHOOSE_PLAYER</code></td><td>Efeitos que escolhem um jogador</td><td>Índice do jogador</td><td>No solo nem chega a ser perguntado</td></tr>
 </tbody></table></div>
 </div></section>
@@ -272,7 +283,11 @@ html{scroll-padding-top:72px}
 <tr><td><code>ENCOUNTER_DISCARD</code></td><td>Pilha criada ao lado do deck de encontro</td></tr>
 <tr><td><code>STAGING_AREA</code></td><td><code>StagingArea</code></td></tr>
 <tr><td><code>QUEST</code> / <code>QUEST_DECK</code></td><td><code>QuestsArea</code>, visível / escondida</td></tr>
-<tr><td><code>ENGAGED</code>, <code>ACTIVE_LOCATION</code>, <code>VICTORY_DISPLAY</code></td><td>Ainda sem visual: a carta some com um aviso (M1)</td></tr>
+<tr><td><code>ENGAGED</code></td><td><code>EngagedArea</code>, só do jogador local</td></tr>
+<tr><td><code>ACTIVE_LOCATION</code></td><td><code>ActiveLocationArea</code>, à esquerda da staging</td></tr>
+<tr><td><code>ATTACHED</code></td><td>Debaixo do hospedeiro, aparecendo em cima</td></tr>
+<tr><td><code>SHADOW</code></td><td>Debaixo do inimigo, aparecendo embaixo, virada até ser revelada</td></tr>
+<tr><td><code>SET_ASIDE</code>, <code>REMOVED</code>, <code>VICTORY_DISPLAY</code></td><td>Escondidas</td></tr>
 </tbody></table></div>
 <div>
 <p>A mesa guarda <code>cards: Dictionary</code> de id para nó. <code>Card.Zone</code> não é a zona do jogo: é só onde o nó está, e decide como ele reage ao mouse (arrastar na mão, clicar na mesa).</p>
@@ -287,11 +302,12 @@ html{scroll-padding-top:72px}
 <div>
 <p>Keywords simples ficam nos dados (<code>CardData.keywords</code>). O resto do texto vira um script em <code>cards/scripts/</code>, achado pelo nome da carta: <code>CardScripts.file_name("Don't Leave the Path!")</code> dá <code>dont_leave_the_path.gd</code>. O script estende <code>CardScript</code> e sobrescreve só os ganchos que usa.</p>
 <ul>
-<li><code>setup(engine, card)</code>: instruções de setup das cartas de missão</li>
-<li><code>get_actions(engine, card)</code>: nomes das ações disponíveis agora; vazio se nenhuma</li>
-<li><code>activate(engine, card, action)</code>: o efeito</li>
+<li><strong>Cartas de jogador:</strong> <code>can_play</code>, <code>play</code> (eventos), <code>attach_targets</code>, <code>get_actions</code> / <code>activate</code>, <code>responds_to</code> / <code>respond</code>, <code>after_enter_play</code>, <code>after_committed</code></li>
+<li><strong>Encontro e missão:</strong> <code>setup</code>, <code>when_revealed</code>, <code>shadow</code>, <code>can_travel</code>, <code>pay_travel_cost</code>, <code>after_travel</code>, <code>after_explored</code>, <code>after_engaged</code>, <code>when_attacks</code>, <code>after_attacks</code>, <code>on_defeated</code></li>
+<li><strong>Qualquer carta em jogo:</strong> <code>modify_stat</code> e <code>prevents</code> (habilidades constantes), <code>end_of_round</code>, <code>before_refresh</code>, <code>after_card_left_play</code></li>
+<li><code>is_implemented()</code>: uma carta sem script e com texto fica fora dos baralhos</li>
 </ul>
-<p>Para agir, o script usa a API do engine: <code>move_card</code>, <code>draw</code>, <code>exhaust</code>, <code>add_resources</code>, <code>add_modifier</code>, <code>choose_player</code>, <code>shuffle</code>, <code>find_in_zone</code>. Atributos sempre por <code>engine.stat(card, &amp;"willpower")</code>, nunca pelo valor impresso.</p>
+<p>Para agir, o script usa a API do engine: <code>move_card</code>, <code>attach</code>, <code>draw</code>, <code>exhaust</code>, <code>deal_damage</code>, <code>heal</code>, <code>add_progress</code>, <code>raise_threat</code>, <code>add_modifier</code>, <code>select_cards</code>, <code>choose_option</code>, <code>choose_player</code>, <code>later</code>, <code>at_end_of_phase</code>, <code>at_end_of_round</code>. Atributos sempre por <code>engine.stat(card, &amp;"willpower")</code>, nunca pelo valor impresso.</p>
 </div>
 <div>
 <button class="copy" id="copy-beravor" type="button">Copiar</button>
@@ -349,7 +365,11 @@ func activate(engine: GameEngine, card: CardState, _action: String) -&gt; void:
 <h3>Rodar</h3>
 <pre><code>./tools/test.sh          # todos
 ./tools/test.sh quest    # filtra pelo caminho</code></pre>
-<p>Cada <code>tests/**/test_*.gd</code> estende <code>TestCase</code>; cada método <code>test_*</code> é um teste. Um teste falha por assert ou por qualquer erro da engine durante ele. <code>GameFixture.solo()</code> monta uma partida com seed fixa e <code>advance_to_phase()</code> avança respondendo com <code>ScriptedPlayer</code>.</p>
+<p>Cada <code>tests/**/test_*.gd</code> estende <code>TestCase</code>; cada método <code>test_*</code> é um teste. Um teste falha por assert ou por qualquer erro da engine durante ele. <code>GameFixture.solo()</code> monta uma partida com seed fixa e <code>advance_to_phase()</code> / <code>advance_to_decision()</code> avançam respondendo com <code>ScriptedPlayer</code>. Para montar uma situação: <code>put_encounter()</code>, <code>stack_encounter()</code>, <code>setup_attack()</code>, <code>quiet_encounter_deck()</code>.</p>
+<h3>Bot contra o jogo</h3>
+<pre><code>Godot --headless --path . -s tools/bot_games.gd -- 500 1 0.0      # partidas, seed, aleatoriedade
+Godot --headless --path . -s tools/bot_games.gd -- 1 7 0.0 log    # transcrição de uma partida</code></pre>
+<p><code>BotMatch</code> joga uma partida inteira com <code>BotPlayer</code>; o script conta vitórias e motivos e sai com erro se alguma partida der erro da engine, travar ou passar do limite de decisões.</p>
 </div>
 <div>
 <h3>Salvar é gravar as respostas</h3>
@@ -365,9 +385,10 @@ func activate(engine: GameEngine, card: CardState, _action: String) -&gt; void:
 <thead><tr><th>Quero</th><th>Mexo em</th><th>E confiro com</th></tr></thead>
 <tbody>
 <tr><td>Implementar uma carta</td><td><code>cards/scripts/&lt;nome&gt;.gd</code></td><td>Um teste em <code>tests/cards/</code></td></tr>
-<tr><td>Uma regra nova ou um passo de fase</td><td><code>core/engine/game_engine.gd</code></td><td>Teste em <code>tests/core/</code>; quebrar a regra de propósito e ver o teste falhar</td></tr>
-<tr><td>Uma nova escolha do jogador</td><td>Tipo em <code>decision.gd</code>, pedido no engine, UI em <code>_show_decision()</code></td><td>Teste com <code>ScriptedPlayer</code>, depois a mesa</td></tr>
+<tr><td>Uma regra nova ou um passo de fase</td><td><code>core/engine/game_engine.gd</code> ou o módulo da parte do turno (<code>quest_rules.gd</code>, <code>encounter_rules.gd</code>, <code>combat_rules.gd</code>)</td><td>Teste em <code>tests/core/</code>; quebrar a regra de propósito e ver o teste falhar; 500 partidas de bot</td></tr>
+<tr><td>Uma nova escolha do jogador</td><td>Normalmente só <code>engine.select_cards()</code> ou <code>choose_option()</code> com um <code>kind</code> novo; a mesa já sabe mostrar. Para o bot escolher bem, um caso em <code>BotPlayer</code></td><td>Teste com <code>ScriptedPlayer</code>, depois a mesa</td></tr>
 <tr><td>Animar algo que já acontece</td><td>Handler em <code>Scenario._apply_event()</code></td><td>Render com <code>--write-movie</code></td></tr>
+<tr><td>Uma linha nova no log</td><td><code>core/log/game_log.gd</code></td><td><code>tools/bot_games.gd -- 1 7 0.0 log</code></td></tr>
 <tr><td>Corrigir dado de carta</td><td><code>Revised Core Set - extras.json</code> + gerador</td><td><code>tests/data/</code></td></tr>
 <tr><td>Atualizar esta página do plano</td><td><code>PLAN.md</code> + <code>python3 tools/build_plan_html.py</code></td><td>Abrir <code>docs/plano.html</code></td></tr>
 </tbody></table></div>

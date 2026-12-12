@@ -132,7 +132,7 @@ A ordem é fixa. Entre os passos de cada fase, os jogadores podem jogar **açõe
 | Ameaça **>** vontade | Cada jogador **aumenta seu nível de ameaça** pela diferença |
 | Empate | Nada acontece — confirmado pelo exemplo do PDF (vontade 7 × ameaça 7 "endsin a draw") |
 
-> No código: `scenario.gd::resolve_questing()`. O progresso é contado, mas o estágio ainda não avança — ver [mapa regra → código](#mapa-regra--código).
+> No código: `QuestRules.resolve()` e `place_progress()` — ver [mapa regra → código](#mapa-regra--código).
 
 ### Fase 4 — Travel (Viagem)
 
@@ -200,27 +200,39 @@ Onde cada regra vive no projeto (ver também o [CLAUDE.md](../CLAUDE.md) na raiz
 
 | Regra | Código | Estado |
 |---|---|---|
-| Fases do turno e passos | `GameEngine._begin_phase()` | as 7, com janelas de ação |
+| Fases do turno e passos | `GameEngine._begin_phase()` | as 7, com janelas de ação entre os passos |
 | Setup (heróis, mão de 6, setup da missão) | `GameEngine._setup_game()`, `cards/scripts/flies_and_spiders.gd` | ok |
+| Mulligan | `GameEngine._setup_game()` (`kind` mulligan) | ok |
 | Ameaça inicial pelos heróis | `GameEngine._setup_game()` (`threat_cost`) | ok |
 | 1 recurso por herói e 1 compra | `GameEngine._resource_gain()` | ok |
 | Resource match ao jogar | `GameEngine.payers_for()`, `_auto_payment()`, `_validate_payment()` | ok, combinando heróis |
 | Únicos não se repetem em jogo | `GameEngine.can_play()` | ok |
-| Comprometer exaurindo | `GameEngine._ask_commit()` | ok |
-| Staging: 1 carta por jogador | `GameEngine._reveal_encounter_card()` | ok; traição vai pro descarte sem efeito |
-| Resolução da missão | `GameEngine._quest_resolve()` com `stat()` | ok |
+| Anexos e restrição "Restricted" | `GameEngine._play_card()`, `attach()`, `cards/attachments.gd` | ok |
+| Eventos e respostas | `GameEngine._play_card()`, `offer_responses()` | ok; A Test of Will e Hasty Stroke |
+| Comprometer exaurindo | `QuestRules._ask_commit()` | ok |
+| Staging: 1 carta por jogador, surge, doomed | `QuestRules.reveal_encounter_card()` | ok |
+| When Revealed de traições, locais e inimigos | scripts em `cards/scripts/` | ok |
+| Resolução da missão | `QuestRules.resolve()` com `stat()` | ok |
+| Progresso: local ativo primeiro, depois a missão | `QuestRules.place_progress()` | ok |
+| Exploração de local | `QuestRules.explore()` | ok; com pontos de vitória vai pro victory display |
+| Viagem e custo de viagem | `QuestRules.travel()` | ok; um local ativo por vez |
+| Avançar de estágio, 3A ou 3B | `QuestRules.check_stage_defeated()`, `advance()`, `a_fork_in_the_road.gd` | ok |
+| Engajamento opcional | `EncounterRules.optional_engagement()` | ok |
+| Engagement checks por jogador | `EncounterRules.engagement_checks()` | ok; empate pega o primeiro encontrado |
+| Cartas de sombra | `CombatRules.deal_shadows()`, `_attack()` | ok; descartadas no fim do combate |
+| Ataque inimigo, defensor, sem defesa | `CombatRules._attack()` | ok |
+| Ataques dos jogadores | `CombatRules._next_player_attack()` | ok |
+| Dano e morte | `GameEngine.deal_damage()`, `destroy()` | ok |
+| Eliminação em 50 de ameaça ou sem heróis | `GameEngine.raise_threat()`, `eliminate()` | ok |
+| Vitória e derrota | `GameEngine.end_game()`, `QuestRules.advance()` | ok |
+| Pontuação | `GameEngine.score()` | ok |
 | Deck respeitando `Nx` | `decklist.gd::parse_card()` | ok |
-| Progresso na missão | `GameEngine.add_progress()` | para nos quest points; sem tokens visuais |
 | Refresh: renovar, +1 de ameaça, primeiro jogador | `GameEngine._refresh()` | ok |
-| Avançar de estágio | — | não existe |
-| Local ativo / exploração | — | não existe |
-| Engagement checks | — | não existe |
-| Cartas de sombra | `CardData.shadow` guardado | não resolvido |
-| Dano e morte | — | não existe |
-| Eliminação em 50 de ameaça | — | não existe |
 
 ### Divergências conhecidas
 
-**Missão não avança de estágio.** O progresso para nos quest points da carta atual. Completar o estágio, virar a carta e revelar a próxima é do M1.
+**Empate no engagement check.** Com dois inimigos de mesmo custo, o engine engaja o primeiro que encontra na staging; a regra deixa o jogador escolher.
 
-**Traições sem efeito.** Uma traição revelada vai direto pro descarte de encontro; os efeitos "When Revealed" são do M1.
+**Janelas de resposta simplificadas.** Respostas são oferecidas nos gatilhos que as cartas implementadas usam (carta revelada, efeito de sombra, personagem comprometido...), não em todo ponto de resposta do jogo.
+
+**Wandering Took em solo.** A ação troca de controle com outro jogador, então em solo nunca fica disponível.

@@ -11,7 +11,7 @@ Referências: [CLAUDE.md](CLAUDE.md) (arquitetura atual e convenções) e [rules
 | # | Milestone | Critério de pronto, em uma linha |
 |---|---|---|
 | **M0** ✅ | Reestruturação | O jogo faz o mesmo que hoje, mas sobre um núcleo de regras separado da apresentação e coberto por testes |
-| **M1** | Mecânicas básicas | Dá para jogar *Passage Through Mirkwood* solo do setup até vitória ou derrota, com baralhos restritos às cartas implementadas |
+| **M1** 🟡 | Mecânicas básicas | Dá para jogar *Passage Through Mirkwood* solo do setup até vitória ou derrota, com baralhos restritos às cartas implementadas |
 | **M2** | Multiplayer online | Duas pessoas em máquinas diferentes terminam o cenário juntas |
 | **M3** | Feature complete | Cenário 1 e todas as cartas de jogador do core set funcionando fielmente às regras |
 | **M4** | Polimento | Jogo apresentável: UX clara, animações, som, menus, builds para distribuir |
@@ -22,13 +22,13 @@ Referências: [CLAUDE.md](CLAUDE.md) (arquitetura atual e convenções) e [rules
 
 ## Estado atual (dezembro de 2026)
 
-M0 concluído. O que existe, para calibrar os próximos milestones:
+M0 concluído; M1 implementado e esperando uma partida de verdade com o mouse para fechar. O que existe:
 
-- **Núcleo de regras** em `core/`, testado headless (`./tools/test.sh`): setup, recursos, planejamento, missão e refresh, com decisões, eventos, modificadores com duração e replay por seed + respostas
-- **Apresentação** em `scenes/`, só consumindo eventos: mesa 3D com mapa, cartas com arte, mão em leque, arrastar para jogar, carta ampliada no hover, chips de recurso com física, painel de fases
-- **Texto de carta** como script por carta: Beravor, Faramir e o setup de Flies and Spiders
+- **Núcleo de regras** em `core/`, testado headless (`./tools/test.sh`, 99 testes): as 7 fases completas, mulligan, viagem e local ativo, engajamento, sombras, combate, dano e morte, os 3 estágios da missão (com o 3A/3B aleatório), vitória, derrota e eliminação, gatilhos e respostas, regras para N jogadores. Replay por seed + respostas
+- **Todas as cartas do deck montado e do cenário têm script** (48 arquivos em `cards/scripts/`). Cartas sem script ficam fora dos baralhos automaticamente
+- **Bot** (`core/decisions/bot_player.gd`) e `tools/bot_games.gd`: 1000 partidas headless sem nenhum problema, ~14 ms cada
+- **Apresentação** em `scenes/`, só consumindo eventos: mesa 3D, mão em leque, arrastar para jogar, inimigos engajados, local ativo, anexos e sombras debaixo das cartas, fichas de dano e progresso, painéis de escolha, log no topo e tela de fim de jogo
 - **Dados completos** para as 122 cartas, gerados por `tools/generate_cards.gd`
-- **Fases vazias**: Travel, Encounter e Combat só têm janelas de ação
 
 ### Bugs conhecidos
 
@@ -166,33 +166,55 @@ O ciclo de trabalho com LLM depende de verificar sozinho que algo funciona:
 ### Tarefas
 
 **Fases**
-- [ ] Setup completo: mulligan, virar a missão para o lado B
-- [ ] Planning: anexos (além de aliados); a regra de cartas únicas já está no núcleo
-- [ ] Quest: local ativo recebendo progresso antes da missão; tokens de progresso
-- [ ] Travel: viajar para um local da staging; local ativo; exploração ao completar quest points
-- [ ] Encounter: engajamento opcional; engagement checks por jogador
-- [ ] Combat: cartas de sombra; ataque inimigo com defensor ou sem defesa; dano; ataques dos jogadores; destruição de inimigos
+- [x] Setup completo: mulligan, virar a missão para o lado B
+- [x] Planning: anexos (além de aliados); a regra de cartas únicas já está no núcleo
+- [x] Quest: local ativo recebendo progresso antes da missão; tokens de progresso
+- [x] Travel: viajar para um local da staging; local ativo; exploração ao completar quest points
+- [x] Encounter: engajamento opcional; engagement checks por jogador
+- [x] Combat: cartas de sombra; ataque inimigo com defensor ou sem defesa; dano; ataques dos jogadores; destruição de inimigos
 - [x] Refresh: renovar, +1 de ameaça, passar o token de primeiro jogador (feito no núcleo durante o M0)
 
 **Estado do jogo**
-- [ ] Dano e morte de personagens; heróis mortos
-- [ ] Avanço de estágio da missão, incluindo a escolha 3A/3B do estágio 2
-- [ ] Fim de jogo: vitória no último estágio; derrota com ameaça 50 ou todos os heróis mortos; eliminação de jogador
-- [ ] Victory display
+- [x] Dano e morte de personagens; heróis mortos
+- [x] Avanço de estágio da missão, incluindo a escolha 3A/3B do estágio 2
+- [x] Fim de jogo: vitória no último estágio; derrota com ameaça 50 ou todos os heróis mortos; eliminação de jogador
+- [x] Victory display
 
 **Cartas e efeitos**
-- [ ] Gatilhos: `forced`, `response`, `when_revealed`, `travel`, `shadow`
-- [ ] Janelas de ação entre os passos: jogar eventos e ativar ações
-- [ ] Texto das 4 cartas de missão (necessário para terminar o cenário)
-- [ ] Subconjunto de cartas de encontro: começar pelas sem texto ou de texto simples (East Bight Patrol, Forest Spider, Old Forest Road, Forest Gate, The Necromancer's Reach…)
-- [ ] Subconjunto de cartas de jogador: os heróis do deck usado e aliados/eventos simples
+- [x] Gatilhos: `forced`, `response`, `when_revealed`, `travel`, `shadow`
+- [x] Janelas de ação entre os passos: jogar eventos e ativar ações
+- [x] Texto das 4 cartas de missão (necessário para terminar o cenário)
+- [x] Subconjunto de cartas de encontro: começar pelas sem texto ou de texto simples (East Bight Patrol, Forest Spider, Old Forest Road, Forest Gate, The Necromancer's Reach…)
+- [x] Subconjunto de cartas de jogador: os heróis do deck usado e aliados/eventos simples
 
 **Apresentação**
-- [ ] UI para cada tipo de decisão: escolher cartas, sim/não, escolher opção
-- [ ] Mostrar staging, local ativo, inimigos engajados, tokens de dano e progresso
-- [ ] Log de texto dos eventos da partida (vale também como ferramenta de debug)
+- [x] UI para cada tipo de decisão: escolher cartas, sim/não, escolher opção
+- [x] Mostrar staging, local ativo, inimigos engajados, tokens de dano e progresso
+- [x] Log de texto dos eventos da partida (vale também como ferramenta de debug)
 
 **Fora de escopo:** cartas complexas (cancelamento, efeitos de "qualquer jogador", limites por fase), fidelidade total de janelas de resposta.
+
+### Para fechar o M1
+
+- [x] Bot contra bot: 500 partidas a 0% de aleatoriedade e 500 a 30%, nenhum problema (`tools/bot_games.gd 500 1000 0.0`)
+- [x] Testes para cada fase e cada fim de jogo, com regras quebradas de propósito para conferir que algum teste falha
+- [x] Partida inteira na mesa dirigida por uma sonda (bot respondendo pelo controlador local), gravada com `--write-movie`: 8 rodadas sem erro, e a tela de derrota forçando ameaça 50
+- [ ] **Jogar uma partida com o mouse até vitória ou derrota.** Ninguém fez isso ainda: as respostas da sonda passam por `Scenario._answer`, mas o clique e o arraste de verdade não foram exercitados com as decisões novas (defender, atacar, anexar, picker)
+
+### Como ficou
+
+- **Cartas**: o deck montado (`decklist_1`: Beravor, Éowyn, Théodred + 50 cartas) e as 36 cartas de encontro do cenário têm script; nenhuma carta fica de fora. Ganchos de `CardScript` em `cards/card_script.gd`
+- **Decisões novas**: `CHOOSE_OPTION` (botões), e cada decisão tem `kind` (`commit`, `defend`, `travel`, `mulligan`, `response`...) e `context`, que o bot e a UI usam
+- **Respostas**: A Test of Will e Hasty Stroke são oferecidas no momento certo (carta revelada, efeito de sombra). As ações de Response de cartas em jogo (Théodred, Gléowine...) entram como gatilhos dos scripts
+- **Pontuação**: `engine.score()` segue a regra oficial (ameaça + dano nos heróis + 10 por rodada − pontos de vitória)
+
+### Limitações conhecidas do M1
+
+- **O bot perde ~88% das partidas.** Ele deixa ataques sem defesa e compromete defensores na missão. Para caçar crash isso não importa; para medir dificuldade, sim
+- **A UI não destaca quais cartas podem ser escolhidas** numa decisão sobre a mesa: o jogador lê o prompt e clica. O controlador recusa escolhas inválidas e mostra o motivo no log
+- **Janelas de ação param sempre que há algo a ativar** (Beravor fica disponível em quase toda janela). Se incomodar, dá para passar sozinho fora do Planning
+- Wandering Took precisa de outro jogador: em solo a ação nunca aparece
+- O tabuleiro foi pensado para menos zonas: com muitos aliados ou inimigos as fileiras se apertam, e a mesa ainda mostra um jogador só
 
 ---
 

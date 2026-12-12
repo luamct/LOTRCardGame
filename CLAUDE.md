@@ -28,11 +28,14 @@ Duas camadas, com fronteira rígida:
 ### Núcleo de regras: `core/` e `cards/`
 
 - **`GameState`** (`core/state/`) — o jogo inteiro como dado: jogadores, cartas (`CardState`, com id, zona, exaustão, dano, recursos, progresso), zonas, modificadores, RNG com seed, rodada e fase. `zone(Zone.HAND, 0)` devolve os ids na ordem (índice 0 = topo)
-- **`GameEngine`** (`core/engine/`) — aplica as regras. O trabalho é uma fila de tarefas (`Callable`) que roda de forma síncrona até alguma pedir uma `Decision` a um jogador; `submit(player, answer)` valida, grava em `history` e retoma. Cada mudança emite `event_emitted` (`card_moved`, `phase_started`, `threat_changed`…), que a apresentação escuta pra animar
-- **`Decision`** (`core/decisions/`) — `ACTION_WINDOW` (passar, jogar carta, ativar habilidade; as opções legais vêm prontas), `SELECT_CARDS`, `CHOOSE_PLAYER`. `ScriptedPlayer` responde em testes
+- **`GameEngine`** (`core/engine/`) — aplica as regras. O trabalho é uma fila de tarefas (`Callable`) que roda de forma síncrona até alguma pedir uma `Decision` a um jogador; `submit(player, answer)` valida, grava em `history` e retoma. `later(task)` agenda logo depois da tarefa atual, na ordem em que foi chamado; `ask()` também é adiado, então código depois dele roda antes da resposta. Cada mudança emite `event_emitted` (`card_moved`, `phase_started`, `damage_changed`…), que a apresentação escuta pra animar. As regras de cada parte do turno ficam em módulos com referência fraca ao engine: `QuestRules` (estágios, comprometer, staging, resolução, viagem), `EncounterRules` (engajamento) e `CombatRules` (sombras, ataques)
+- **`Decision`** (`core/decisions/`) — `ACTION_WINDOW` (passar, jogar carta, ativar habilidade; as opções legais vêm prontas), `SELECT_CARDS`, `CHOOSE_PLAYER`, `CHOOSE_OPTION` (uma string entre `options`). Cada decisão tem `kind` (`commit`, `defend`, `travel`, `mulligan`, `response`...) e `context` (ids que a UI pode mostrar). Os helpers `engine.select_cards()` / `choose_option()` respondem sozinhos quando só há uma resposta possível. `ScriptedPlayer` responde em testes; `BotPlayer` joga com heurística (e uma fração aleatória opcional)
+- **Zonas em jogo** — `PLAY_AREA`, `ENGAGED`, `STAGING_AREA`, `ACTIVE_LOCATION`, `QUEST`, `ATTACHED` (`attached_to` = hospedeiro) e `SHADOW` (virada pra baixo, presa ao inimigo). Sair delas zera a carta e descarta anexos e sombras. Zonas de jogador usam o `controller` da carta
+- **Cartas implementadas** — uma carta entra no baralho se tem script (`is_implemented()`) ou se não tem texto além de keywords. As demais ficam em `engine.excluded_cards`
+- **`GameLog`** (`core/log/`) — `GameLog.describe(state, event)` vira uma linha de texto; usado pelo log da mesa e por `tools/bot_games.gd ... log`
 - **Atributos** — sempre `engine.stat(card, &"willpower")`: valor impresso + `Modifier`s ativos (até o fim da fase, da rodada, enquanto em jogo). Nunca ler `definition.willpower` pra regra
 - **Salvar/carregar = replay** — `engine.to_save()` guarda seed, cenário, decklists e respostas; `GameEngine.from_save()` reconstrói a partida rodando tudo de novo. Toda aleatoriedade tem que passar por `state.rng`, senão o replay diverge
-- **Texto de carta** — um script por carta em `cards/scripts/<nome>.gd` (`CardScripts.file_name("Don't Leave the Path!")` → `dont_leave_the_path.gd`), estendendo `CardScript` e sobrescrevendo só os ganchos usados (`setup`, `get_actions`, `activate`). Prontos: Beravor, Faramir e o setup de Flies and Spiders
+- **Texto de carta** — um script por carta em `cards/scripts/<nome>.gd` (`CardScripts.file_name("Don't Leave the Path!")` → `dont_leave_the_path.gd`), estendendo `CardScript` e sobrescrevendo só os ganchos usados. Ganchos de carta de jogador (`can_play`, `play`, `attach_targets`, `get_actions`, `activate`, `responds_to`/`respond`, `after_enter_play`), de encontro e missão (`setup`, `when_revealed`, `shadow`, `can_travel`, `after_travel`, `after_engaged`, `when_attacks`, `after_attacks`, `on_defeated`) e de qualquer carta em jogo (`modify_stat`, `prevents`, `end_of_round`, `before_refresh`, `after_card_left_play`). Toda carta do deck montado e do cenário tem script. Ajudantes compartilhados em `cards/attachments.gd` e `cards/encounter.gd`
 
 ### Dados: `scripts/resources/`
 
@@ -45,17 +48,19 @@ Resources tipados, todos editáveis no inspetor:
 
 ### Cenas: `scenes/`
 
-**`scenarios/scenario.gd`** — raiz da apresentação. Cria o `GameEngine` (seed aleatória impressa no console, ou fixa pelo export `seed`), enfileira os eventos e os aplica em `_process` no ritmo da animação: cada handler devolve quanto esperar antes do próximo (compra 0.2s, início de fase 0.4s, revelação 0.5s). O ritmo usa o `delta` acumulado, não o relógio, para funcionar com `--write-movie`. Também é o **controlador local**: ao chegar em `decision_requested`, mostra o prompt e o botão (PASS/CONFIRM); clique em carta na mesa (`on_card_clicked`) seleciona pra missão ou ativa habilidade; soltar carta da mão na mesa (`on_card_dropped_to_play`) só envia a jogada se ela estiver nas opções legais. Janelas de ação sem nada além de passar são respondidas sozinhas. ESC salva o replay em `user://last_game.save` antes de sair.
+**`scenarios/scenario.gd`** — raiz da apresentação. Cria o `GameEngine` (seed aleatória impressa no console, ou fixa pelo export `seed`), enfileira os eventos e os aplica em `_process` no ritmo da animação: cada handler devolve quanto esperar antes do próximo (compra 0.2s, início de fase 0.4s, revelação 0.5s). O ritmo usa o `delta` acumulado, não o relógio, para funcionar com `--write-movie`. Também é o **controlador local**: ao chegar em `decision_requested`, mostra o prompt e o botão (PASS/CONFIRM/NONE). `SELECT_CARDS` com todas as opções na mesa se responde clicando nelas (`on_card_clicked`); com opções fora da mesa (mão, deck, descarte, baralho de encontro) abre o picker de imagens. `CHOOSE_OPTION` vira botões. Clicar numa carta com mais de uma ação pergunta qual. Soltar carta da mão na mesa (`on_card_dropped_to_play`) só envia a jogada se ela estiver nas opções legais. Janelas de ação sem nada além de passar são respondidas sozinhas. Resposta recusada pelo engine aparece no log. ESC salva o replay em `user://last_game.save` antes de sair.
 
-Mapa de zonas do núcleo para nós: `DECK` → `Player/Deck`, `HAND` → leque, `PLAY_AREA` → `HeroesArea`/`AlliesArea` pelo tipo, `STAGING_AREA` → `StagingArea`, `QUEST` → `QuestsArea`, `ENCOUNTER_DECK` → `EncounterDeck`, descartes → pilhas criadas em código ao lado dos decks. Zona sem visual ainda (engajados, local ativo, vitória) esconde a carta com um aviso.
+Mapa de zonas do núcleo para nós: `DECK` → `Player/Deck`, `HAND` → leque, `PLAY_AREA` → `HeroesArea`/`AlliesArea` pelo tipo, `STAGING_AREA` → `StagingArea`, `ENGAGED` → `EngagedArea`, `ACTIVE_LOCATION` → `ActiveLocationArea`, `ATTACHED` → debaixo do hospedeiro, aparecendo em cima (`Card.add_attachment`), `SHADOW` → debaixo do inimigo, aparecendo embaixo, virada (`Card.add_shadow`), `QUEST` → `QuestsArea`, `ENCOUNTER_DECK` → `EncounterDeck`, descartes → pilhas criadas em código ao lado dos decks. Deck de missão, separadas, removidas e vitória ficam escondidas.
 
-**`card/card.gd`** — a vista de um `CardState` (`card_id`, `data`). `Card.create(card_id, data, player)`, nunca instanciada direto. `State` é interação (`REST`, `HIGHLIGHT`, `DRAGGING`); `Zone` é onde o nó está e decide como reage ao mouse. Arraste por raycast contra a camada `dragging_surface`. Exausta = girada -90° em Y (`set_exhausted`). A arte vem do scan PNG carregado direto como `albedo_texture` (surface 2 = frente, surface 1 = verso, só em cartas de missão).
+**`scenarios/ui.gd`** — o overlay 2D: fases, rodada, painel da missão, log em faixa no topo (**L** expande), painel de botões (`show_options`), picker de cartas (`show_picker`) e tela de fim de jogo com "New game". Os painéis novos são montados em código.
+
+**`card/card.gd`** — a vista de um `CardState` (`card_id`, `data`). `Card.create(card_id, data, player)`, nunca instanciada direto. `State` é interação (`REST`, `HIGHLIGHT`, `DRAGGING`); `Zone` é onde o nó está e decide como reage ao mouse. Arraste por raycast contra a camada `dragging_surface`. Exausta = girada -90° em Y (`set_exhausted`). A arte vem do scan PNG carregado direto como `albedo_texture` (surface 2 = frente, surface 1 = verso, só em cartas de missão); `show_side_b()` troca a frente pelo lado B. Fichas de dano (vermelha) e progresso (dourada) são discos com `Label3D` criados sob demanda (`set_damage`, `set_progress`).
 
 **`player/player.gd`** — mão em leque: `cards_height_curve` e `cards_rotation_curve` posicionam cada carta pela posição relativa; acima de 6 cartas elas se apertam. Também o contador de ameaça e o export `decklist` que a cena passa pro `GameSetup`.
 
 **`player/reading_viewport.gd`** — ao passar o mouse, mostra uma cópia ampliada da carta para leitura, com X ajustado por `x_position_curve` para não sair da tela.
 
-**`scenarios/play_area.gd`** — `@tool`, desenha um plano transparente e reposiciona cartas em linha com tween. Usado por heróis, aliados e área de preparação.
+**`scenarios/play_area.gd`** — `@tool`, desenha um plano transparente e reposiciona cartas em linha com tween, apertando a fileira quando não cabe em `size.x`. Usado por heróis, aliados, staging, engajados e local ativo.
 
 **Rig da câmera (`player.tscn`)** — `Player/View` é um `Node3D` inclinado +15° em X que contém `Camera3D`, `CardsContainer` (a mão), `DraggingSurface` e `ReadingViewport`. Mover só a `Camera3D` desalinha a mão, que fica parada entre a câmera e o tabuleiro. Para reenquadrar a mesa, mova o `View` e tudo vai junto. A câmera de referência, relativa ao `View`, fica em position `(0, 14.561, -9)` e rotation `(-90, 0, 0)`: enquadra heróis, staging, quest, os dois decks e a mão.
 
@@ -95,16 +100,20 @@ Os scans são versionados: ~480 MB em `assets/`, e o `.git` também passa de 480
 
 ## Estado atual
 
+M1 implementado: dá pra jogar *Passage Through Mirkwood* do setup à vitória ou derrota. Falta jogar uma partida inteira com o mouse pra fechar o milestone (ver PLAN.md).
+
 | Fase | Estado |
 |---|---|
-| Setup | heróis, ameaça inicial, embaralhar, mão de 6, setup da missão |
+| Setup | heróis, ameaça inicial, embaralhar, mão de 6, mulligan, setup da missão e lado B |
 | Resource | 1 recurso por herói (chips físicas, `RigidBody3D`) e 1 compra |
-| Planning | jogar aliados pagando com heróis da esfera; ações (Beravor, Faramir) |
-| Quest | comprometer, revelar 1 carta por jogador, resolver progresso ou ameaça |
-| Travel / Encounter / Combat | só janelas de ação |
+| Planning | aliados, anexos e eventos, pagos com heróis da esfera; ações de cartas em jogo |
+| Quest | comprometer, revelar 1 carta por jogador (surge, doomed, When Revealed), progresso no local ativo e depois na missão, ou ameaça |
+| Travel | viajar pra um local da staging, com custo de viagem |
+| Encounter | engajamento opcional e engagement checks por jogador |
+| Combat | sombras, ataques inimigos com ou sem defensor, ataques dos jogadores, dano e destruição |
 | Refresh | renovar, +1 de ameaça, passar o primeiro jogador |
 
-Não implementado ainda (M1): viajar, engajar, combate, dano e morte, efeitos de traição e "When Revealed", avanço de estágio da missão (o progresso para nos quest points e não há tokens visuais), vitória e derrota.
+Fim de jogo: vitória no último estágio (ou pelo texto de Don't Leave the Path!), derrota com ameaça 50 ou todos os heróis mortos, eliminação de jogador em partidas com mais de um.
 
 ## Convenções
 
@@ -126,6 +135,17 @@ Runner próprio (`tests/runner.gd`), sem GUT/gdUnit4: cada `tests/**/test_*.gd` 
 `GameFixture` (`tests/helpers/`) monta uma partida solo com seed fixa e avança com `advance_to_phase()` / `advance_until()`, respondendo com `ScriptedPlayer` (passa e não compromete ninguém por padrão; enfileire respostas em `game.players[0].answers`). Pra montar uma situação, mexa direto pelo engine (`move_card`, `add_resources`, `add_modifier`).
 
 Antes de dar uma regra como pronta, quebre-a de propósito e confira que algum teste falha.
+
+Mais helpers da fixture: `advance_to_decision(kind)`, `pending_kind()`, `answer_cards(names)`, `put_in_play(name)`, `put_encounter(name, zone)`, `stack_encounter(name)` (próxima carta revelada), `setup_attack(enemy, shadow)` (para na declaração de defensor), `quiet_encounter_deck()` (só locais no baralho de encontro, pra rodadas sem ataque), `current_quest_named(name)` e `reopen_action_window()`.
+
+### Bot
+
+```
+~/GameDev/GodotEngine/current/Contents/MacOS/Godot --headless --path . -s tools/bot_games.gd -- 500 1 0.0        # partidas, seed inicial, aleatoriedade
+~/GameDev/GodotEngine/current/Contents/MacOS/Godot --headless --path . -s tools/bot_games.gd -- 1 7 0.0 log      # transcrição de uma partida
+```
+
+Sai com código 1 se alguma partida tiver erro da engine, travar ou passar do limite de decisões. Rode depois de mexer em regras ou em scripts de carta.
 
 ## Editando cenas e validando sem o editor
 
