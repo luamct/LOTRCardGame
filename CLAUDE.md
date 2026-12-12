@@ -1,6 +1,6 @@
 # LOTRCardGame
 
-Implementação digital de **The Lord of the Rings: The Card Game** (LCG cooperativo da Fantasy Flight) em **Godot 4.3**, Forward Plus. Jogo em 3D com cartas arrastáveis pelo mouse. Atualmente só modo solo (`n_players = 1`).
+Implementação digital de **The Lord of the Rings: The Card Game** (LCG cooperativo da Fantasy Flight) em **Godot 4.8**, Forward Plus. A engine fica em `~/GameDev/GodotEngine/current` (symlink para a versão em uso). Jogo em 3D com cartas arrastáveis pelo mouse. Atualmente só modo solo (`n_players = 1`).
 
 Cena principal: `res://scenes/scenarios/scenario.tscn`.
 
