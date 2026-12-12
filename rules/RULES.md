@@ -132,7 +132,7 @@ A ordem é fixa. Entre os passos de cada fase, os jogadores podem jogar **açõe
 | Ameaça **>** vontade | Cada jogador **aumenta seu nível de ameaça** pela diferença |
 | Empate | Nada acontece — confirmado pelo exemplo do PDF (vontade 7 × ameaça 7 "endsin a draw") |
 
-> ⚠️ É aqui que o `scenario.gd` inverte os ramos — ver [mapa regra → código](#mapa-regra--código).
+> No código: `scenario.gd::resolve_questing()`. O progresso é contado, mas o estágio ainda não avança — ver [mapa regra → código](#mapa-regra--código).
 
 ### Fase 4 — Travel (Viagem)
 
@@ -207,10 +207,11 @@ Onde cada regra vive no projeto (ver também o [CLAUDE.md](../CLAUDE.md) na raiz
 | Comprometer exaurindo | `card.gd::select_for_questing()`, `player.gd::resolve_questing()` | ok |
 | Staging: 1 carta por jogador | `scenario.gd::resolve_questing()` | ok |
 | Ameaça da staging area | `play_area.gd::current_threat_value()` | ok |
-| Resolução da missão | `scenario.gd::resolve_questing()` | **ramos invertidos** |
+| Resolução da missão | `scenario.gd::resolve_questing()` | ok |
 | Mão inicial de 6 | `scenario.tscn::starting_hand_size` | ok |
 | Deck respeitando `Nx` | `decklist.gd::parse_card()` | ok |
-| Progress tokens | — | não existe |
+| Progresso na missão | `scenario.gd::add_quest_progress()` | contado, sem tokens visuais |
+| Avançar de estágio | — | não existe |
 | Local ativo / exploração | — | não existe |
 | Engagement checks | — | não existe |
 | Cartas de sombra | `CardData.shadow` guardado | não resolvido |
@@ -220,7 +221,7 @@ Onde cada regra vive no projeto (ver também o [CLAUDE.md](../CLAUDE.md) na raiz
 
 ### Divergências conhecidas
 
-**`Scenario.resolve_questing()` — ramos trocados.** Pelas regras, vontade maior gera progresso e ameaça maior sobe o threat. No código, `questing_progress > 0` cai num `pass` e o ramo negativo é o que chama `add_to_threat_level()`.
+**Missão não avança de estágio.** O progresso para nos quest points do lado B da carta atual. Completar o estágio, virar a carta e revelar a próxima ainda não está implementado.
 
 **Fase de Refresh incompleta.** Falta o **+1 de ameaça por rodada**, que é a principal pressão de tempo do jogo — sem ele não há como perder por ameaça.
 

@@ -18,6 +18,7 @@ signal end_of_round
 var n_players: int = 1
 var current_quest_index: int = 0
 var current_quest: Card
+var current_quest_progress: int = 0
 var current_willpower: int = 0
 var phase: Enums.TurnPhase = Enums.TurnPhase.None
 
@@ -46,6 +47,7 @@ func open_next_quest_card():
 		await resolve_effect(effect)
 	
 	current_quest = quest_card
+	current_quest_progress = 0
 	quests_area.add_child(quest_card)
 
 func resolve_effect(effect: QuestEffectData):
@@ -129,17 +131,21 @@ func resolve_questing():
 		staging_area.add_card(encounter_card)
 
 	var questing_progress = current_willpower - staging_area.current_threat_value()
-	# Increase threat
+	# Willpower won: the difference becomes progress on the current quest
 	if questing_progress > 0:
-		pass
-	# Make progress on current quest
+		add_quest_progress(questing_progress)
+	# Threat won: the player's threat level rises by the difference
 	elif questing_progress < 0:
 		player.add_to_threat_level(-questing_progress)
-		pass
-	
+
 	current_willpower = 0
 	player.resolve_questing()
 	enter_phase(Enums.TurnPhase.Travel)
+
+func add_quest_progress(amount: int):
+	var quest_points: int = current_quest.data.quest_points_b
+	current_quest_progress = min(current_quest_progress + amount, quest_points)
+	print("Quest progress: %d/%d" % [current_quest_progress, quest_points])
 
 func resolve_ability(ability: AbilityData, card: Card, _player: Player):
 	ability_controller.resolve_ability(ability, self, card, _player)
