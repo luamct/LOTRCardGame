@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_jrtwl"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_mo8fo"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_mpqs4"]
 
 [resource]
-script = ExtResource("1_jrtwl")
+script = ExtResource("1_mpqs4")
 name = "Cavern Guardian"
 set_ = "Revised Core Set"
 id = 103

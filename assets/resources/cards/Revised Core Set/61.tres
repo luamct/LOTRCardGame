@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_cuye7"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_qq3ho"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_7jf4l"]
 
 [resource]
-script = ExtResource("1_qq3ho")
+script = ExtResource("1_7jf4l")
 name = "Miner of the Iron Hills"
 set_ = "Revised Core Set"
 id = 61

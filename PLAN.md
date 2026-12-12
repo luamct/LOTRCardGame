@@ -10,7 +10,7 @@ Referências: [CLAUDE.md](CLAUDE.md) (arquitetura atual e convenções) e [rules
 
 | # | Milestone | Critério de pronto, em uma linha |
 |---|---|---|
-| **M0** | Reestruturação | O jogo faz o mesmo que hoje, mas sobre um núcleo de regras separado da apresentação e coberto por testes |
+| **M0** ✅ | Reestruturação | O jogo faz o mesmo que hoje, mas sobre um núcleo de regras separado da apresentação e coberto por testes |
 | **M1** | Mecânicas básicas | Dá para jogar *Passage Through Mirkwood* solo do setup até vitória ou derrota, com baralhos restritos às cartas implementadas |
 | **M2** | Multiplayer online | Duas pessoas em máquinas diferentes terminam o cenário juntas |
 | **M3** | Feature complete | Cenário 1 e todas as cartas de jogador do core set funcionando fielmente às regras |
@@ -22,30 +22,17 @@ Referências: [CLAUDE.md](CLAUDE.md) (arquitetura atual e convenções) e [rules
 
 ## Estado atual (dezembro de 2026)
 
-O que existe hoje, para calibrar o tamanho de cada milestone:
+M0 concluído. O que existe, para calibrar os próximos milestones:
 
-- **Apresentação razoável e reaproveitável**: mesa 3D com mapa, cartas com arte, mão em leque, arrastar para jogar, carta ampliada no hover, chips de recurso com física, painel de fases
-- **Lógica misturada com os nós da cena**: estado do jogo vive em `Card`, `Player` e `Scenario` (`Node3D`), com `await` de animação no meio das regras. Isso impede testar, salvar, refazer uma partida ou sincronizar pela rede
-- **Fases**: Resource, Planning e Quest funcionam parcialmente; Travel, Encounter e Combat estão vazias; Refresh só renova as cartas
-- **Habilidades**: modelo `AbilityData`/`AbilityEffectData` existe, mas só Beravor e Faramir têm habilidade preenchida, e só o efeito `QUEST_STAT` é aplicado
-- **Dados das cartas incompletos**:
-  - inimigos sem pontos de vida (`health = 0`; o JSON não traz HP de carta de encontro)
-  - custo de engajamento guardado em `threat_cost`
-  - sem traits, unique, keywords nem victory points no `CardData`
-  - cartas de missão fora do JSON: 119 e 120 feitas à mão, 120 com `type` e `set_` vazios, 121 e 122 (estágio 3) inexistentes
+- **Núcleo de regras** em `core/`, testado headless (`./tools/test.sh`): setup, recursos, planejamento, missão e refresh, com decisões, eventos, modificadores com duração e replay por seed + respostas
+- **Apresentação** em `scenes/`, só consumindo eventos: mesa 3D com mapa, cartas com arte, mão em leque, arrastar para jogar, carta ampliada no hover, chips de recurso com física, painel de fases
+- **Texto de carta** como script por carta: Beravor, Faramir e o setup de Flies and Spiders
+- **Dados completos** para as 122 cartas, gerados por `tools/generate_cards.gd`
+- **Fases vazias**: Travel, Encounter e Combat só têm janelas de ação
 
 ### Bugs conhecidos
 
-Cada um está alocado num milestone abaixo; listados aqui para não se perderem.
-
-- `Deck.find_by_name()` não remove a carta do deck: as cartas buscadas no setup ficam na staging **e** no baralho de encontro
-- A vontade na missão usa `card.data.willpower` (base) e ignora bônus em `card.willpower`
-- `Player.remove_resources()` decrementa `paid` e nunca alcança o custo: paga em dobro com dois heróis da mesma esfera
-- `AbilityController.resolve_ability()` resolve a habilidade mesmo quando o custo não pode ser pago
-- `Player.set_threat_level()` acumula (`+=`) em vez de atribuir
-- Fase Resource dá 5 recursos por herói (regra: 1) e não compra carta
-- Refresh não aumenta a ameaça em 1
-- Arquivo `scripts/resources/quest_effect _data.gd` com espaço no nome; grafia `exaust` no código
+Todos os bugs listados no início do M0 foram corrigidos no núcleo: `find_by_name` duplicando cartas do setup, vontade ignorando bônus, pagamento em dobro, habilidade resolvida sem pagar custo, ameaça inicial acumulando, 5 recursos sem compra, Refresh sem +1 de ameaça, arquivo com espaço no nome e grafia `exaust`.
 
 ---
 
@@ -143,7 +130,7 @@ O ciclo de trabalho com LLM depende de verificar sozinho que algo funciona:
 - [x] `GameState`, `PlayerState`, `CardState`, zonas (deck, mão, descarte, área de jogo, staging, engajados, local ativo, victory display, deck de missão, deck e descarte de encontro)
 - [x] Máquina de turno com as 7 fases e seus passos explícitos (ainda que vazios)
 - [x] Sistema de eventos para a apresentação
-- [ ] `DecisionRequest` + controladores local e de script — `Decision` e `ScriptedPlayer` prontos; falta o controlador local (UI)
+- [x] `DecisionRequest` + controladores local e de script — `Decision`, `ScriptedPlayer` e o controlador local em `scenario.gd`
 - [x] Sistema de modificadores com duração (princípio 3)
 - [x] RNG com seed no estado; gravação e replay de comandos
 - [x] Serialização do estado (salvar/carregar) — via replay: seed + setup + respostas, sem serializar o estado em si
@@ -153,11 +140,11 @@ O ciclo de trabalho com LLM depende de verificar sozinho que algo funciona:
 - [x] Resource: 1 recurso por herói e 1 compra
 - [x] Planning: jogar aliado pagando com recursos da esfera, combinando heróis da mesma esfera — corrigindo `remove_resources`
 - [x] Quest: comprometer, staging, resolução (progresso e ameaça) — usando vontade calculada; traições vão pro descarte (efeito ainda não resolvido)
-- [ ] Apresentação reescrita como consumidora de eventos: `Card`, `Player`, `PlayArea`, `Scenario` sem regras
+- [x] Apresentação reescrita como consumidora de eventos: `Card`, `Player`, `PlayArea`, `Scenario` sem regras
 
 **Higiene**
-- [ ] Renomear `quest_effect _data.gd`; padronizar `exhaust` — renomeado; o núcleo já usa `exhaust`, a apresentação antiga ainda escreve `exaust`
-- [ ] Remover o modelo `AbilityData` antigo depois de migrar Beravor e Faramir para scripts — scripts prontos em `cards/scripts/`; remover quando a apresentação parar de usar `AbilityController`
+- [x] Renomear `quest_effect _data.gd`; padronizar `exhaust` (o arquivo acabou removido junto com o modelo antigo)
+- [x] Remover o modelo `AbilityData` antigo depois de migrar Beravor e Faramir para scripts
 - [ ] Decidir o tamanho do repositório (ver [decisões em aberto](#em-aberto))
 
 **Fora de escopo:** qualquer mecânica nova. Se M0 tentar também completar fases, vira uma reescrita sem ponto de checagem.
@@ -180,7 +167,7 @@ O ciclo de trabalho com LLM depende de verificar sozinho que algo funciona:
 
 **Fases**
 - [ ] Setup completo: mulligan, virar a missão para o lado B
-- [ ] Planning: anexos (além de aliados), regra de cartas únicas
+- [ ] Planning: anexos (além de aliados); a regra de cartas únicas já está no núcleo
 - [ ] Quest: local ativo recebendo progresso antes da missão; tokens de progresso
 - [ ] Travel: viajar para um local da staging; local ativo; exploração ao completar quest points
 - [ ] Encounter: engajamento opcional; engagement checks por jogador

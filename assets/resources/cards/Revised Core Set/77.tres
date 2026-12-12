@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_hdyku"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_k5w6l"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_wq2vx"]
 
 [resource]
-script = ExtResource("1_hdyku")
+script = ExtResource("1_wq2vx")
 name = "Great Forest Web"
 set_ = "Revised Core Set"
 id = 77

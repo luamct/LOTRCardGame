@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_20drr"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_o63tj"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_atojm"]
 
 [resource]
-script = ExtResource("1_20drr")
+script = ExtResource("1_atojm")
 name = "Protector of Lórien"
 set_ = "Revised Core Set"
 id = 70

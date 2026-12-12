@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_nwf43"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_suchp"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_t2x77"]
 
 [resource]
-script = ExtResource("1_suchp")
+script = ExtResource("1_t2x77")
 name = "Erebor Hammersmith"
 set_ = "Revised Core Set"
 id = 59

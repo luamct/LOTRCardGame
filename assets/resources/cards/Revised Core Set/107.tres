@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_3r7d5"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_pnqht"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_rahoo"]
 
 [resource]
-script = ExtResource("1_3r7d5")
+script = ExtResource("1_rahoo")
 name = "Tower Gate"
 set_ = "Revised Core Set"
 id = 107

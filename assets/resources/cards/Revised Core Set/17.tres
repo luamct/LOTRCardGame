@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_j1f30"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_vgmrv"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_yhs4y"]
 
 [resource]
-script = ExtResource("1_j1f30")
+script = ExtResource("1_yhs4y")
 name = "Silverlode Archer"
 set_ = "Revised Core Set"
 id = 17

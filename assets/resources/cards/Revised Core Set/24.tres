@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_a7enh"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_gt4hs"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_gb2un"]
 
 [resource]
-script = ExtResource("1_gt4hs")
+script = ExtResource("1_gb2un")
 name = "Valiant Sacrifice"
 set_ = "Revised Core Set"
 id = 24

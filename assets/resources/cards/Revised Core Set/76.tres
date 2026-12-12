@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3 uid="uid://c1gxw2uq7dxl1"]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_1lwfl"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_qlcqe"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_2pt4y"]
 
 [resource]
-script = ExtResource("1_qlcqe")
+script = ExtResource("1_2pt4y")
 name = "Ungoliant's Spawn"
 set_ = "Revised Core Set"
 id = 76

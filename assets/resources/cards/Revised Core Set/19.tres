@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_kg7or"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_t7wt6"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_5g1lj"]
 
 [resource]
-script = ExtResource("1_t7wt6")
+script = ExtResource("1_5g1lj")
 name = "Brok Ironfist"
 set_ = "Revised Core Set"
 id = 19

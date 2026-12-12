@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_5hc1x"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_8wa4j"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_wj7st"]
 
 [resource]
-script = ExtResource("1_5hc1x")
+script = ExtResource("1_wj7st")
 name = "Lórien Guide"
 set_ = "Revised Core Set"
 id = 44

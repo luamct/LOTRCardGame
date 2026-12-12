@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_1anoa"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_ugy8e"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_r4vr0"]
 
 [resource]
-script = ExtResource("1_ugy8e")
+script = ExtResource("1_r4vr0")
 name = "Grim Resolve"
 set_ = "Revised Core Set"
 id = 25

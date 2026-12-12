@@ -2,7 +2,7 @@ extends SceneTree
 
 # Regenerates the card resources from the scraped JSON plus the curated extras.
 # Usage: Godot --headless --path . -s tools/generate_cards.gd
-# Existing resource UIDs and the old-model abilities are preserved.
+# Existing resource UIDs are preserved.
 
 const SET_NAME := "Revised Core Set"
 const SOURCE := "res://assets/database/jsons/Revised Core Set.json"
@@ -85,13 +85,6 @@ func build_quest(quest: Dictionary) -> QuestCardData:
 	card.quest_points = int(quest["quest_points"])
 	card.text_a = quest["text_a"]
 	card.text_b = quest["text_b"]
-
-	for card_name: String in quest.get("setup_search", []):
-		var effect := QuestEffectData.new()
-		effect.effect_type = QuestEffectData.EffectType.SEARCH_AND_ADD_TO_STAGING
-		effect.card_name = card_name
-		card.effects_a.append(effect)
-
 	return card
 
 func save_card(card: CardData) -> void:
@@ -99,9 +92,6 @@ func save_card(card: CardData) -> void:
 	var old_uid := ResourceUID.INVALID_ID
 	if FileAccess.file_exists(path):
 		old_uid = ResourceLoader.get_resource_uid(path)
-		var old: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
-		if old is CardData and not old.abilities.is_empty():
-			card.abilities = old.abilities
 
 	var err := ResourceSaver.save(card, path)
 	if err != OK:

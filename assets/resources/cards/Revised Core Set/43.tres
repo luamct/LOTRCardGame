@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_d5nxu"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_n34bp"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_nhgug"]
 
 [resource]
-script = ExtResource("1_n34bp")
+script = ExtResource("1_nhgug")
 name = "Wandering Took"
 set_ = "Revised Core Set"
 id = 43

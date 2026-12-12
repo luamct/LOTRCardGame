@@ -1,6 +1,6 @@
 # LOTRCardGame
 
-Implementação digital de **The Lord of the Rings: The Card Game** (LCG cooperativo da Fantasy Flight) em **Godot 4.8**, Forward Plus. A engine fica em `~/GameDev/GodotEngine/current` (symlink para a versão em uso). Jogo em 3D com cartas arrastáveis pelo mouse. Atualmente só modo solo (`n_players = 1`).
+Implementação digital de **The Lord of the Rings: The Card Game** (LCG cooperativo da Fantasy Flight) em **Godot 4.8**, Forward Plus. A engine fica em `~/GameDev/GodotEngine/current` (symlink para a versão em uso). Jogo em 3D com cartas arrastáveis pelo mouse. O núcleo de regras suporta N jogadores; a mesa ainda mostra só um (solo).
 
 Cena principal: `res://scenes/scenarios/scenario.tscn`.
 
@@ -16,10 +16,10 @@ Cena principal: `res://scenes/scenarios/scenario.tscn`.
 
 ## Arquitetura
 
-O projeto está no meio da reestruturação do M0 (ver PLAN.md). Existem duas camadas lado a lado:
+Duas camadas, com fronteira rígida:
 
-- **`core/` + `cards/`** — o núcleo de regras novo, testado, sem nós de cena. É onde regra nova entra
-- **`scenes/`** — a apresentação antiga, que ainda carrega as próprias regras. Vai virar consumidora de eventos do núcleo, fase por fase
+- **`core/` + `cards/`** — o núcleo de regras, testado, sem nós de cena. **Toda regra mora aqui**
+- **`scenes/`** — a apresentação: escuta os eventos do núcleo e anima; transforma clique e arraste em respostas a decisões. Não decide regra nenhuma
 
 ### Núcleo de regras: `core/` e `cards/`
 
@@ -35,30 +35,23 @@ O projeto está no meio da reestruturação do M0 (ver PLAN.md). Existem duas ca
 Resources tipados, todos editáveis no inspetor:
 
 - **`CardData`** — nome, set, id, tipo, quantidade, encounter set, esfera, traits, único, keywords (`{"doomed": 1, "surge": true}`), custo (-1 = X), `threat_cost` (herói), `threat` e `engagement_cost` (encontro), `quest_points`, vontade, ataque, defesa, `hit_points`, pontos de vitória, texto, sombra
-- **`QuestCardData : CardData`** — estágio, `text_a`/`text_b`; os quest points ficam em `quest_points`. `effects_a` só existe pra apresentação antiga
-- **`AbilityData`** (modelo antigo, só usado pela apresentação; sai no fim do M0) — tipo (ACTIVATED/RESPONSE/FORCED), fase, `costs`, `targets`, `effects`
-- **`AbilityCostData`** — EXAUST_SELF / EXAUST_CHARACTER / EXAUST_HERO / RESOURCE
-- **`AbilityEffectData`** — tipo do efeito, a quem se aplica, duração (END_OF_PHASE / END_OF_ROUND / INSTANT), valor
+- **`QuestCardData : CardData`** — estágio, `text_a`/`text_b`; os quest points ficam em `quest_points`. O que a carta faz fica no script dela
 - **`DeckList`** — parse por regex de decklist em texto no formato RingsDB (`"3x Gandalf (Core Set)"`); linhas 2-4 são heróis, o resto é o deck. O `Nx` é respeitado: a carta entra N vezes. Linhas que não casam com o padrão (em branco, por exemplo) são ignoradas
 - **`ScenarioData`** — nome, set, `encounter_sets`, `quest_cards`
 
 ### Cenas: `scenes/`
 
-**`scenarios/scenario.gd`** — máquina de estados do turno. Percorre as 7 fases via `enter_phase()`; o botão `%PassButton` avança. Emite `end_of_phase` e `end_of_round`, que cada `Card` assina em `Card.create()` para expirar efeitos temporários. Monta o deck de encontro filtrando `CardDatabase` pelos `encounter_sets` do cenário, respeitando `quantity`.
+**`scenarios/scenario.gd`** — raiz da apresentação. Cria o `GameEngine` (seed aleatória impressa no console, ou fixa pelo export `seed`), enfileira os eventos e os aplica em `_process` no ritmo da animação: cada handler devolve quanto esperar antes do próximo (compra 0.2s, início de fase 0.4s, revelação 0.5s). O ritmo usa o `delta` acumulado, não o relógio, para funcionar com `--write-movie`. Também é o **controlador local**: ao chegar em `decision_requested`, mostra o prompt e o botão (PASS/CONFIRM); clique em carta na mesa (`on_card_clicked`) seleciona pra missão ou ativa habilidade; soltar carta da mão na mesa (`on_card_dropped_to_play`) só envia a jogada se ela estiver nas opções legais. Janelas de ação sem nada além de passar são respondidas sozinhas. ESC salva o replay em `user://last_game.save` antes de sair.
 
-**`card/card.gd`** — o núcleo (~324 linhas). Dois estados paralelos, não confundir:
-- `State` — visual: `REST`, `HIGHLIGHT`, `DRAGGING`, `BATTLEFIELD`, `GRAVEYARD`
-- `Zone` — mecânico: `DECK`, `HAND`, `BATTLEFIELD`, `DISCARD`
+Mapa de zonas do núcleo para nós: `DECK` → `Player/Deck`, `HAND` → leque, `PLAY_AREA` → `HeroesArea`/`AlliesArea` pelo tipo, `STAGING_AREA` → `StagingArea`, `QUEST` → `QuestsArea`, `ENCOUNTER_DECK` → `EncounterDeck`, descartes → pilhas criadas em código ao lado dos decks. Zona sem visual ainda (engajados, local ativo, vitória) esconde a carta com um aviso.
 
-Criadas por `Card.create(data, zone, scenario, player)`, nunca instanciadas direto. Arraste por raycast contra a camada `dragging_surface`. Exaurir = girar 90° em Y. A arte vem do scan PNG carregado direto como `albedo_texture` (surface 2 = frente, surface 1 = verso, só em cartas de missão).
+**`card/card.gd`** — a vista de um `CardState` (`card_id`, `data`). `Card.create(card_id, data, player)`, nunca instanciada direto. `State` é interação (`REST`, `HIGHLIGHT`, `DRAGGING`); `Zone` é onde o nó está e decide como reage ao mouse. Arraste por raycast contra a camada `dragging_surface`. Exausta = girada -90° em Y (`set_exhausted`). A arte vem do scan PNG carregado direto como `albedo_texture` (surface 2 = frente, surface 1 = verso, só em cartas de missão).
 
-**`player/player.gd`** — mão em leque: `cards_height_curve` e `cards_rotation_curve` posicionam cada carta pela posição relativa; acima de 6 cartas elas se apertam. Também: recursos por esfera, nível de ameaça, seleção para a missão.
+**`player/player.gd`** — mão em leque: `cards_height_curve` e `cards_rotation_curve` posicionam cada carta pela posição relativa; acima de 6 cartas elas se apertam. Também o contador de ameaça e o export `decklist` que a cena passa pro `GameSetup`.
 
 **`player/reading_viewport.gd`** — ao passar o mouse, mostra uma cópia ampliada da carta para leitura, com X ajustado por `x_position_curve` para não sair da tela.
 
 **`scenarios/play_area.gd`** — `@tool`, desenha um plano transparente e reposiciona cartas em linha com tween. Usado por heróis, aliados e área de preparação.
-
-**`abilities/ability_controller.gd`** — valida custos, paga, resolve efeitos.
 
 **Rig da câmera (`player.tscn`)** — `Player/View` é um `Node3D` inclinado +15° em X que contém `Camera3D`, `CardsContainer` (a mão), `DraggingSurface` e `ReadingViewport`. Mover só a `Camera3D` desalinha a mão, que fica parada entre a câmera e o tabuleiro. Para reenquadrar a mesa, mova o `View` e tudo vai junto. A câmera de referência, relativa ao `View`, fica em position `(0, 14.561, -9)` e rotation `(-90, 0, 0)`: enquadra heróis, staging, quest, os dois decks e a mão.
 
@@ -100,25 +93,21 @@ Os scans são versionados: ~480 MB em `assets/`, e o `.git` também passa de 480
 
 | Fase | Estado |
 |---|---|
-| Resource | distribui recursos e spawna chips físicas (`RigidBody3D`) |
-| Planning | jogar aliados pagando custo por esfera |
-| Quest | selecionar personagens, somar vontade, comparar com ameaça, exaurir |
-| Travel / Encounter / Combat | `pass` — só avançam de fase |
-| Refresh | endireita as cartas; falta reduzir ameaça e comprar carta |
+| Setup | heróis, ameaça inicial, embaralhar, mão de 6, setup da missão |
+| Resource | 1 recurso por herói (chips físicas, `RigidBody3D`) e 1 compra |
+| Planning | jogar aliados pagando com heróis da esfera; ações (Beravor, Faramir) |
+| Quest | comprometer, revelar 1 carta por jogador, resolver progresso ou ameaça |
+| Travel / Encounter / Combat | só janelas de ação |
+| Refresh | renovar, +1 de ameaça, passar o primeiro jogador |
 
-Não implementado ainda: dano e morte de personagens; avanço de estágio da missão (o progresso é contado em `current_quest_progress` até os quest points do lado B, mas o estágio não avança, a carta não vira pro lado B e não há tokens visuais; `120.tres` ainda tem `type` e `set_` vazios); a maioria dos efeitos no `AbilityController` e em `Card.apply_stats_effect()` é `pass` — só `QUEST_STAT` funciona.
-
-Pontos a conferir quando mexer nessas partes:
-- `AbilityController.resolve_ability()` — monta as mensagens de custo não pago, imprime, mas paga e resolve a habilidade mesmo assim
-- `Player.remove_resources()` — `paid` decrementa (`paid -= to_pay`) e nunca alcança `cost`, então o `break` não dispara
-- `Player.set_threat_level()` soma ao valor existente em vez de atribuir
+Não implementado ainda (M1): viajar, engajar, combate, dano e morte, efeitos de traição e "When Revealed", avanço de estágio da missão (o progresso para nos quest points e não há tokens visuais), vitória e derrota.
 
 ## Convenções
 
 - Scripts com `class_name` quando são tipo reutilizável; `extends Node` puro nos autoloads
 - `@onready` + `%UniqueName` para nós de UI
 - Movimento de carta sempre por tween (~0.1s em interação, ~0.3-0.5s em compra/reposição)
-- O código escreve **"exaust"** onde o termo oficial do jogo é "exhaust" — mantenha a grafia existente para não quebrar referências, ou renomeie tudo de uma vez
+- Grafia **"exhaust"**, como no jogo
 - Mensagens de commit em português, curtas e no presente ("Resolvendo questing", "Física melhor das chips")
 
 ## Testes

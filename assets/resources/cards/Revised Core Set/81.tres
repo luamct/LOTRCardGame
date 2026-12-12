@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3 uid="uid://cukgp458wqa18"]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_5f0pu"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_prj0h"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_g6l1s"]
 
 [resource]
-script = ExtResource("1_5f0pu")
+script = ExtResource("1_g6l1s")
 name = "Wolf Rider"
 set_ = "Revised Core Set"
 id = 81

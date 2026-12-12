@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_ugcu2"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_xsry2"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_8g34g"]
 
 [resource]
-script = ExtResource("1_xsry2")
+script = ExtResource("1_8g34g")
 name = "Feint"
 set_ = "Revised Core Set"
 id = 34

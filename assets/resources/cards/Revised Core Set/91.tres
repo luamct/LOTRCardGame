@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_j4g67"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_qgsi8"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_l8k2c"]
 
 [resource]
-script = ExtResource("1_j4g67")
+script = ExtResource("1_l8k2c")
 name = "Dol Guldur Beastmaster"
 set_ = "Revised Core Set"
 id = 91

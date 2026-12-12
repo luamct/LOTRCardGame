@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_hl7ss"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_o2fel"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_1ghui"]
 
 [resource]
-script = ExtResource("1_o2fel")
+script = ExtResource("1_1ghui")
 name = "Necromancer's Pass"
 set_ = "Revised Core Set"
 id = 94

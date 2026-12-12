@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_2rw2d"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_fd15u"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_kv07k"]
 
 [resource]
-script = ExtResource("1_2rw2d")
+script = ExtResource("1_kv07k")
 name = "Dúnhere"
 set_ = "Revised Core Set"
 id = 9

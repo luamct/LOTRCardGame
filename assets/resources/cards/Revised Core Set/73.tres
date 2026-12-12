@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_24xbw"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_ettnw"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_6r04g"]
 
 [resource]
-script = ExtResource("1_ettnw")
+script = ExtResource("1_6r04g")
 name = "Gandalf"
 set_ = "Revised Core Set"
 id = 73

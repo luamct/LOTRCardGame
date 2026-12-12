@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_4g34o"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_pabyo"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_jeh7m"]
 
 [resource]
-script = ExtResource("1_pabyo")
+script = ExtResource("1_jeh7m")
 name = "Son of Arnor"
 set_ = "Revised Core Set"
 id = 15

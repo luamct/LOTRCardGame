@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3 uid="uid://crsl46kesy8kn"]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_1vlhs"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_3nd2t"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_matqh"]
 
 [resource]
-script = ExtResource("1_1vlhs")
+script = ExtResource("1_matqh")
 name = "Théodred"
 set_ = "Revised Core Set"
 id = 2

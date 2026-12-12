@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_3c05b"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_cbpmc"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_cs8u4"]
 
 [resource]
-script = ExtResource("1_3c05b")
+script = ExtResource("1_cs8u4")
 name = "Gondorian Spearman"
 set_ = "Revised Core Set"
 id = 29

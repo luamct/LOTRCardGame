@@ -7,7 +7,6 @@
 [ext_resource type="PackedScene" uid="uid://bjd1x7ff1jj6n" path="res://scenes/deck/encounter_deck.tscn" id="5_bj5na"]
 [ext_resource type="Script" path="res://scenes/scenarios/ui.gd" id="6_ij16v"]
 [ext_resource type="PackedScene" uid="uid://bwde682jx4cod" path="res://scenes/scenarios/play_area.tscn" id="6_l4mla"]
-[ext_resource type="Script" path="res://scenes/abilities/ability_controller.gd" id="7_ryi1g"]
 [ext_resource type="Theme" uid="uid://dhe7d0b4cm5u7" path="res://assets/themes/phases_theme.tres" id="8_etgy3"]
 [ext_resource type="Theme" uid="uid://dshg5w2rtpcby" path="res://assets/themes/questing_theme.tres" id="8_wxcur"]
 
@@ -29,7 +28,6 @@ scenario_data = ExtResource("2_gnjxe")
 [node name="Board" parent="." instance=ExtResource("1_2d116")]
 
 [node name="Player" parent="." instance=ExtResource("2_lrnvk")]
-starting_hand_size = 6
 
 [node name="EncounterDeck" parent="." instance=ExtResource("5_bj5na")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.1426, 0, -10.9968)
@@ -203,9 +201,6 @@ text = "Quest Power:"
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
-
-[node name="AbilityController" type="Node" parent="." groups=["ability_controller"]]
-script = ExtResource("7_ryi1g")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_w32re")

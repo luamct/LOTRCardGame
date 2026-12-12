@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_6dk86"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_71jxv"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_kia34"]
 
 [resource]
-script = ExtResource("1_71jxv")
+script = ExtResource("1_kia34")
 name = "The East Bight"
 set_ = "Revised Core Set"
 id = 88

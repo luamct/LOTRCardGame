@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_af5rr"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_dom0e"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_y4oai"]
 
 [resource]
-script = ExtResource("1_dom0e")
+script = ExtResource("1_y4oai")
 name = "Will of the West"
 set_ = "Revised Core Set"
 id = 49

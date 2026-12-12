@@ -200,29 +200,27 @@ Onde cada regra vive no projeto (ver também o [CLAUDE.md](../CLAUDE.md) na raiz
 
 | Regra | Código | Estado |
 |---|---|---|
-| Fases do turno | `Enums.TurnPhase`, `scenario.gd::enter_phase()` | as 7 existem |
-| Ameaça inicial pelos heróis | `player.gd::set_threat_level()` | ok (mas usa `+=` acumulando) |
-| Recursos por esfera | `player.gd::add_resources()` / `remove_resources()` | parcial |
-| Resource match ao jogar | `player.gd::try_to_play()` | ok |
-| Comprometer exaurindo | `card.gd::select_for_questing()`, `player.gd::resolve_questing()` | ok |
-| Staging: 1 carta por jogador | `scenario.gd::resolve_questing()` | ok |
-| Ameaça da staging area | `play_area.gd::current_threat_value()` | ok |
-| Resolução da missão | `scenario.gd::resolve_questing()` | ok |
-| Mão inicial de 6 | `scenario.tscn::starting_hand_size` | ok |
+| Fases do turno e passos | `GameEngine._begin_phase()` | as 7, com janelas de ação |
+| Setup (heróis, mão de 6, setup da missão) | `GameEngine._setup_game()`, `cards/scripts/flies_and_spiders.gd` | ok |
+| Ameaça inicial pelos heróis | `GameEngine._setup_game()` (`threat_cost`) | ok |
+| 1 recurso por herói e 1 compra | `GameEngine._resource_gain()` | ok |
+| Resource match ao jogar | `GameEngine.payers_for()`, `_auto_payment()`, `_validate_payment()` | ok, combinando heróis |
+| Únicos não se repetem em jogo | `GameEngine.can_play()` | ok |
+| Comprometer exaurindo | `GameEngine._ask_commit()` | ok |
+| Staging: 1 carta por jogador | `GameEngine._reveal_encounter_card()` | ok; traição vai pro descarte sem efeito |
+| Resolução da missão | `GameEngine._quest_resolve()` com `stat()` | ok |
 | Deck respeitando `Nx` | `decklist.gd::parse_card()` | ok |
-| Progresso na missão | `scenario.gd::add_quest_progress()` | contado, sem tokens visuais |
+| Progresso na missão | `GameEngine.add_progress()` | para nos quest points; sem tokens visuais |
+| Refresh: renovar, +1 de ameaça, primeiro jogador | `GameEngine._refresh()` | ok |
 | Avançar de estágio | — | não existe |
 | Local ativo / exploração | — | não existe |
 | Engagement checks | — | não existe |
 | Cartas de sombra | `CardData.shadow` guardado | não resolvido |
 | Dano e morte | — | não existe |
-| Refresh: +1 de ameaça | `scenario.gd` fase Refresh | **faltando** (só renova cartas) |
 | Eliminação em 50 de ameaça | — | não existe |
 
 ### Divergências conhecidas
 
-**Missão não avança de estágio.** O progresso para nos quest points do lado B da carta atual. Completar o estágio, virar a carta e revelar a próxima ainda não está implementado.
+**Missão não avança de estágio.** O progresso para nos quest points da carta atual. Completar o estágio, virar a carta e revelar a próxima é do M1.
 
-**Fase de Refresh incompleta.** Falta o **+1 de ameaça por rodada**, que é a principal pressão de tempo do jogo — sem ele não há como perder por ameaça.
-
-**Grafia.** O código escreve `exaust`/`exausted`; o termo oficial é **exhaust/exhausted**.
+**Traições sem efeito.** Uma traição revelada vai direto pro descarte de encontro; os efeitos "When Revealed" são do M1.

@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_ll6bj"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_vwyio"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_4y1vw"]
 
 [resource]
-script = ExtResource("1_vwyio")
+script = ExtResource("1_4y1vw")
 name = "Mountains of Mirkwood"
 set_ = "Revised Core Set"
 id = 78

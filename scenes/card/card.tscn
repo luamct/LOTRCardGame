@@ -138,7 +138,6 @@ mesh = SubResource("PlaneMesh_n6y2x")
 script = ExtResource("4_gfngh")
 resource_token_scene = ExtResource("5_afbnc")
 
-[connection signal="area_entered" from="Area3D" to="." method="_on_area_3d_entered_drop_to_play"]
 [connection signal="input_event" from="Area3D" to="." method="_on_area_3d_input_event"]
 [connection signal="mouse_entered" from="Area3D" to="." method="_on_area_3d_mouse_entered"]
 [connection signal="mouse_exited" from="Area3D" to="." method="_on_area_3d_mouse_exited"]

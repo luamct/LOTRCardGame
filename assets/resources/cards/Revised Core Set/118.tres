@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3 uid="uid://x1pdixwqs8ed"]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_uhyud"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_xrpqs"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_udwju"]
 
 [resource]
-script = ExtResource("1_uhyud")
+script = ExtResource("1_udwju")
 name = "Treacherous Fog"
 set_ = "Revised Core Set"
 id = 118

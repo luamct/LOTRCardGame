@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_2lxkl"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_r8cos"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_dwvll"]
 
 [resource]
-script = ExtResource("1_2lxkl")
+script = ExtResource("1_dwvll")
 name = "The Favor of the Lady"
 set_ = "Revised Core Set"
 id = 55

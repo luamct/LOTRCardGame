@@ -5,6 +5,3 @@ extends CardData
 @export var stage: int
 @export var text_a: String
 @export var text_b: String
-
-# Setup effects of the scene-based logic
-@export var effects_a: Array[QuestEffectData]

@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3 uid="uid://6h7avowt6wqk"]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_5e8q8"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_ue3qg"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_4asr0"]
 
 [resource]
-script = ExtResource("1_ue3qg")
+script = ExtResource("1_4asr0")
 name = "Gimli"
 set_ = "Revised Core Set"
 id = 4

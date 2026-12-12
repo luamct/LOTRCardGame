@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_8gqwp"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_yl72a"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_4n8ci"]
 
 [resource]
-script = ExtResource("1_8gqwp")
+script = ExtResource("1_4n8ci")
 name = "Horn of Gondor"
 set_ = "Revised Core Set"
 id = 42

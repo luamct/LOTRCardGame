@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3 uid="uid://c0a5drfd5ifmd"]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_kl8av"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_vh6le"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_hkssg"]
 
 [resource]
-script = ExtResource("1_kl8av")
+script = ExtResource("1_hkssg")
 name = "Hill Troll"
 set_ = "Revised Core Set"
 id = 82

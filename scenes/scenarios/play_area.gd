@@ -51,11 +51,15 @@ func add_card(card: Card):
 		card.reparent(self, true)
 	else:
 		add_child(card)
-	
+
 	card.zone = Card.Zone.BATTLEFIELD
 	card.state = Card.State.REST
-	
+
 	cards.append(card)
+	reposition_cards()
+
+func remove_card(card: Card):
+	cards.erase(card)
 	reposition_cards()
 
 func reposition_cards():
@@ -75,15 +79,4 @@ func reposition_cards():
 			0,
 			card_height/2)
 		tween.tween_property(card, "position", pos, secs)
-		tween.tween_property(card, "rotation_degrees", Vector3.ZERO, secs)
-
-func current_threat_value() -> int:
-	var value: int = 0
-	for card in cards:
-		value += card.data.threat
-	
-	return value
-
-func ready_all():
-	for card in cards:
-		card.ready()
+		tween.tween_property(card, "rotation_degrees", Vector3(0, card.rest_rotation_y(), 0), secs)

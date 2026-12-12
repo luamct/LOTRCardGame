@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_8q2m7"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_vi7dq"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_h2f0t"]
 
 [resource]
-script = ExtResource("1_8q2m7")
+script = ExtResource("1_h2f0t")
 name = "Common Cause"
 set_ = "Revised Core Set"
 id = 21

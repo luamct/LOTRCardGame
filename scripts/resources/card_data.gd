@@ -32,9 +32,6 @@ extends Resource
 @export var text: String
 @export var shadow: String
 
-# Ability model of the scene-based logic
-@export var abilities: Array[AbilityData]
-
 func has_keyword(keyword: String) -> bool:
 	return keywords.has(keyword)
 

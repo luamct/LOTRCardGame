@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_i2ya6"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_nv2de"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_a03q8"]
 
 [resource]
-script = ExtResource("1_nv2de")
+script = ExtResource("1_a03q8")
 name = "Snowbourn Scout"
 set_ = "Revised Core Set"
 id = 16

@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_eotd0"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_sqlcb"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_eejx6"]
 
 [resource]
-script = ExtResource("1_eotd0")
+script = ExtResource("1_eejx6")
 name = "Swift Strike"
 set_ = "Revised Core Set"
 id = 37

@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_w0m11"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_yqkfc"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_80qwb"]
 
 [resource]
-script = ExtResource("1_yqkfc")
+script = ExtResource("1_80qwb")
 name = "Blade of Gondolin"
 set_ = "Revised Core Set"
 id = 39

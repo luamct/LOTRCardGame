@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3 uid="uid://dob4wn14ipcr"]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_8fg15"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_jhir8"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_njuh3"]
 
 [resource]
-script = ExtResource("1_8fg15")
+script = ExtResource("1_njuh3")
 name = "The Necromancer's Reach"
 set_ = "Revised Core Set"
 id = 93

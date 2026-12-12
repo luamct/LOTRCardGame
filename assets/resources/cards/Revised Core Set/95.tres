@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_8ymeb"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_37pql"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_u8fh6"]
 
 [resource]
-script = ExtResource("1_8ymeb")
+script = ExtResource("1_u8fh6")
 name = "Enchanted Stream"
 set_ = "Revised Core Set"
 id = 95

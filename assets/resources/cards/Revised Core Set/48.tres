@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_c8im3"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_smmep"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_8kgv5"]
 
 [resource]
-script = ExtResource("1_smmep")
+script = ExtResource("1_8kgv5")
 name = "Hasty Stroke"
 set_ = "Revised Core Set"
 id = 48

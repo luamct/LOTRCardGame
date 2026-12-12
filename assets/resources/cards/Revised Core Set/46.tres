@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_30h04"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_anhmp"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_hk28h"]
 
 [resource]
-script = ExtResource("1_30h04")
+script = ExtResource("1_hk28h")
 name = "The Galadhrim's Greeting"
 set_ = "Revised Core Set"
 id = 46

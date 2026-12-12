@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_k80pw"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_sbi4g"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_136w0"]
 
 [resource]
-script = ExtResource("1_sbi4g")
+script = ExtResource("1_136w0")
 name = "Steward of Gondor"
 set_ = "Revised Core Set"
 id = 26

@@ -1,11 +1,9 @@
 [gd_resource type="Resource" script_class="QuestCardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_unw2g"]
-[ext_resource type="Script" path="res://scripts/resources/quest_effect_data.gd" id="2_r7h1n"]
-[ext_resource type="Script" path="res://scripts/resources/quest_card_data.gd" id="3_non8g"]
+[ext_resource type="Script" path="res://scripts/resources/quest_card_data.gd" id="1_eurfw"]
 
 [resource]
-script = ExtResource("3_non8g")
+script = ExtResource("1_eurfw")
 stage = 3
 text_b = "When Revealed: each player searches the encounter deck and discard pile for 1 Spider card and adds it to the staging area. The players win by defeating Ungoliant's Spawn."
 name = "Don't Leave the Path!"

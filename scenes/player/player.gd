@@ -1,16 +1,14 @@
 class_name Player
 extends Node3D
 
-signal added_to_questing(Card)
-signal removed_from_questing(Card)
+# One player's side of the table: deck, hand fan, hero and ally areas and the
+# threat counter. Shows what the engine says; holds no rules.
 
-@export var starting_hand_size: int
 @export var decklist: DeckList
 
 @onready var heroes_area: PlayArea = $HeroesArea
 @onready var allies_area: PlayArea = $AlliesArea
 @onready var ui_threat: Label = $UI.find_child("ThreatValue")
-@onready var scenario: Scenario = get_tree().get_first_node_in_group("scenario")
 @onready var camera: Camera3D = %Camera3D
 @onready var deck: Deck = $Deck
 
@@ -28,57 +26,47 @@ signal removed_from_questing(Card)
 @export var max_card_rotation: float = -4
 @export var cards_rotation_curve: Curve
 
-var deck_cards: Array[Card]
+const DRAW_DURATION := 0.5
+
 var hand_cards: Array[Card]
-
-# Battlefield state
-var threat_level = 0
-
-# Questing
-var in_quest_selection: bool = false
-var selected_for_questing: Array[Card]
-
-# sphere -> amount, accounts for all heroes, always updated
-var resources: Dictionary
+var discard_pile: Node3D
 
 func _ready():
 	assert(decklist)
-
-func setup():
-	decklist.load()
-	for card_data: CardData in decklist.cards:
-		var card_node: Card = Card.create(card_data, Card.Zone.DECK, scenario, self)
-		card_node.rotation_degrees.z = 180  # Face down while in the deck
-		deck_cards.append(card_node)
-		deck.add_child(card_node)
-	deck_cards.shuffle()
-
-	draw_cards(starting_hand_size)
-
-	adjust_cards_in_hand()
 	dragging(false)
+	discard_pile = Node3D.new()
+	discard_pile.name = "DiscardPile"
+	add_child(discard_pile)
+	discard_pile.position = deck.position + Vector3(6, 0, 0)
 
-	setup_heroes()
-	set_threat_level()
+# Flies the card from the deck into the hand. Returns how long the caller should
+# wait before the next animation.
+func add_to_hand(card: Card) -> float:
+	card.reparent(cards_container, true)
+	card.zone = Card.Zone.HAND
 
-func draw_cards(n: int):
-	for i in n:
-		var card: Card = deck_cards.pop_front()
-		card.reparent(cards_container, true)
-		
-		card.zone = Card.Zone.HAND
+	var tween: Tween = create_tween().set_parallel(true)
+	tween.tween_property(card, "position", Vector3(7.5, 0, -8), DRAW_DURATION)
+	tween.tween_property(card, "rotation_degrees", Vector3.ZERO, DRAW_DURATION)
+	tween.tween_callback(func():
+		hand_cards.append(card)
+		adjust_cards_in_hand()
+	).set_delay(DRAW_DURATION + 0.2)
+	return 0.2
 
-		var tween_duration = 0.5
-		var pos = Vector3(7.5, 0, -8)
-		var tween: Tween = get_tree().create_tween().set_parallel(true)
-		tween.tween_property(card, "position", pos, tween_duration)
-		tween.tween_property(card, "rotation_degrees:z", 0, tween_duration)
-		tween.tween_property(card, "rotation_degrees:x", 0, tween_duration)
-		tween.tween_callback(func():
-			hand_cards.append(card)
-			adjust_cards_in_hand()
-		).set_delay(tween_duration + 0.2)
-		await get_tree().create_timer(0.2).timeout
+func remove_from_hand(card: Card):
+	hand_cards.erase(card)
+	adjust_cards_in_hand()
+
+func area_for(card: Card) -> PlayArea:
+	return heroes_area if card.data.type == "Hero" else allies_area
+
+func add_to_discard(card: Card):
+	card.reparent(discard_pile, true)
+	card.zone = Card.Zone.DISCARD
+	var tween: Tween = create_tween().set_parallel(true)
+	tween.tween_property(card, "position", Vector3(0, 0.02 * discard_pile.get_child_count(), 0), 0.3)
+	tween.tween_property(card, "rotation_degrees", Vector3.ZERO, 0.3)
 
 func adjust_cards_in_hand():
 	if hand_cards.size() == 0:
@@ -91,123 +79,24 @@ func adjust_cards_in_hand():
 	var offset = (n - 1) * (card_width * card_spacing) * 0.5
 
 	# When there are more than 6 cards, we need to squeeze them more
-	var height_curve_step = min(0.1, 0.5/(n - 1))
+	var height_curve_step = min(0.1, 0.5/max(n - 1, 1))
 	for i in n:
 		var card = hand_cards[i]
 		var x_index = 0.5 + (1 + 2*i - n) * height_curve_step
 
-		var tween_duration = 0.1
 		var tween: Tween = create_tween().set_parallel(true)
 		var new_position: Vector3 = Vector3(
 			card_width * card_spacing * i - offset,
 			i * 0.01,
 			- cards_height_curve.sample(x_index) * max_card_height * card_height
 		)
-		tween.tween_property(card, "position", new_position, tween_duration)
- 
+		tween.tween_property(card, "position", new_position, 0.1)
+
 		var middle = (n - 1) * 0.5
-		var new_rotation_y =  (i - middle) * max_card_rotation
-		tween.tween_property(card, "rotation_degrees:y", new_rotation_y, tween_duration)
+		tween.tween_property(card, "rotation_degrees:y", (i - middle) * max_card_rotation, 0.1)
 
-func set_threat_level():
-	for hero_card in heroes_area.cards:
-		threat_level += hero_card.data.threat_cost
-
-	ui_threat.text = str(threat_level)
-
-# Can be negative for reducing threat
-func add_to_threat_level(amount: int):
-	threat_level += amount
-	ui_threat.text = str(threat_level)
-
-func shuffle():
-	decklist.cards.shuffle()
-
-func setup_heroes():
-	for i in decklist.heroes.size():
-		var card: Card = Card.create(decklist.heroes[i], Card.Zone.BATTLEFIELD, scenario, self)
-		heroes_area.add_card(card)
-
-func add_resources(sphere: String, amount: int):
-	if sphere not in resources:
-		resources[sphere] = 0
-	resources[sphere] += amount
-
-func resource_phase():
-	for hero in heroes_area.cards:
-		hero.add_resources(5)
-		add_resources(hero.data.sphere, 5)
-
-func remove_resources(sphere: String, cost: int):
-	var paid = 0
-	for hero in heroes_area.cards:
-		if hero.data.sphere == sphere:
-			var to_pay = min(hero.get_resources(), cost)
-			hero.remove_resources(to_pay)
-			paid -= to_pay
-			if (paid == cost):
-				break
-
-	resources[sphere] -= cost
+func set_threat(value: int):
+	ui_threat.text = str(value)
 
 func dragging(enabled: bool):
 	dragging_surface_collision.disabled = !enabled
-
-func try_to_play(card: Card):
-	if resources.get(card.data.sphere, 0) >= card.data.cost:
-		remove_resources(card.data.sphere, card.data.cost)
-		
-		allies_area.add_card(card)
-		hand_cards.erase(card)
-		adjust_cards_in_hand()
-	else:
-		print("Not enough resources of the required sphere!")
-
-func get_affected_cards(applies_to: AbilityData.TargetType) -> Array[Card]:
-	match applies_to:
-		AbilityData.TargetType.ALLY:
-			return allies_area.cards
-
-		AbilityData.TargetType.CHARACTER:
-			return heroes_area.cards + allies_area.cards
-
-	return []
-
-func apply_stats_effect(effect: AbilityEffectData):
-	var affected_cards: Array[Card] = []
-	for applies_to in effect.applies_to: 
-		affected_cards.append_array(get_affected_cards(applies_to))
-
-	affected_cards.map(func(card: Card): card.apply_stats_effect(effect))
-
-func _input(event: InputEvent):
-	if Input.is_key_pressed(KEY_D):
-		draw_cards(1)
-
-func enter_quest_selection():
-	in_quest_selection = true
-
-func leave_quest_selection():
-	in_quest_selection = false
-	for card in selected_for_questing:
-		card.selected_for_questing = false
-		card.highlight_mesh.visible = false
-	
-	selected_for_questing.clear()
-
-func add_to_questing(card: Card):
-	selected_for_questing.append(card)
-	added_to_questing.emit(card)
-
-func remove_from_questing(card: Card):
-	selected_for_questing.erase(card)
-	removed_from_questing.emit(card)
-
-func resolve_questing():
-	for card in selected_for_questing:
-		card.exaust()
-	leave_quest_selection()
-	
-func ready_all():
-	allies_area.ready_all()
-	heroes_area.ready_all()

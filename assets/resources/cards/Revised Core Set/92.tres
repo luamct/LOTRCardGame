@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_ilk5y"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_st5p4"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_50fks"]
 
 [resource]
-script = ExtResource("1_st5p4")
+script = ExtResource("1_50fks")
 name = "Driven by Shadow"
 set_ = "Revised Core Set"
 id = 92

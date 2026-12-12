@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_jc7gs"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_x758p"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_6d2rm"]
 
 [resource]
-script = ExtResource("1_x758p")
+script = ExtResource("1_6d2rm")
 name = "Blade Mastery"
 set_ = "Revised Core Set"
 id = 32

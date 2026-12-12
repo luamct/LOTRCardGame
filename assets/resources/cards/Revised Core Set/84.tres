@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_ae6k8"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_ogoer"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_5jkqm"]
 
 [resource]
-script = ExtResource("1_ogoer")
+script = ExtResource("1_5jkqm")
 name = "Marsh Adder"
 set_ = "Revised Core Set"
 id = 84

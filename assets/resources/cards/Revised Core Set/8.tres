@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_0k4i5"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_r6xbv"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_7u1em"]
 
 [resource]
-script = ExtResource("1_r6xbv")
+script = ExtResource("1_7u1em")
 name = "Eleanor"
 set_ = "Revised Core Set"
 id = 8

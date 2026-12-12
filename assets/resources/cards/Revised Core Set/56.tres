@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_08mrh"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_17guc"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_ij848"]
 
 [resource]
-script = ExtResource("1_08mrh")
+script = ExtResource("1_ij848")
 name = "Power in the Earth"
 set_ = "Revised Core Set"
 id = 56

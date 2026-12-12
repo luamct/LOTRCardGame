@@ -13,8 +13,7 @@
             "id": 119, "name": "Flies and Spiders", "stage": 1, "quest_points": 8,
             "encounter_set": "Passage Through Mirkwood",
             "text_a": "Setup: search the encounter deck for 1 Forest Spider and 1 Old Forest Road, add them to the staging area and shuffle the deck.",
-            "text_b": "",
-            "setup_search": ["Forest Spider", "Old Forest Road"]
+            "text_b": ""
         },
         {
             "id": 120, "name": "A Fork in the Road", "stage": 2, "quest_points": 2,

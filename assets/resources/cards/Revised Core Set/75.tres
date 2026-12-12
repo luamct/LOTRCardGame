@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3 uid="uid://dro5i3wxjmrw0"]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_3roqt"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_dbnnr"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_mbt7p"]
 
 [resource]
-script = ExtResource("1_dbnnr")
+script = ExtResource("1_mbt7p")
 name = "Hummerhorns"
 set_ = "Revised Core Set"
 id = 75

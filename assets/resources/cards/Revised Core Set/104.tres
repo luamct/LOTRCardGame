@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_d2t13"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_dy4t1"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_1sodk"]
 
 [resource]
-script = ExtResource("1_d2t13")
+script = ExtResource("1_1sodk")
 name = "Under the Shadow"
 set_ = "Revised Core Set"
 id = 104

@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3 uid="uid://bt70ohswnt13w"]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_k28b0"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_ppkfu"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_eygf0"]
 
 [resource]
-script = ExtResource("1_k28b0")
+script = ExtResource("1_eygf0")
 name = "Forest Snare"
 set_ = "Revised Core Set"
 id = 69

@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3 uid="uid://bl21lfk52q01t"]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_5h2y1"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_pqh4w"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_vvpd2"]
 
 [resource]
-script = ExtResource("1_pqh4w")
+script = ExtResource("1_vvpd2")
 name = "Guard of the Citadel"
 set_ = "Revised Core Set"
 id = 13

@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_aiq0k"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_gfbqk"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_vfid3"]
 
 [resource]
-script = ExtResource("1_aiq0k")
+script = ExtResource("1_vfid3")
 name = "Gandalf's Map"
 set_ = "Revised Core Set"
 id = 108

@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_kjxn5"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_qmu3k"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_s5d04"]
 
 [resource]
-script = ExtResource("1_qmu3k")
+script = ExtResource("1_s5d04")
 name = "Endless Caverns"
 set_ = "Revised Core Set"
 id = 106

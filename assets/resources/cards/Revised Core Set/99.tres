@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_xx71v"]
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_ymype"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_xrkwr"]
 
 [resource]
-script = ExtResource("1_xx71v")
+script = ExtResource("1_xrkwr")
 name = "Old Forest Road"
 set_ = "Revised Core Set"
 id = 99

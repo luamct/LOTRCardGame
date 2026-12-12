@@ -1,10 +1,9 @@
 [gd_resource type="Resource" script_class="CardData" format=3 uid="uid://bei8huo7tlev5"]
 
-[ext_resource type="Script" path="res://scripts/resources/ability_data.gd" id="1_cka4e"]
-[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_wp51m"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_l6kl7"]
 
 [resource]
-script = ExtResource("1_wp51m")
+script = ExtResource("1_l6kl7")
 name = "Caught in a Web"
 set_ = "Revised Core Set"
 id = 80
