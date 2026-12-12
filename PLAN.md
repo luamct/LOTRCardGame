@@ -212,7 +212,6 @@ O ciclo de trabalho com LLM depende de verificar sozinho que algo funciona:
 ### Limitações conhecidas do M1
 
 - **O bot perde ~89% das partidas.** Ele guarda defensores e usa aliados como escudo, mas quem defende fica exausto e não sobra ninguém pra atacar: os inimigos se acumulam. Para caçar crash isso não importa; para medir dificuldade, sim
-- **O destaque não diferencia ações**: numa janela de ação, toda carta com ação disponível ganha o contorno dourado, mas a mão não é destacada (o que dá pra jogar só se descobre arrastando)
 - **Janelas de ação param sempre que há algo a ativar** (Beravor fica disponível em quase toda janela). Se incomodar, dá para passar sozinho fora do Planning
 - Wandering Took precisa de outro jogador: em solo a ação nunca aparece
 - O tabuleiro foi pensado para menos zonas: com muitos aliados ou inimigos as fileiras se apertam, e a mesa ainda mostra um jogador só

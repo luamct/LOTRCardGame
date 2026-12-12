@@ -274,13 +274,14 @@ func _ask_on_table(decision: Decision, button_text: String):
 	else:
 		var usable := {}
 		for option: Dictionary in decision.options:
-			if option["type"] == "activate":
+			if option["type"] != "pass":
 				usable[option["card"]] = true
 		_mark_selectable(usable.keys())
 
+# Outlines the cards that answer the decision: on the table, or playable from the hand
 func _mark_selectable(card_ids: Array):
 	for card_id: int in card_ids:
-		if _is_on_table(card_id):
+		if _is_on_table(card_id) or engine.state.card(card_id).zone == GameState.Zone.HAND:
 			cards[card_id].set_selectable(true)
 			_selectable.append(card_id)
 
