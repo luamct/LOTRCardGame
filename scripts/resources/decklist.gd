@@ -19,20 +19,30 @@ func parse_hero(hero_line: String) -> String:
 	var result = regex.search(hero_line)
 	return result.get_string(1)
 
-func parse_card(hero_line: String) -> String:
+func parse_card(card_line: String) -> Dictionary:
 	var regex = RegEx.new()
-	regex.compile("(\\d+x)\\s+(.*?)\\s+\\((.*?)\\)")
-	var result = regex.search(hero_line)
-	return result.get_string(2)
+	regex.compile("(\\d+)x\\s+(.*?)\\s+\\((.*?)\\)")
+	var result = regex.search(card_line)
+	if result == null:
+		return {}
+
+	return {
+		"amount": int(result.get_string(1)),
+		"name": result.get_string(2)
+	}
 
 func parse_decklist():
-	var lines = decklist.split("\n") #.filter(func(line): return line != "")
+	var lines = decklist.split("\n")
 	name = lines[0]
 
-	# print("Parsing hero line: %s" % lines[2])
 	for line in lines.slice(2, 5):
 		heroes.append(CardDatabase.card_by_name(parse_hero(line)))
 
-	for line in lines.slice(6, -1):
-		var card: CardData = CardDatabase.card_by_name(parse_card(line))
-		cards.append(card)
+	for line in lines.slice(5):
+		var entry: Dictionary = parse_card(line)
+		if entry.is_empty():
+			continue
+
+		var card: CardData = CardDatabase.card_by_name(entry["name"])
+		for i in entry["amount"]:
+			cards.append(card)

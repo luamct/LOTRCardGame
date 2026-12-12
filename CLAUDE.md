@@ -23,7 +23,7 @@ Resources tipados, todos editáveis no inspetor:
 - **`AbilityData`** — tipo (ACTIVATED/RESPONSE/FORCED), fase, `costs`, `targets`, `effects`
 - **`AbilityCostData`** — EXAUST_SELF / EXAUST_CHARACTER / EXAUST_HERO / RESOURCE
 - **`AbilityEffectData`** — tipo do efeito, a quem se aplica, duração (END_OF_PHASE / END_OF_ROUND / INSTANT), valor
-- **`DeckList`** — parse por regex de decklist em texto no formato RingsDB (`"1x Guard of the Citadel (Core Set)"`); linhas 2-4 são heróis, 6+ são o deck
+- **`DeckList`** — parse por regex de decklist em texto no formato RingsDB (`"3x Gandalf (Core Set)"`); linhas 2-4 são heróis, o resto é o deck. O `Nx` é respeitado: a carta entra N vezes. Linhas que não casam com o padrão (em branco, por exemplo) são ignoradas
 - **`ScenarioData`** — nome, set, `encounter_sets`, `quest_cards`
 
 ### Cenas: `scenes/`

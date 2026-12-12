@@ -29,7 +29,7 @@ scenario_data = ExtResource("2_gnjxe")
 [node name="Board" parent="." instance=ExtResource("1_2d116")]
 
 [node name="Player" parent="." instance=ExtResource("2_lrnvk")]
-starting_hand_size = 7
+starting_hand_size = 6
 
 [node name="EncounterDeck" parent="." instance=ExtResource("5_bj5na")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.1426, 0, -10.9968)

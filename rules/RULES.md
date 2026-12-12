@@ -208,6 +208,8 @@ Onde cada regra vive no projeto (ver também o [CLAUDE.md](../CLAUDE.md) na raiz
 | Staging: 1 carta por jogador | `scenario.gd::resolve_questing()` | ok |
 | Ameaça da staging area | `play_area.gd::current_threat_value()` | ok |
 | Resolução da missão | `scenario.gd::resolve_questing()` | **ramos invertidos** |
+| Mão inicial de 6 | `scenario.tscn::starting_hand_size` | ok |
+| Deck respeitando `Nx` | `decklist.gd::parse_card()` | ok |
 | Progress tokens | — | não existe |
 | Local ativo / exploração | — | não existe |
 | Engagement checks | — | não existe |
