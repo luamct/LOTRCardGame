@@ -63,4 +63,4 @@ func _show_badges(card: Card):
 	_badge_holder.position = mesh.position
 	_badge_holder.rotation = mesh.rotation
 	_badge_holder.visible = not card.face_down
-	Card.draw_stat_badges(_badge_holder, _badges, card.data, card.shown_modified_stats(), Vector2(card.width, card.height))
+	Card.draw_stat_badges(_badge_holder, _badges, card.data, card.shown_modified_stats(), Vector2(card.width, card.height), material)

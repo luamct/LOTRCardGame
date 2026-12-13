@@ -364,30 +364,50 @@ func resource_count() -> int:
 
 # ---------------------------------------------------------------- Modified stats
 
-# Where each printed stat sits on the art, as a fraction of its width and height
+# Where each printed stat sits on the art, measured on several scans (they shift by
+# about 1% from card to card): center as a fraction of the art's width and height,
+# the size of the patch that covers the printed number (in card units), and the
+# background behind it (light scroll or dark medallion)
+const LIGHT := 0
+const DARK := 1
 const CHARACTER_STATS := {
-	&"willpower": Vector2(0.16, 0.214),
-	&"attack": Vector2(0.16, 0.29),
-	&"defense": Vector2(0.16, 0.366),
-	&"hit_points": Vector2(0.115, 0.524),
+	&"willpower": [Vector2(0.161, 0.209), Vector2(0.24, 0.33), LIGHT],
+	&"attack": [Vector2(0.163, 0.286), Vector2(0.24, 0.33), LIGHT],
+	&"defense": [Vector2(0.163, 0.364), Vector2(0.24, 0.33), LIGHT],
+	&"hit_points": [Vector2(0.193, 0.526), Vector2(0.44, 0.52), DARK],
 }
 const STAT_SPOTS := {
 	"Hero": CHARACTER_STATS,
 	"Ally": CHARACTER_STATS,
 	"Enemy": {
-		&"engagement_cost": Vector2(0.2, 0.09),
-		&"threat": Vector2(0.16, 0.204),
-		&"attack": Vector2(0.16, 0.276),
-		&"defense": Vector2(0.16, 0.36),
-		&"hit_points": Vector2(0.18, 0.524),
+		&"engagement_cost": [Vector2(0.184, 0.084), Vector2(0.5, 0.36), DARK],
+		&"threat": [Vector2(0.152, 0.206), Vector2(0.24, 0.33), LIGHT],
+		&"attack": [Vector2(0.152, 0.284), Vector2(0.24, 0.33), LIGHT],
+		&"defense": [Vector2(0.154, 0.361), Vector2(0.24, 0.33), LIGHT],
+		&"hit_points": [Vector2(0.187, 0.518), Vector2(0.44, 0.52), DARK],
 	},
 	"Location": {
-		&"threat": Vector2(0.11, 0.144),
-		&"quest_points": Vector2(0.13, 0.524),
+		&"threat": [Vector2(0.134, 0.149), Vector2(0.24, 0.33), LIGHT],
+		&"quest_points": [Vector2(0.142, 0.527), Vector2(0.36, 0.42), DARK],
 	},
 }
-const STAT_UP := Color(0.13, 0.5, 0.18)
-const STAT_DOWN := Color(0.62, 0.12, 0.08)
+# The color behind a printed number is sampled from the art around it. These are
+# for when the art can't be read (headless runs)
+const BACKGROUNDS := {
+	"Hero": Color(0.87, 0.81, 0.66), "Ally": Color(0.87, 0.81, 0.66),
+	"Enemy": Color(0.81, 0.8, 0.77), "Location": Color(0.84, 0.84, 0.82),
+}
+const MEDALLION := Color(0.13, 0.11, 0.1)
+# The number's color: [higher, lower], for a light and a dark background
+const STAT_COLORS := [
+	[Color(0.05, 0.45, 0.1), Color(0.72, 0.06, 0.04)],
+	[Color(0.4, 0.9, 0.35), Color(1.0, 0.32, 0.25)],
+]
+const STAT_FONT := preload("res://assets/fonts/EBGaramond-VariableFont_wght.ttf")
+
+static var _stat_font: FontVariation
+static var _soft_disc: GradientTexture2D
+static var _background_cache: Dictionary = {}
 
 var _stat_badges: Dictionary = {}
 
@@ -402,30 +422,118 @@ func set_stats(values: Dictionary):
 	for stat_name in shown_stats(data.type):
 		if values.has(stat_name) and values[stat_name] != data.get(stat_name):
 			modified[stat_name] = values[stat_name]
-	draw_stat_badges(self, _stat_badges, data, modified, Vector2(width, height))
+	draw_stat_badges(self, _stat_badges, data, modified, Vector2(width, height), front_material)
 
 # Draws badges for the `modified` stats of a card with `data` under `holder`, which is
 # laid out like a card of `size` centered on it. `badges` keeps them between calls.
-# Shared by the card and its enlarged copy (ReadingViewport)
-static func draw_stat_badges(holder: Node3D, badges: Dictionary, data: CardData, modified: Dictionary, size: Vector2):
+# The patches take the shine of `art`, the material the art is drawn with, so they
+# catch the light like the paper around them. Shared by the card and its enlarged
+# copy (ReadingViewport)
+static func draw_stat_badges(holder: Node3D, badges: Dictionary, data: CardData, modified: Dictionary, size: Vector2, art: StandardMaterial3D):
 	var spots: Dictionary = STAT_SPOTS.get(data.type, {})
 	for stat_name in badges:
 		badges[stat_name].visible = false
 	for stat_name in modified:
 		if not spots.has(stat_name):
 			continue
+		var spot: Array = spots[stat_name]
 		var badge: Node3D = badges.get(stat_name)
 		if badge == null:
-			badge = _make_token(STAT_UP, 0.4, 76)
+			badge = _make_stat_badge(art)
 			holder.add_child(badge)
 			badges[stat_name] = badge
-		var spot: Vector2 = spots[stat_name]
-		badge.position = Vector3((spot.x - 0.5) * size.x, 0.05, (spot.y - 0.5) * size.y)
+		# The enlarged copy reuses its badges from card to card: fit each one again
+		var patch: MeshInstance3D = badge.get_child(0)
+		patch.mesh.size = spot[1]
+		patch.mesh.material.albedo_color = _background_at(data, spot, size)
+		var center: Vector2 = spot[0]
+		badge.position = Vector3((center.x - 0.5) * size.x, 0.0, (center.y - 0.5) * size.y)
 		badge.visible = true
 		var value: int = modified[stat_name]
-		badge.get_node("Label").text = str(value)
-		var disc: MeshInstance3D = badge.get_child(0)
-		disc.mesh.material.albedo_color = STAT_UP if value > int(data.get(stat_name)) else STAT_DOWN
+		var label: Label3D = badge.get_node("Label")
+		label.text = str(value)
+		label.font_size = int(spot[1].y * 205)
+		# The line box has room for descenders below the digits: lift them to the center
+		label.position.z = -spot[1].y * 0.04
+		label.modulate = STAT_COLORS[spot[2]][0 if value > int(data.get(stat_name)) else 1]
+
+# The art's color around a printed number: points on a ring just outside it, skipping
+# the right side where the stat's icon is. The median per channel, so a point that
+# lands on ink or on the scroll's edge doesn't tint the patch
+static func _background_at(data: CardData, spot: Array, card_size: Vector2) -> Color:
+	var key := "%s/%d %s" % [data.set_, data.id, spot[0]]
+	if _background_cache.has(key):
+		return _background_cache[key]
+	var color: Color = MEDALLION if spot[2] == DARK else BACKGROUNDS[data.type]
+	var texture: Texture2D = get_card_art_texture(data)
+	var image := texture.get_image() if texture != null else null
+	if image != null and not image.is_empty():
+		if image.is_compressed():
+			image.decompress()
+		var center := Vector2(spot[0]) * Vector2(image.get_size())
+		var reach := Vector2(spot[1]) / card_size * Vector2(image.get_size()) * 0.48
+		var channels := [[], [], []]
+		for step in 16:
+			var direction := Vector2.from_angle(TAU * step / 16.0)
+			if direction.x > 0.4:
+				continue
+			var pixel := Vector2i(center + direction * reach)
+			if Rect2i(Vector2i.ZERO, image.get_size()).has_point(pixel):
+				var sample := image.get_pixelv(pixel)
+				channels[0].append(sample.r)
+				channels[1].append(sample.g)
+				channels[2].append(sample.b)
+		if not channels[0].is_empty():
+			for channel in channels:
+				channel.sort()
+			var middle: int = channels[0].size() / 2
+			color = Color(channels[0][middle], channels[1][middle], channels[2][middle])
+	_background_cache[key] = color
+	return color
+
+# A patch with soft edges that paints over the printed number in the color around it,
+# and the new number on it, about the printed size. draw_stat_badges fits both
+static func _make_stat_badge(art: StandardMaterial3D) -> Node3D:
+	if _soft_disc == null:
+		var gradient := Gradient.new()
+		gradient.offsets = PackedFloat32Array([0.0, 0.72, 1.0])
+		gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+		_soft_disc = GradientTexture2D.new()
+		_soft_disc.gradient = gradient
+		_soft_disc.fill = GradientTexture2D.FILL_RADIAL
+		_soft_disc.fill_from = Vector2(0.5, 0.5)
+		_soft_disc.fill_to = Vector2(1.0, 0.5)
+		_soft_disc.width = 128
+		_soft_disc.height = 128
+		_stat_font = FontVariation.new()
+		_stat_font.base_font = STAT_FONT
+		var text_server := TextServerManager.get_primary_interface()
+		_stat_font.variation_opentype = {text_server.name_to_tag("wght"): 700}
+		# Lining figures, like the printed ones: Garamond's default old-style 3, 4, 5, 7
+		# and 9 drop below the line
+		_stat_font.opentype_features = {text_server.name_to_tag("lnum"): 1}
+	var badge := Node3D.new()
+	var patch := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = _soft_disc
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if art != null:
+		material.roughness = art.roughness
+		material.metallic_specular = art.metallic_specular
+	plane.material = material
+	patch.mesh = plane
+	patch.position.y = 0.02
+	badge.add_child(patch)
+	var label := Label3D.new()
+	label.name = "Label"
+	label.font = _stat_font
+	label.pixel_size = 0.004
+	label.outline_size = 0
+	label.rotation_degrees.x = -90
+	label.position.y = 0.025
+	badge.add_child(label)
+	return badge
 
 # The stats shown as modified, by name (read by the table audit)
 func shown_modified_stats() -> Dictionary:
@@ -468,13 +576,13 @@ func _set_token(kind: StringName, amount: int):
 	token.visible = true
 	token.get_node("Label").text = str(amount)
 
-static func _make_token(color: Color, radius: float = 0.75, font_size: int = 96) -> Node3D:
+static func _make_token(color: Color) -> Node3D:
 	var token := Node3D.new()
 	var disc := MeshInstance3D.new()
 	var cylinder := CylinderMesh.new()
-	cylinder.top_radius = radius
-	cylinder.bottom_radius = radius
-	cylinder.height = 0.08 * radius / 0.75
+	cylinder.top_radius = 0.75
+	cylinder.bottom_radius = 0.75
+	cylinder.height = 0.08
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 0.6
@@ -483,9 +591,9 @@ static func _make_token(color: Color, radius: float = 0.75, font_size: int = 96)
 	token.add_child(disc)
 	var label := Label3D.new()
 	label.name = "Label"
-	label.font_size = font_size
+	label.font_size = 96
 	label.pixel_size = 0.01
-	label.outline_size = font_size / 5
+	label.outline_size = 18
 	label.modulate = Color.WHITE
 	label.outline_modulate = Color(0, 0, 0, 0.8)
 	label.rotation_degrees.x = -90
