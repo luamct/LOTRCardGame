@@ -45,6 +45,9 @@ var dragging_offset: Vector3
 var inside_drop_area: bool = false
 var is_mouse_hovering: bool = false
 var exhausted: bool = false
+# Committed to the quest: shown by pushing the card forward in its row, never by the
+# outline, which belongs to the decision being answered
+var committed: bool = false
 var face_down: bool = false
 
 # Interaction state of the node
@@ -277,6 +280,11 @@ func set_exhausted(on: bool):
 # it. They keep their own exhaust, whatever the host does: undo the host's turn
 func _host_rotation_y() -> float:
 	return host.rest_rotation_y() if host != null else 0.0
+
+func set_committed(on: bool):
+	committed = on
+	if get_parent() is PlayArea:
+		get_parent().reposition_cards()
 
 func rest_rotation_y() -> float:
 	return -90.0 if exhausted else float(rotation_at_rest)

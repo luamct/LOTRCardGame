@@ -125,7 +125,7 @@ func _apply_event(event: Dictionary) -> float:
 			if event["player"] == LOCAL_PLAYER:
 				player.set_threat(event["threat"])
 		&"committed_changed":
-			cards[event["card"]].set_selected(event["committed"])
+			cards[event["card"]].set_committed(event["committed"])
 		&"round_started":
 			ui.set_round(event["round"])
 		&"phase_started":
@@ -209,6 +209,7 @@ func _move_card_node(card: Card, event: Dictionary) -> float:
 	if from in GameState.IN_PLAY_ZONES and to not in GameState.IN_PLAY_ZONES:
 		card.clear_tokens()
 		card.set_selected(false)
+		card.committed = false
 		card.exhausted = false
 		card.face_down = false
 	return _place(card, to, event)
@@ -357,10 +358,15 @@ func _show_picker(decision: Decision):
 		entries.append({"id": card_id, "texture": Card.get_card_art_texture(definition), "name": definition.name})
 	ui.show_picker(decision.prompt, entries, decision.min_count, decision.max_count, func(selected: Array): _answer(selected), decision.kind)
 
+# The outline only ever shows the decision being answered, so it all goes with it
 func _clear_prompt():
 	for card_id in _selectable:
 		cards[card_id].set_selectable(false)
 	_selectable.clear()
+	for card_id in _selected:
+		if cards.has(card_id):
+			cards[card_id].set_selected(false)
+	_selected.clear()
 	_decision = null
 	ui.hide_action()
 
@@ -382,11 +388,7 @@ func on_interaction_button_down():
 		Decision.Type.ACTION_WINDOW:
 			_answer({"type": "pass"})
 		Decision.Type.SELECT_CARDS:
-			var selected := _selected.duplicate()
-			for card_id in selected:
-				cards[card_id].set_selected(engine.state.card(card_id).committed)
-			_selected.clear()
-			_answer(selected)
+			_answer(_selected.duplicate())
 
 func on_card_clicked(card: Card):
 	if _decision == null:
