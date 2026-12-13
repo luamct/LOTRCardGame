@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Renders PLAN.md as docs/plano.html: a roadmap with progress per milestone
-computed from the checkboxes, followed by the whole plan.
+computed from the checkboxes, followed by the whole plan and the card catalog
+(tools/plan_cards.py, from cards/catalog.json).
 
 Usage: python3 tools/build_plan_html.py
 Run it after editing PLAN.md; the HTML is never edited by hand.
@@ -9,6 +10,8 @@ import html
 import re
 import subprocess
 from pathlib import Path
+
+import plan_cards
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "PLAN.md"
@@ -216,13 +219,18 @@ def build():
             '<p class="count">%d de %d tarefas</p>%s</div></div>%s</div></section>' % (
                 "is-done" if overview.get(key, {}).get("done") else "",
                 slug(s["title"]), key, inline(name), done, total, bar(done, total), render(s["lines"])))
+    cards_title, cards_html, cards_css, cards_js = plan_cards.section()
+    nav.append('<a href="#%s">%s</a>' % (slug(cards_title), cards_title))
+    body.append('<section class="band" id="%s"><div class="wrap"><h2>%s</h2>%s</div></section>' % (
+        slug(cards_title), cards_title, cards_html))
     for title in [t for t in others if t not in order and t != "Visão geral"]:
         nav.append('<a href="#%s">%s</a>' % (slug(title), html.escape(title)))
         body.append('<section class="band" id="%s"><div class="wrap"><h2>%s</h2>%s</div></section>' % (
             slug(title), inline(title), render(others[title]["lines"])))
 
     page = TEMPLATE.format(
-        updated=updated_at(), lede=lede, track="".join(track), nav="".join(nav), body="\n".join(body))
+        updated=updated_at(), lede=lede, track="".join(track), nav="".join(nav), body="\n".join(body),
+        cards_css=cards_css, cards_js=cards_js)
     OUTPUT.parent.mkdir(exist_ok=True)
     OUTPUT.write_text(page, encoding="utf-8")
     print("Wrote %s" % OUTPUT.relative_to(ROOT))
@@ -296,7 +304,7 @@ footer{{color:var(--dusk);font-size:14px}}
 @media(max-width:600px){{table{{font-size:13px}}.stack thead{{display:none}}.stack tr{{display:grid;padding-block:10px}}.stack td{{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}}.stack td::before{{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--dusk)}}.stack td:empty{{display:none}}.mhead{{grid-template-columns:1fr}}}}
 @media(prefers-reduced-motion:no-preference){{html{{scroll-behavior:smooth}}}}
 html{{scroll-padding-top:72px}}
-</style>
+{cards_css}</style>
 <script>new MutationObserver(()=>{{for(const c of document.querySelectorAll('.stack td:not([data-l])')){{let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}}}).observe(document,{{childList:true,subtree:true}})</script>
 </head>
 <body>
@@ -309,7 +317,7 @@ html{{scroll-padding-top:72px}}
 <nav class="scroll" aria-label="Seções">{nav}</nav>
 {body}
 <footer class="band"><div class="wrap">Esta página é gerada por <code>tools/build_plan_html.py</code>; edite PLAN.md e rode o script de novo.</div></footer>
-</body>
+{cards_js}</body>
 </html>
 """
 

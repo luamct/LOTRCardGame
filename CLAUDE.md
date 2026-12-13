@@ -8,6 +8,7 @@ Cena principal: `res://scenes/scenarios/scenario.tscn`.
 
 Versões em HTML em `docs/`:
 - `docs/plano.html` é **gerado** de PLAN.md: rode `python3 tools/build_plan_html.py` sempre que editar o PLAN.md, e nunca edite o HTML
+- A seção **Cartas** do `docs/plano.html` vem de `cards/catalog.json` (editado à mão: dificuldade 0-3, tags e nota de cada carta; cada tag diz se o engine já oferece aquilo) mais `tools/plan_cards.py`, que calcula o status pelos scripts em `cards/scripts/`. Ao implementar uma carta, ou uma peça de engine marcada como `"pronto": false`, atualize o catálogo e rode o gerador
 - `docs/arquitetura.html` é escrito à mão (diagramas da conversa núcleo ↔ mesa, pastas, eventos, decisões, dados). Atualize junto quando mudar a forma da arquitetura: eventos, tipos de decisão, pastas, API de `CardScript`
 
 ## Autoloads

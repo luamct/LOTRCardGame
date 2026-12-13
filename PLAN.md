@@ -275,7 +275,7 @@ O contrapeso considerado: se jogar online não fosse prioridade, adiar custa pou
 - [ ] Janelas de ação e de resposta completas, inclusive fora da sua vez
 - [ ] Cancelamento de efeitos (ex.: *A Test of Will*)
 - [ ] Limites por fase/rodada
-- [ ] Cartas de jogador, em lotes por esfera (Leadership, Tactics, Spirit, Lore, Neutral)
+- [ ] Cartas de jogador, em lotes por esfera (Leadership, Tactics, Spirit, Lore, Neutral). A seção **Cartas** do `docs/plano.html` lista todas, com status, dificuldade e as tags do que cada uma precisa do engine; os dados ficam em `cards/catalog.json`
 - [ ] Cartas de encontro restantes do cenário, com sombras
 - [ ] Pontuação final e victory points
 - [ ] Carregar decklists (formato RingsDB, que já é suportado) e validar deck legal

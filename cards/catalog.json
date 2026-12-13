@@ -1,0 +1,1234 @@
+{
+ "_sobre": "Catálogo das cartas do Revised Core Set, editado à mão. O status (implementada ou não) não fica aqui: tools/build_plan_html.py calcula pelos scripts em cards/scripts/. Dificuldade: 0 trivial (um gancho que já existe), 1 fácil (combina ganchos e escolhas que já existem), 2 média (precisa de uma peça nova no engine), 3 difícil (mecânica nova). Tags com pronto=true usam o que o engine já oferece; pronto=false apontam o que falta construir.",
+ "tags": {
+  "sem-texto": {
+   "pronto": true,
+   "nome": "Sem texto ou só palavras-chave",
+   "como": "Nenhum script: o engine aplica as keywords pelos dados"
+  },
+  "modificador": {
+   "pronto": true,
+   "nome": "Modificador contínuo",
+   "como": "`modify_stat` no script da carta"
+  },
+  "bonus-temporario": {
+   "pronto": true,
+   "nome": "Bônus até o fim da fase/rodada",
+   "como": "`engine.add_modifier(..., Modifier.Duration.PHASE)`"
+  },
+  "acao": {
+   "pronto": true,
+   "nome": "Ação de carta em jogo",
+   "como": "`get_actions` / `activate`"
+  },
+  "evento": {
+   "pronto": true,
+   "nome": "Evento de ação",
+   "como": "`can_play` / `play`"
+  },
+  "anexo": {
+   "pronto": true,
+   "nome": "Anexo",
+   "como": "`attach_targets`; Restricted em `cards/attachments.gd`"
+  },
+  "escolha-carta": {
+   "pronto": true,
+   "nome": "Escolher cartas",
+   "como": "`engine.select_cards`"
+  },
+  "escolha-jogador": {
+   "pronto": true,
+   "nome": "Escolher um jogador",
+   "como": "`engine.choose_player`"
+  },
+  "escolha-opcao": {
+   "pronto": true,
+   "nome": "Escolher uma opção",
+   "como": "`engine.choose_option`"
+  },
+  "custo-x": {
+   "pronto": true,
+   "nome": "Custo X",
+   "como": "como em *Stand and Fight*"
+  },
+  "ao-entrar": {
+   "pronto": true,
+   "nome": "Depois de entrar em jogo",
+   "como": "`after_enter_play`"
+  },
+  "ao-comprometer": {
+   "pronto": true,
+   "nome": "Depois de comprometer na missão",
+   "como": "`after_committed`"
+  },
+  "saiu-de-jogo": {
+   "pronto": true,
+   "nome": "Quando outra carta sai de jogo",
+   "como": "`after_card_left_play` (carta em jogo)"
+  },
+  "limite": {
+   "pronto": true,
+   "nome": "Limite por rodada/fase",
+   "como": "`card.used_this_round`"
+  },
+  "exaurir-preparar": {
+   "pronto": true,
+   "nome": "Exaurir ou preparar",
+   "como": "`engine.exhaust` / `engine.ready_card`"
+  },
+  "recursos": {
+   "pronto": true,
+   "nome": "Recursos",
+   "como": "`engine.add_resources` / `engine.pay`"
+  },
+  "comprar": {
+   "pronto": true,
+   "nome": "Comprar cartas",
+   "como": "`engine.draw`"
+  },
+  "ameaca": {
+   "pronto": true,
+   "nome": "Ameaça",
+   "como": "`engine.raise_threat` / `engine.reduce_threat`"
+  },
+  "dano-cura": {
+   "pronto": true,
+   "nome": "Dano e cura",
+   "como": "`engine.deal_damage` / `engine.heal`"
+  },
+  "progresso": {
+   "pronto": true,
+   "nome": "Progresso",
+   "como": "`engine.add_progress`, `QuestRules.place_progress`"
+  },
+  "mover-zona": {
+   "pronto": true,
+   "nome": "Mover entre zonas",
+   "como": "`engine.move_card` (mão, descarte, deck, staging, topo do deck)"
+  },
+  "buscar-deck": {
+   "pronto": true,
+   "nome": "Procurar no deck",
+   "como": "como em *Mountains of Mirkwood*"
+  },
+  "espiar-encontro": {
+   "pronto": true,
+   "nome": "Espiar o baralho de encontro",
+   "como": "evento `encounter_peeked`, como em *Henamarth Riversong*"
+  },
+  "revelar": {
+   "pronto": true,
+   "nome": "Revelar carta de encontro",
+   "como": "`QuestRules.reveal_encounter_card`"
+  },
+  "cancelar": {
+   "pronto": true,
+   "nome": "Cancelar revelação ou sombra",
+   "como": "resposta da mão via `engine.offer_responses`"
+  },
+  "quando-revelado": {
+   "pronto": true,
+   "nome": "When Revealed",
+   "como": "`when_revealed`"
+  },
+  "sombra": {
+   "pronto": true,
+   "nome": "Efeito de sombra",
+   "como": "`shadow`"
+  },
+  "viagem": {
+   "pronto": true,
+   "nome": "Viagem e local",
+   "como": "`can_travel` / `pay_travel_cost` / `after_travel` / `after_explored`"
+  },
+  "engajamento": {
+   "pronto": true,
+   "nome": "Engajamento",
+   "como": "`after_engaged`, `EncounterRules.engage`"
+  },
+  "ataque-inimigo": {
+   "pronto": true,
+   "nome": "Ataque do inimigo",
+   "como": "`when_attacks` / `after_attacks`"
+  },
+  "impedir": {
+   "pronto": true,
+   "nome": "Impedir (não ataca, não compra...)",
+   "como": "`prevents`"
+  },
+  "fim-de-rodada": {
+   "pronto": true,
+   "nome": "Fim da rodada / Refresh",
+   "como": "`end_of_round` / `before_refresh`"
+  },
+  "condicao": {
+   "pronto": true,
+   "nome": "Condição presa a herói",
+   "como": "como em *Caught in a Web*"
+  },
+  "missao": {
+   "pronto": true,
+   "nome": "Carta de missão",
+   "como": "`setup`, `QuestRules.advance_to`"
+  },
+  "janela-de-resposta": {
+   "pronto": false,
+   "nome": "Nova janela de resposta",
+   "como": "Gatilhos que o engine ainda não oferece: defensor declarado, dano sofrido, inimigo ou personagem destruído, aliado sai de jogo, depois de viajar (respostas da mão)"
+  },
+  "resposta-em-jogo": {
+   "pronto": false,
+   "nome": "Carta em jogo reage à revelação",
+   "como": "Hoje só eventos da mão respondem a `when_revealed`; falta um gancho para cartas em jogo"
+  },
+  "acao-de-fase": {
+   "pronto": false,
+   "nome": "Quest/Combat Action",
+   "como": "Ação que só vale numa fase: filtrar `get_actions`/`can_play` pela fase atual"
+  },
+  "sentinel-ranged": {
+   "pronto": false,
+   "nome": "Sentinel e Ranged",
+   "como": "Defender ou atacar inimigo de outro jogador; no solo não muda nada"
+  },
+  "traco-concedido": {
+   "pronto": false,
+   "nome": "Traço ganho por efeito",
+   "como": "`has_trait` só lê o impresso (Steward of Gondor dá Gondor)"
+  },
+  "ataque-extra": {
+   "pronto": false,
+   "nome": "Ataque fora da ordem",
+   "como": "Atacar fora da etapa normal ou atacar a staging area"
+  },
+  "defesa-multipla": {
+   "pronto": false,
+   "nome": "Vários defensores",
+   "como": "Hoje cada ataque aceita um defensor"
+  },
+  "custo-especial": {
+   "pronto": false,
+   "nome": "Pagamento com regra própria",
+   "como": "Pagar com recursos de 3 heróis diferentes"
+  },
+  "reordenar-deck": {
+   "pronto": false,
+   "nome": "Olhar e reordenar o deck",
+   "como": "Olhar X cartas e devolver em qualquer ordem (precisa de UI de ordenação)"
+  },
+  "dano-excedente": {
+   "pronto": false,
+   "nome": "Dano excedente",
+   "como": "Dano além dos pontos de vida vira ameaça"
+  },
+  "sombra-ataque": {
+   "pronto": false,
+   "nome": "Sombra que ataca",
+   "como": "Sombra que faz o inimigo atacar de novo"
+  },
+  "objetivo": {
+   "pronto": false,
+   "nome": "Objetivos e Guarded",
+   "como": "Objetivos, Guarded e captura (Escape from Dol Guldur)"
+  },
+  "anexo-no-deck": {
+   "pronto": false,
+   "nome": "Anexo preso ao deck",
+   "como": "Condição presa ao topo do deck do jogador"
+  },
+  "inimigo-improvisado": {
+   "pronto": false,
+   "nome": "Cartas viram inimigos",
+   "como": "Cartas do deck do jogador viradas como inimigos (Orc Guard)"
+  },
+  "substituicao": {
+   "pronto": false,
+   "nome": "Efeito de substituição",
+   "como": "\"Em vez de ir pro descarte, volta pro topo\""
+  }
+ },
+ "cartas": {
+  "Aragorn": {
+   "dificuldade": 1,
+   "tags": [
+    "ao-comprometer",
+    "recursos",
+    "exaurir-preparar",
+    "sentinel-ranged"
+   ],
+   "nota": "A resposta cabe no `after_committed`: pergunta se paga 1 recurso para preparar. Sentinel só importa com mais jogadores."
+  },
+  "Théodred": {
+   "dificuldade": 1,
+   "tags": [
+    "ao-comprometer",
+    "escolha-carta",
+    "recursos"
+   ]
+  },
+  "Glóin": {
+   "dificuldade": 2,
+   "tags": [
+    "janela-de-resposta",
+    "recursos"
+   ],
+   "nota": "Precisa do gatilho \"depois de sofrer dano\"."
+  },
+  "Gimli": {
+   "dificuldade": 0,
+   "tags": [
+    "modificador"
+   ],
+   "nota": "+1 de ataque por ficha de dano: um `modify_stat`."
+  },
+  "Legolas": {
+   "dificuldade": 2,
+   "tags": [
+    "janela-de-resposta",
+    "progresso",
+    "sentinel-ranged"
+   ],
+   "nota": "Precisa do gatilho \"inimigo destruído por um ataque do qual participou\"."
+  },
+  "Thalin": {
+   "dificuldade": 2,
+   "tags": [
+    "resposta-em-jogo",
+    "dano-cura"
+   ],
+   "nota": "Precisa de um gancho para cartas em jogo a cada carta revelada."
+  },
+  "Éowyn": {
+   "dificuldade": 1,
+   "tags": [
+    "acao",
+    "bonus-temporario",
+    "limite",
+    "mover-zona"
+   ]
+  },
+  "Eleanor": {
+   "dificuldade": 2,
+   "tags": [
+    "resposta-em-jogo",
+    "cancelar",
+    "exaurir-preparar",
+    "revelar"
+   ],
+   "nota": "Cancela como *A Test of Will*, mas é uma carta em jogo, e depois revela a substituta."
+  },
+  "Dúnhere": {
+   "dificuldade": 3,
+   "tags": [
+    "ataque-extra",
+    "modificador"
+   ],
+   "nota": "Atacar inimigo na staging area é uma regra de combate nova."
+  },
+  "Denethor": {
+   "dificuldade": 1,
+   "tags": [
+    "acao",
+    "espiar-encontro",
+    "escolha-opcao",
+    "mover-zona"
+   ],
+   "nota": "Espiar como Henamarth e perguntar se vai pro fundo do baralho."
+  },
+  "Glorfindel": {
+   "dificuldade": 1,
+   "tags": [
+    "acao",
+    "recursos",
+    "dano-cura",
+    "escolha-carta",
+    "limite"
+   ]
+  },
+  "Beravor": {
+   "dificuldade": 1,
+   "tags": [
+    "acao",
+    "escolha-jogador",
+    "comprar",
+    "limite"
+   ]
+  },
+  "Guard of the Citadel": {
+   "dificuldade": 0,
+   "tags": [
+    "sem-texto"
+   ]
+  },
+  "Faramir": {
+   "dificuldade": 1,
+   "tags": [
+    "acao",
+    "escolha-jogador",
+    "bonus-temporario"
+   ]
+  },
+  "Son of Arnor": {
+   "dificuldade": 1,
+   "tags": [
+    "ao-entrar",
+    "escolha-carta",
+    "engajamento"
+   ],
+   "nota": "Escolhe um inimigo na staging e chama `EncounterRules.engage`."
+  },
+  "Snowbourn Scout": {
+   "dificuldade": 1,
+   "tags": [
+    "ao-entrar",
+    "escolha-carta",
+    "progresso"
+   ]
+  },
+  "Silverlode Archer": {
+   "dificuldade": 0,
+   "tags": [
+    "sem-texto",
+    "sentinel-ranged"
+   ],
+   "nota": "Ranged só importa com mais jogadores."
+  },
+  "Longbeard Orc Slayer": {
+   "dificuldade": 0,
+   "tags": [
+    "ao-entrar",
+    "dano-cura"
+   ],
+   "nota": "1 de dano em cada inimigo Orc em jogo."
+  },
+  "Brok Ironfist": {
+   "dificuldade": 2,
+   "tags": [
+    "janela-de-resposta"
+   ],
+   "nota": "Resposta da mão quando um herói Anão sai de jogo."
+  },
+  "Ever Vigilant": {
+   "dificuldade": 0,
+   "tags": [
+    "evento",
+    "escolha-carta",
+    "exaurir-preparar"
+   ]
+  },
+  "Common Cause": {
+   "dificuldade": 1,
+   "tags": [
+    "evento",
+    "escolha-carta",
+    "exaurir-preparar"
+   ],
+   "nota": "Duas escolhas em sequência."
+  },
+  "For Gondor!": {
+   "dificuldade": 1,
+   "tags": [
+    "evento",
+    "bonus-temporario",
+    "traco-concedido"
+   ],
+   "nota": "Funciona com o traço impresso; o Gondor dado por Steward of Gondor ainda não conta."
+  },
+  "Sneak Attack": {
+   "dificuldade": 1,
+   "tags": [
+    "evento",
+    "escolha-carta",
+    "mover-zona"
+   ]
+  },
+  "Valiant Sacrifice": {
+   "dificuldade": 2,
+   "tags": [
+    "janela-de-resposta",
+    "comprar"
+   ],
+   "nota": "Resposta da mão quando um aliado sai de jogo."
+  },
+  "Grim Resolve": {
+   "dificuldade": 0,
+   "tags": [
+    "evento",
+    "exaurir-preparar"
+   ]
+  },
+  "Steward of Gondor": {
+   "dificuldade": 1,
+   "tags": [
+    "anexo",
+    "acao",
+    "recursos",
+    "traco-concedido"
+   ],
+   "nota": "O traço Gondor que ele dá ainda é ignorado."
+  },
+  "Celebrían's Stone": {
+   "dificuldade": 0,
+   "tags": [
+    "anexo",
+    "modificador"
+   ]
+  },
+  "Veteran Axehand": {
+   "dificuldade": 0,
+   "tags": [
+    "sem-texto"
+   ]
+  },
+  "Gondorian Spearman": {
+   "dificuldade": 2,
+   "tags": [
+    "janela-de-resposta",
+    "dano-cura",
+    "sentinel-ranged"
+   ],
+   "nota": "Precisa do gatilho \"declarado como defensor\"."
+  },
+  "Horseback Archer": {
+   "dificuldade": 0,
+   "tags": [
+    "sem-texto",
+    "sentinel-ranged"
+   ]
+  },
+  "Beorn": {
+   "dificuldade": 1,
+   "tags": [
+    "acao",
+    "bonus-temporario",
+    "limite",
+    "mover-zona"
+   ]
+  },
+  "Blade Mastery": {
+   "dificuldade": 0,
+   "tags": [
+    "evento",
+    "escolha-carta",
+    "bonus-temporario"
+   ]
+  },
+  "Rain of Arrows": {
+   "dificuldade": 1,
+   "tags": [
+    "evento",
+    "escolha-carta",
+    "escolha-jogador",
+    "dano-cura"
+   ],
+   "nota": "Exige um personagem com Ranged para exaurir; a keyword em si não precisa funcionar."
+  },
+  "Feint": {
+   "dificuldade": 1,
+   "tags": [
+    "acao-de-fase",
+    "evento",
+    "escolha-carta",
+    "impedir"
+   ],
+   "nota": "Só na fase de combate; \"não ataca\" já existe em *Forest Snare*."
+  },
+  "Quick Strike": {
+   "dificuldade": 3,
+   "tags": [
+    "ataque-extra",
+    "evento",
+    "escolha-carta"
+   ],
+   "nota": "Resolver um ataque fora da etapa de ataques dos jogadores."
+  },
+  "Thicket of Spears": {
+   "dificuldade": 2,
+   "tags": [
+    "custo-especial",
+    "evento",
+    "escolha-jogador",
+    "impedir"
+   ]
+  },
+  "Swift Strike": {
+   "dificuldade": 2,
+   "tags": [
+    "janela-de-resposta",
+    "dano-cura"
+   ],
+   "nota": "Precisa do gatilho \"declarado como defensor\"."
+  },
+  "Stand Together": {
+   "dificuldade": 3,
+   "tags": [
+    "defesa-multipla",
+    "evento",
+    "escolha-jogador"
+   ]
+  },
+  "Blade of Gondolin": {
+   "dificuldade": 2,
+   "tags": [
+    "anexo",
+    "modificador",
+    "janela-de-resposta",
+    "progresso"
+   ],
+   "nota": "O bônus depende do alvo do ataque, e a resposta precisa do gatilho \"inimigo destruído\"."
+  },
+  "Citadel Plate": {
+   "dificuldade": 0,
+   "tags": [
+    "anexo",
+    "modificador"
+   ],
+   "nota": "+4 em `hit_points`."
+  },
+  "Dwarven Axe": {
+   "dificuldade": 0,
+   "tags": [
+    "anexo",
+    "modificador"
+   ]
+  },
+  "Horn of Gondor": {
+   "dificuldade": 1,
+   "tags": [
+    "anexo",
+    "saiu-de-jogo",
+    "recursos"
+   ],
+   "nota": "`after_card_left_play` serve se distinguir destruição de outras saídas."
+  },
+  "Wandering Took": {
+   "dificuldade": 1,
+   "tags": [
+    "acao",
+    "ameaca",
+    "limite"
+   ],
+   "nota": "Só tem efeito com mais de um jogador."
+  },
+  "Lórien Guide": {
+   "dificuldade": 0,
+   "tags": [
+    "ao-comprometer",
+    "progresso"
+   ]
+  },
+  "Northern Tracker": {
+   "dificuldade": 1,
+   "tags": [
+    "ao-comprometer",
+    "progresso"
+   ]
+  },
+  "The Galadhrim's Greeting": {
+   "dificuldade": 1,
+   "tags": [
+    "evento",
+    "escolha-opcao",
+    "escolha-jogador",
+    "ameaca"
+   ]
+  },
+  "Strength of Will": {
+   "dificuldade": 2,
+   "tags": [
+    "janela-de-resposta",
+    "exaurir-preparar",
+    "progresso"
+   ],
+   "nota": "Resposta da mão depois de viajar."
+  },
+  "Hasty Stroke": {
+   "dificuldade": 1,
+   "tags": [
+    "cancelar"
+   ]
+  },
+  "Will of the West": {
+   "dificuldade": 1,
+   "tags": [
+    "evento",
+    "escolha-jogador",
+    "mover-zona"
+   ]
+  },
+  "A Test of Will": {
+   "dificuldade": 1,
+   "tags": [
+    "cancelar"
+   ]
+  },
+  "Stand and Fight": {
+   "dificuldade": 1,
+   "tags": [
+    "evento",
+    "custo-x",
+    "escolha-carta",
+    "mover-zona"
+   ]
+  },
+  "A Light in the Dark": {
+   "dificuldade": 1,
+   "tags": [
+    "evento",
+    "escolha-carta",
+    "mover-zona"
+   ],
+   "nota": "Devolver um inimigo engajado à staging."
+  },
+  "Dwarven Tomb": {
+   "dificuldade": 1,
+   "tags": [
+    "evento",
+    "escolha-carta",
+    "mover-zona"
+   ]
+  },
+  "Fortune or Fate": {
+   "dificuldade": 1,
+   "tags": [
+    "evento",
+    "escolha-carta",
+    "mover-zona"
+   ],
+   "nota": "Herói do descarte de volta ao jogo."
+  },
+  "The Favor of the Lady": {
+   "dificuldade": 0,
+   "tags": [
+    "anexo",
+    "modificador"
+   ]
+  },
+  "Power in the Earth": {
+   "dificuldade": 0,
+   "tags": [
+    "anexo",
+    "modificador"
+   ],
+   "nota": "Anexo em local: -1 de ameaça."
+  },
+  "Unexpected Courage": {
+   "dificuldade": 1,
+   "tags": [
+    "anexo",
+    "acao",
+    "exaurir-preparar"
+   ]
+  },
+  "Daughter of the Nimrodel": {
+   "dificuldade": 1,
+   "tags": [
+    "acao",
+    "escolha-carta",
+    "dano-cura"
+   ]
+  },
+  "Erebor Hammersmith": {
+   "dificuldade": 1,
+   "tags": [
+    "ao-entrar",
+    "mover-zona"
+   ]
+  },
+  "Henamarth Riversong": {
+   "dificuldade": 1,
+   "tags": [
+    "acao",
+    "espiar-encontro"
+   ]
+  },
+  "Miner of the Iron Hills": {
+   "dificuldade": 1,
+   "tags": [
+    "ao-entrar",
+    "escolha-carta",
+    "condicao"
+   ],
+   "nota": "Descartar uma Condição em jogo, como *Caught in a Web*."
+  },
+  "Gléowine": {
+   "dificuldade": 1,
+   "tags": [
+    "acao",
+    "escolha-jogador",
+    "comprar"
+   ]
+  },
+  "Lore of Imladris": {
+   "dificuldade": 0,
+   "tags": [
+    "evento",
+    "escolha-carta",
+    "dano-cura"
+   ]
+  },
+  "Lórien's Wealth": {
+   "dificuldade": 0,
+   "tags": [
+    "evento",
+    "escolha-jogador",
+    "comprar"
+   ]
+  },
+  "Radagast's Cunning": {
+   "dificuldade": 1,
+   "tags": [
+    "acao-de-fase",
+    "evento",
+    "escolha-carta",
+    "bonus-temporario"
+   ],
+   "nota": "Só na fase de missão: o inimigo não soma ameaça até o fim da fase."
+  },
+  "Secret Paths": {
+   "dificuldade": 1,
+   "tags": [
+    "acao-de-fase",
+    "evento",
+    "escolha-carta",
+    "bonus-temporario"
+   ],
+   "nota": "Só na fase de missão: o local não soma ameaça até o fim da fase."
+  },
+  "Gandalf's Search": {
+   "dificuldade": 2,
+   "tags": [
+    "evento",
+    "custo-x",
+    "escolha-jogador",
+    "escolha-carta",
+    "reordenar-deck"
+   ]
+  },
+  "Beorn's Hospitality": {
+   "dificuldade": 0,
+   "tags": [
+    "evento",
+    "escolha-jogador",
+    "dano-cura"
+   ]
+  },
+  "Forest Snare": {
+   "dificuldade": 1,
+   "tags": [
+    "anexo",
+    "impedir"
+   ]
+  },
+  "Protector of Lórien": {
+   "dificuldade": 1,
+   "tags": [
+    "anexo",
+    "acao",
+    "bonus-temporario",
+    "limite",
+    "mover-zona"
+   ]
+  },
+  "Dark Knowledge": {
+   "dificuldade": 2,
+   "tags": [
+    "anexo",
+    "modificador",
+    "janela-de-resposta",
+    "espiar-encontro"
+   ],
+   "nota": "Gatilho \"sombra dada a inimigo que te ataca\" e mostrar a carta virada só pra quem olha."
+  },
+  "Self Preservation": {
+   "dificuldade": 0,
+   "tags": [
+    "anexo",
+    "acao",
+    "dano-cura"
+   ]
+  },
+  "Gandalf": {
+   "dificuldade": 1,
+   "tags": [
+    "ao-entrar",
+    "escolha-opcao",
+    "fim-de-rodada",
+    "comprar",
+    "dano-cura",
+    "ameaca"
+   ]
+  },
+  "King Spider": {
+   "dificuldade": 1,
+   "tags": [
+    "quando-revelado",
+    "sombra",
+    "escolha-carta",
+    "exaurir-preparar"
+   ]
+  },
+  "Hummerhorns": {
+   "dificuldade": 1,
+   "tags": [
+    "engajamento",
+    "sombra",
+    "dano-cura",
+    "escolha-carta"
+   ]
+  },
+  "Ungoliant's Spawn": {
+   "dificuldade": 1,
+   "tags": [
+    "quando-revelado",
+    "sombra",
+    "bonus-temporario",
+    "ameaca"
+   ]
+  },
+  "Great Forest Web": {
+   "dificuldade": 1,
+   "tags": [
+    "viagem",
+    "exaurir-preparar"
+   ]
+  },
+  "Mountains of Mirkwood": {
+   "dificuldade": 1,
+   "tags": [
+    "viagem",
+    "revelar",
+    "buscar-deck"
+   ]
+  },
+  "Eyes of the Forest": {
+   "dificuldade": 1,
+   "tags": [
+    "quando-revelado",
+    "mover-zona"
+   ]
+  },
+  "Caught in a Web": {
+   "dificuldade": 1,
+   "tags": [
+    "quando-revelado",
+    "condicao",
+    "fim-de-rodada",
+    "recursos"
+   ]
+  },
+  "Dol Guldur Orcs": {
+   "dificuldade": 1,
+   "tags": [
+    "quando-revelado",
+    "sombra",
+    "escolha-carta",
+    "dano-cura",
+    "bonus-temporario"
+   ]
+  },
+  "Chieftan Ufthak": {
+   "dificuldade": 1,
+   "tags": [
+    "modificador",
+    "ataque-inimigo",
+    "recursos"
+   ]
+  },
+  "Dol Guldur Beastmaster": {
+   "dificuldade": 1,
+   "tags": [
+    "ataque-inimigo",
+    "sombra"
+   ]
+  },
+  "Driven by Shadow": {
+   "dificuldade": 1,
+   "tags": [
+    "quando-revelado",
+    "sombra",
+    "bonus-temporario"
+   ]
+  },
+  "The Necromancer's Reach": {
+   "dificuldade": 0,
+   "tags": [
+    "quando-revelado",
+    "dano-cura"
+   ]
+  },
+  "Necromancer's Pass": {
+   "dificuldade": 1,
+   "tags": [
+    "viagem",
+    "mover-zona"
+   ]
+  },
+  "Enchanted Stream": {
+   "dificuldade": 0,
+   "tags": [
+    "impedir"
+   ]
+  },
+  "Forest Spider": {
+   "dificuldade": 1,
+   "tags": [
+    "engajamento",
+    "sombra",
+    "bonus-temporario",
+    "escolha-carta"
+   ]
+  },
+  "East Bight Patrol": {
+   "dificuldade": 0,
+   "tags": [
+    "sombra",
+    "ameaca"
+   ]
+  },
+  "Black Forest Bats": {
+   "dificuldade": 1,
+   "tags": [
+    "quando-revelado",
+    "escolha-carta"
+   ]
+  },
+  "Old Forest Road": {
+   "dificuldade": 1,
+   "tags": [
+    "viagem",
+    "escolha-carta",
+    "exaurir-preparar"
+   ]
+  },
+  "Forest Gate": {
+   "dificuldade": 0,
+   "tags": [
+    "viagem",
+    "comprar"
+   ]
+  },
+  "Flies and Spiders": {
+   "dificuldade": 1,
+   "tags": [
+    "missao",
+    "mover-zona"
+   ]
+  },
+  "A Fork in the Road": {
+   "dificuldade": 1,
+   "tags": [
+    "missao"
+   ]
+  },
+  "Don't Leave the Path!": {
+   "dificuldade": 1,
+   "tags": [
+    "missao",
+    "buscar-deck"
+   ]
+  },
+  "Beorn's Path": {
+   "dificuldade": 1,
+   "tags": [
+    "missao",
+    "impedir"
+   ]
+  },
+  "Wolf Rider": {
+   "dificuldade": 3,
+   "tags": [
+    "sombra-ataque",
+    "sombra",
+    "mover-zona"
+   ]
+  },
+  "Hill Troll": {
+   "dificuldade": 2,
+   "tags": [
+    "dano-excedente"
+   ]
+  },
+  "Goblin Sniper": {
+   "dificuldade": 1,
+   "tags": [
+    "impedir",
+    "engajamento"
+   ],
+   "nota": "Não pode ser engajado por opção se houver outros inimigos na staging."
+  },
+  "Marsh Adder": {
+   "dificuldade": 0,
+   "tags": [
+    "ataque-inimigo",
+    "ameaca"
+   ]
+  },
+  "Wargs": {
+   "dificuldade": 1,
+   "tags": [
+    "ataque-inimigo",
+    "sombra",
+    "mover-zona"
+   ],
+   "nota": "Precisa saber se a sombra dada \"não tem efeito\"."
+  },
+  "Despair": {
+   "dificuldade": 1,
+   "tags": [
+    "quando-revelado",
+    "progresso",
+    "sombra",
+    "bonus-temporario"
+   ]
+  },
+  "The Brown Lands": {
+   "dificuldade": 0,
+   "tags": [
+    "viagem",
+    "progresso"
+   ]
+  },
+  "The East Bight": {
+   "dificuldade": 1,
+   "tags": [
+    "viagem"
+   ],
+   "nota": "Viagem obrigatória quando não há local ativo."
+  },
+  "Dungeon Jailor": {
+   "dificuldade": 3,
+   "tags": [
+    "objetivo"
+   ]
+  },
+  "Nazgûl of Dol Guldur": {
+   "dificuldade": 1,
+   "tags": [
+    "impedir"
+   ]
+  },
+  "Cavern Guardian": {
+   "dificuldade": 2,
+   "tags": [
+    "sombra",
+    "objetivo"
+   ]
+  },
+  "Under the Shadow": {
+   "dificuldade": 1,
+   "tags": [
+    "quando-revelado",
+    "bonus-temporario",
+    "sombra",
+    "ameaca"
+   ]
+  },
+  "Iron Shackles": {
+   "dificuldade": 3,
+   "tags": [
+    "anexo-no-deck",
+    "quando-revelado",
+    "sombra"
+   ],
+   "nota": "O texto da condição está cortado no banco."
+  },
+  "Endless Caverns": {
+   "dificuldade": 0,
+   "tags": [
+    "sem-texto"
+   ]
+  },
+  "Tower Gate": {
+   "dificuldade": 3,
+   "tags": [
+    "inimigo-improvisado",
+    "viagem"
+   ],
+   "nota": "O texto está cortado no banco."
+  },
+  "Gandalf's Map": {
+   "dificuldade": 3,
+   "tags": [
+    "objetivo"
+   ],
+   "nota": "O banco só tem as keywords; falta o texto do objetivo."
+  },
+  "Dungeon Torch": {
+   "dificuldade": 3,
+   "tags": [
+    "objetivo"
+   ],
+   "nota": "O banco só tem as keywords; falta o texto do objetivo."
+  },
+  "Shadow Key": {
+   "dificuldade": 3,
+   "tags": [
+    "objetivo"
+   ],
+   "nota": "O banco só tem as keywords; falta o texto do objetivo."
+  },
+  "Misty Mountain Goblins": {
+   "dificuldade": 0,
+   "tags": [
+    "ataque-inimigo",
+    "progresso",
+    "sombra"
+   ]
+  },
+  "Massing at Night": {
+   "dificuldade": 1,
+   "tags": [
+    "quando-revelado",
+    "revelar",
+    "sombra"
+   ]
+  },
+  "Banks of the Anduin": {
+   "dificuldade": 1,
+   "tags": [
+    "substituicao",
+    "mover-zona"
+   ]
+  },
+  "Gladden Fields": {
+   "dificuldade": 0,
+   "tags": [
+    "fim-de-rodada",
+    "ameaca"
+   ]
+  },
+  "Eastern Crows": {
+   "dificuldade": 0,
+   "tags": [
+    "sombra"
+   ]
+  },
+  "Evil Storm": {
+   "dificuldade": 0,
+   "tags": [
+    "quando-revelado",
+    "dano-cura"
+   ]
+  },
+  "Pursued by Shadow": {
+   "dificuldade": 1,
+   "tags": [
+    "quando-revelado",
+    "ameaca",
+    "sombra",
+    "mover-zona",
+    "escolha-carta"
+   ]
+  },
+  "Treacherous Fog": {
+   "dificuldade": 1,
+   "tags": [
+    "quando-revelado",
+    "bonus-temporario",
+    "escolha-carta",
+    "mover-zona"
+   ]
+  }
+ }
+}
