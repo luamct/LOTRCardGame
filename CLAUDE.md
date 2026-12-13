@@ -107,7 +107,7 @@ Os scans originais em alta (~2,4 MB cada), as duas fontes brutas (`raw/CardGame.
 sips -Z 1400 original.png --out /tmp/t.png && cwebp -q 85 /tmp/t.png -o "assets/cards/Revised Core Set/<id>.webp"
 ```
 
-O histórico do git ainda guarda os scans antigos (~470 MB no `.git`); só reescrever o histórico recupera esse espaço.
+Os scans foram tirados também do histórico (reescrito em 13/12/2026): o `.git` tem ~35 MB. Um backup do repositório de antes da reescrita fica em `~/GameDev/Assets/LOTRCardGame/repo-antes-da-reescrita-2026-12-13.git`.
 
 ## Estado atual
 

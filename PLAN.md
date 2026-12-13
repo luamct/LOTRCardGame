@@ -320,6 +320,7 @@ O contrapeso considerado: se jogar online não fosse prioridade, adiar custa pou
 
 - **Ordem da rede** (dezembro de 2026): M2 logo após o M1, antes do feature complete
 - **Artes das cartas** (dezembro de 2026): o jogo usa WebP reduzidos em `assets/cards/` (22 MB); os scans originais e brutos saíram do git e ficam em `~/GameDev/Assets/LOTRCardGame/scans/`
+- **Histórico sem os scans** (13/12/2026): `assets/database/scans/` removido de todos os commits com `git filter-branch` e force push; o `.git` foi de 486 MB para 35 MB. Backup de antes em `~/GameDev/Assets/LOTRCardGame/repo-antes-da-reescrita-2026-12-13.git`
 
 ### Em aberto
 
@@ -330,7 +331,6 @@ Decisões que são suas; as técnicas já estão tomadas nos princípios acima.
    - ENet direto, com amigos usando Tailscale/ZeroTier ou redirecionamento de porta (zero infraestrutura)
    - WebRTC com um servidor de sinalização pequeno
    - Steam (GodotSteam): resolve NAT e convites, mas exige app no Steam
-3. **Histórico do repositório** — as artes atuais já são leves, mas o `.git` ainda tem ~470 MB dos scans antigos. Só reescrever o histórico (`git filter-repo`) recupera esse espaço: destrutivo, exige force push, só com sua confirmação
 
 ---
 
