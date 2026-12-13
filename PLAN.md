@@ -12,6 +12,7 @@ Referências: [CLAUDE.md](CLAUDE.md) (arquitetura atual e convenções) e [rules
 |---|---|---|
 | **M0** ✅ | Reestruturação | O jogo faz o mesmo que hoje, mas sobre um núcleo de regras separado da apresentação e coberto por testes |
 | **M1** 🟡 | Mecânicas básicas | Dá para jogar *Passage Through Mirkwood* solo do setup até vitória ou derrota, com baralhos restritos às cartas implementadas |
+| **Desfazer** | Voltar atrás | Ctrl+Z desfaz a última decisão e "início da fase" volta a fase, com a mesa remontada do estado; nenhuma carta precisa de código próprio pra isso |
 | **M2** | Multiplayer online | Duas pessoas em máquinas diferentes terminam o cenário juntas |
 | **M3** | Feature complete | Cenário 1 e todas as cartas de jogador do core set funcionando fielmente às regras |
 | **M4** | Polimento | Jogo apresentável: UX clara, animações, som, menus, builds para distribuir |
@@ -89,6 +90,7 @@ Scripts curtos e uniformes também são o formato mais fácil de uma LLM escreve
 
 - Toda aleatoriedade (embaralhar, cartas de sombra, descarte aleatório) usa um RNG com seed guardado no estado
 - Uma partida é reproduzível a partir de seed + lista de comandos: bug reportado vira um arquivo de replay que roda headless
+- O desfazer depende disso: voltar é reconstruir a partida com menos respostas (ver [Desfazer](#desfazer)). Scripts de carta não guardam estado próprio: cada carta tem uma instância só, compartilhada por todas as partidas
 
 ### 6. Validação sem o editor
 
@@ -218,6 +220,70 @@ O ciclo de trabalho com LLM depende de verificar sozinho que algo funciona:
 
 ---
 
+## Desfazer
+
+**Objetivo:** o jogador volta atrás quando errou ou passou de uma fase sem querer. Num jogo cooperativo, ser leniente vale mais que punir: não há limite de vezes, e dá pra voltar até depois da derrota.
+
+**Critério de pronto:**
+- Ctrl/Cmd+Z desfaz a última decisão do jogador, quantas vezes quiser; Ctrl/Cmd+Shift+Z refaz
+- "Início da fase" volta pra primeira decisão da fase atual (ou da anterior, se já está nela)
+- Depois de voltar, a mesa mostra exatamente o estado daquele momento, e a decisão daquele momento está aberta de novo
+- Nenhuma carta nova precisa de código de desfazer: o teste de equivalência roda sobre todas as cartas implementadas
+
+### Como funciona: voltar é jogar de novo com menos respostas
+
+O engine já salva a partida como seed + respostas e a reconstrói rodando tudo de novo (`to_save` / `from_save`). Desfazer é cortar a lista de respostas e reconstruir. Medido em dezembro de 2026: 10 ms em média e 27 ms no pior caso pra reconstruir uma partida inteira (285 respostas); em 30 partidas do bot, o estado reconstruído ficou idêntico ao original, campo por campo.
+
+A alternativa, guardar cópias do estado a cada passo, não serve aqui: o que falta fazer na fila do engine são `Callable`s (closures dos scripts de carta), que não dá pra copiar. E cópias erram em silêncio quando uma carta guarda algo fora do que é copiado; o replay só depende de uma regra que dá pra testar (determinismo).
+
+Consequência que vale avisar: voltar e comprar de novo dá a mesma carta, porque o RNG segue a mesma sequência. Isso deixa o desfazer leniente sem virar sorteio.
+
+**Onde dá pra voltar:**
+- **Última decisão sua**: a última resposta do jogador que não foi automática. A mesa responde sozinha as janelas onde só dá pra passar; essas respostas ficam marcadas como automáticas no histórico e são puladas, senão o desfazer voltaria pra uma janela que se responde de novo na hora
+- **Início da fase**: o engine anota em que ponto do histórico cada fase começou. Como isso é anotado enquanto a partida roda, o replay recria as marcas sozinho
+
+### O que a mesa precisa
+
+Hoje a mesa só sabe se montar a partir dos eventos, um por um, com animação. Pra voltar, ela precisa se montar a partir do **estado**: apagar os nós e recriar cada carta onde o `GameState` diz, com fichas, exaustão, comprometimento, carta virada, anexos e sombras, mais ameaça, rodada, fase, contagem dos decks e pilhas de descarte. É a mesma peça que o M2 pede pra entrar e reconectar no meio da partida, então ela é feita uma vez e serve aos dois.
+
+Remontar a mesa do estado só funciona se tudo o que ela mostra vier do estado. Uma auditoria mesa × estado compara os nós com o `GameState` depois de cada lote de eventos e depois de cada desfazer. Assim, um visual novo que esquecer de entrar na remontagem quebra um teste, e não aparece só quando alguém desfaz.
+
+### Regras pra cartas futuras
+
+O replay só reconstrói o mesmo estado se o jogo for determinístico. As regras, cada uma com um teste que falha quando quebrada:
+
+- **Script de carta sem estado próprio.** A instância do script é compartilhada por todas as partidas (`CardScripts` guarda uma por nome), então uma variável de instância vazaria da partida original pra reconstruída. Memória de carta vai pro `CardState` (um campo, ou um `memory: Dictionary` quando a primeira carta precisar) ou pro `GameState`. Teste: nenhum script em `cards/scripts/` declara `var` de instância
+- **Aleatoriedade só pelo `state.rng`.** Teste: nenhum `randi`, `randf`, `randomize`, `Time` ou `OS.get_ticks` em `core/` e `cards/`
+- **Equivalência.** Partidas do bot com vários decks e aleatoriedade; em pontos de corte aleatórios, o estado reconstruído é igual ao que existia naquele momento, e continuar com as respostas restantes chega ao mesmo fim. Quebrar de propósito (um `randi()` num script) tem que fazer o teste falhar
+
+### No multiplayer
+
+No M2, desfazer vira um comando pro host, que reconstrói a partida e manda o estado pra todos (a mesma remontagem do reconectar). Voltar afeta a mesa de todo mundo; por ser cooperativo, a proposta é deixar livre e mostrar no log quem desfez. Se incomodar, dá pra pedir confirmação dos outros. A API do núcleo não muda.
+
+### Tarefas
+
+**Núcleo**
+- [ ] `GameState.snapshot()`: dicionário canônico do estado inteiro (cartas, zonas, modificadores, RNG, rodada, fase, jogadores) e um hash dele. Serve aos testes de equivalência e ao hash de dessincronização do M2
+- [ ] Respostas automáticas marcadas no histórico (`submit(..., auto)`), usadas pela mesa nas janelas só de passar e na escolha de jogador com uma opção
+- [ ] Marcas de início de fase e de rodada no histórico
+- [ ] `GameEngine.rewind(count)` e as consultas "último ponto de desfazer do jogador" e "início da fase"
+- [ ] Teste de equivalência por cortes aleatórios, com os decks de `assets/resources/decks/`
+- [ ] Testes de guarda: script de carta sem `var` de instância; nada de aleatoriedade ou relógio fora do `state.rng`
+
+**Mesa**
+- [ ] `rebuild_from_state()`: remonta a mesa inteira a partir do `GameState`, sem animação
+- [ ] Cancelar o que ainda está agendado ao voltar: fila de eventos, o timer da carta em destaque, o callback da compra que entra na mão. Um contador de geração conferido antes de agir resolve os três
+- [ ] Auditoria mesa × estado, rodando na sonda e num teste de cena headless, depois de cada lote de eventos e de cada desfazer
+
+**Interface**
+- [ ] Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z e botões de desfazer, refazer e início da fase na caixa de ação. Refazer guarda as respostas cortadas até uma resposta nova diferente
+- [ ] Linha no log: "Desfeito: …", com a descrição da resposta desfeita
+
+**Polimento (M4)**
+- [ ] Desfazer animado: manter os nós e voar cada carta de volta pro lugar, em vez de remontar a mesa
+
+---
+
 ## M2 — Multiplayer online
 
 **Objetivo:** jogar com amigos pela internet.
@@ -242,8 +308,8 @@ A alternativa, *lockstep* (todos rodam o engine e trocam só comandos), usa meno
 - [ ] Lobby: criar partida, entrar, escolher deck, pronto
 - [ ] Controlador remoto e filtragem de eventos por jogador. Além das mãos, cartas viradas (`CardState.face_down`, hoje só as sombras) chegam ao cliente sem identidade até serem reveladas. No jogo local a mesa já esconde a frente delas: verso do tipo certo e sem ampliação no hover
 - [ ] UI multijogador: áreas de jogo dos outros, ameaça de cada um, de quem é a vez de decidir, primeiro jogador
-- [ ] Snapshot de estado para entrar e reconectar
-- [ ] Hash de estado para detectar dessincronização
+- [ ] Snapshot de estado para entrar e reconectar (a mesa já sabe se remontar do estado, ver [Desfazer](#desfazer))
+- [ ] Hash de estado para detectar dessincronização (`GameState.snapshot()`, do Desfazer)
 - [ ] Testes: dois engines conectados localmente, jogados por bots
 
 ### Por que rede antes do M3
@@ -320,6 +386,7 @@ O contrapeso considerado: se jogar online não fosse prioridade, adiar custa pou
 
 - **Ordem da rede** (dezembro de 2026): M2 logo após o M1, antes do feature complete
 - **Artes das cartas** (dezembro de 2026): o jogo usa WebP reduzidos em `assets/cards/` (22 MB); os scans originais e brutos saíram do git e ficam em `~/GameDev/Assets/LOTRCardGame/scans/`
+- **Desfazer por replay** (dezembro de 2026): voltar é reconstruir a partida com menos respostas, não restaurar cópias do estado. Pede determinismo, protegido por testes; ver [Desfazer](#desfazer)
 - **Histórico sem os scans** (13/12/2026): `assets/database/scans/` removido de todos os commits com `git filter-branch` e force push; o `.git` foi de 486 MB para 35 MB. Backup de antes em `~/GameDev/Assets/LOTRCardGame/repo-antes-da-reescrita-2026-12-13.git`
 
 ### Em aberto
