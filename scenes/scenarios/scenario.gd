@@ -10,6 +10,11 @@ const LOCAL_PLAYER := 0
 # Pauses after events, so each step of the round can be followed
 const PHASE_PAUSE := 0.4
 const REVEAL_PAUSE := 0.6
+# How long a revealed treachery or a played event stays held up before it goes to the discard pile
+const RESOLVE_HOLD := 1.5
+const RESOLVE_SCALE := 1.6
+# On screen, between the centered prompt panel (a response to the card shows there) and the phases panel
+const RESOLVE_SPOT := Vector3(17, 3, 9.5)
 const ATTACK_PAUSE := 0.6
 const SHORT_PAUSE := 0.3
 
@@ -37,6 +42,8 @@ var _decision: Decision
 var _selected: Array[int] = []
 var _selectable: Array[int] = []
 var _encounter_discard: Node3D
+# Where a revealed treachery or a played event is shown while it resolves
+var _resolve_spot: Node3D
 var _offstage: Node3D
 
 func _ready():
@@ -50,6 +57,7 @@ func _ready():
 	interaction_button.visible = false
 
 	_encounter_discard = _pile("EncounterDiscard", encounter_deck.position + Vector3(-6, 0, 0))
+	_resolve_spot = _pile("ResolveSpot", RESOLVE_SPOT)
 	_offstage = _pile("Offstage", Vector3(0, -5, 0))
 
 	if seed == 0:
@@ -153,6 +161,8 @@ func _create_card_node(event: Dictionary):
 func _move_card_node(card: Card, event: Dictionary) -> float:
 	var from: GameState.Zone = event["from"]
 	var to: GameState.Zone = event["to"]
+	if card.get_parent() == _resolve_spot and to != GameState.Zone.SET_ASIDE:
+		return _leave_resolve_spot(card, to, event)
 	match from:
 		GameState.Zone.HAND:
 			player.remove_from_hand(card)
@@ -208,10 +218,28 @@ func _place(card: Card, zone: GameState.Zone, event: Dictionary) -> float:
 			_reparent(card, quests_area)
 			card.zone = Card.Zone.BATTLEFIELD
 			card.move_to(Vector3.ZERO, Vector3(0, card.rotation_at_rest, 0), 0.3)
+		GameState.Zone.SET_ASIDE when card.data.type in ["Treachery", "Event"]:
+			return _hold_up(card)
 		_:
 			# Quest deck, set aside, removed, victory display: not shown on the table
 			return _hide(card)
 	return 0.0
+
+# A revealed treachery or a played event leaves its zone while it resolves: show it
+# big and face up instead of hiding it, so the player sees what is happening
+func _hold_up(card: Card) -> float:
+	_reparent(card, _resolve_spot)
+	card.zone = Card.Zone.BATTLEFIELD
+	card.move_to(Vector3(0, 0.02 * _resolve_spot.get_child_count(), 0), Vector3(0, card.rotation_at_rest, 0), 0.35, 0.0, RESOLVE_SCALE)
+	return 0.4
+
+# Keeps the card readable a moment longer, then sends it where the engine put it
+func _leave_resolve_spot(card: Card, to: GameState.Zone, event: Dictionary) -> float:
+	var hold := RESOLVE_HOLD
+	get_tree().create_timer(hold).timeout.connect(func():
+		if card.get_parent() == _resolve_spot:
+			_place(card, to, event))
+	return hold + 0.3
 
 func _hide(card: Card) -> float:
 	card.stop_motion()

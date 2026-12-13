@@ -3,6 +3,9 @@ class_name PlayArea
 extends MeshInstance3D
 
 const spacing: float = 0.50 # Percentage of card width
+# Cards in a row sit this high so the attachments and shadows tucked under them
+# (Card.UNDER_DEPTH each) stay above the board, which is at y = -0.01
+const BASE_HEIGHT := 0.15
 
 @export var show_in_game: bool
 # Shown in game only after the player toggles them (A)
@@ -81,6 +84,6 @@ func reposition_cards():
 
 		var pos: Vector3 = Vector3(
 			card_width/2 + i * step,
-			0.01 * i,
+			BASE_HEIGHT + 0.01 * i,
 			card_height/2)
 		card.move_to(pos, Vector3(0, card.rest_rotation_y(), 0), 0.3)

@@ -127,6 +127,16 @@ func enter_highlight():
 		reading_viewport.highlight_hand_card(self)
 	elif zone == Zone.BATTLEFIELD:
 		reading_viewport.show_card(self)
+	elif zone == Zone.DISCARD and visible:
+		reading_viewport.show_card(_top_of_pile())
+
+# A discard pile answers hover with its top card, whichever card of the stack the mouse hit
+func _top_of_pile() -> Card:
+	for i in range(get_parent().get_child_count() - 1, -1, -1):
+		var other := get_parent().get_child(i) as Card
+		if other != null:
+			return other
+	return self
 
 func leave_highlight():
 	mesh.scale = base_scale
@@ -201,11 +211,14 @@ var _motion: Tween
 
 # Tweens the card to a new spot, cancelling any move still running so an old one
 # never drags the card to a stale place after it changed parent
-func move_to(target_position: Vector3, target_rotation: Vector3, duration: float) -> Tween:
+# Cards are shown at scale 1 everywhere except the spot where a revealed treachery or a
+# played event is held up while it resolves, so every move also settles the scale
+func move_to(target_position: Vector3, target_rotation: Vector3, duration: float, delay: float = 0.0, target_scale: float = 1.0) -> Tween:
 	stop_motion()
 	_motion = create_tween().set_parallel(true)
-	_motion.tween_property(self, "position", target_position, duration)
-	_motion.tween_property(self, "rotation_degrees", target_rotation, duration)
+	_motion.tween_property(self, "position", target_position, duration).set_delay(delay)
+	_motion.tween_property(self, "rotation_degrees", target_rotation, duration).set_delay(delay)
+	_motion.tween_property(self, "scale", Vector3.ONE * target_scale, duration).set_delay(delay)
 	return _motion
 
 func stop_motion():
