@@ -398,25 +398,34 @@ static func shown_stats(type: String) -> Array:
 # Shows each stat whose value differs from the printed one over the printed number:
 # green when higher, red when lower. `values` has the current value of every shown stat
 func set_stats(values: Dictionary):
+	var modified := {}
+	for stat_name in shown_stats(data.type):
+		if values.has(stat_name) and values[stat_name] != data.get(stat_name):
+			modified[stat_name] = values[stat_name]
+	draw_stat_badges(self, _stat_badges, data, modified, Vector2(width, height))
+
+# Draws badges for the `modified` stats of a card with `data` under `holder`, which is
+# laid out like a card of `size` centered on it. `badges` keeps them between calls.
+# Shared by the card and its enlarged copy (ReadingViewport)
+static func draw_stat_badges(holder: Node3D, badges: Dictionary, data: CardData, modified: Dictionary, size: Vector2):
 	var spots: Dictionary = STAT_SPOTS.get(data.type, {})
-	for stat_name in spots:
-		var printed: int = data.get(stat_name)
-		var value: int = values.get(stat_name, printed)
-		var badge: Node3D = _stat_badges.get(stat_name)
-		if value == printed:
-			if badge != null:
-				badge.visible = false
+	for stat_name in badges:
+		badges[stat_name].visible = false
+	for stat_name in modified:
+		if not spots.has(stat_name):
 			continue
+		var badge: Node3D = badges.get(stat_name)
 		if badge == null:
 			badge = _make_token(STAT_UP, 0.4, 76)
-			var spot: Vector2 = spots[stat_name]
-			badge.position = Vector3((spot.x - 0.5) * width, 0.05, (spot.y - 0.5) * height)
-			add_child(badge)
-			_stat_badges[stat_name] = badge
+			holder.add_child(badge)
+			badges[stat_name] = badge
+		var spot: Vector2 = spots[stat_name]
+		badge.position = Vector3((spot.x - 0.5) * size.x, 0.05, (spot.y - 0.5) * size.y)
 		badge.visible = true
+		var value: int = modified[stat_name]
 		badge.get_node("Label").text = str(value)
 		var disc: MeshInstance3D = badge.get_child(0)
-		disc.mesh.material.albedo_color = STAT_UP if value > printed else STAT_DOWN
+		disc.mesh.material.albedo_color = STAT_UP if value > int(data.get(stat_name)) else STAT_DOWN
 
 # The stats shown as modified, by name (read by the table audit)
 func shown_modified_stats() -> Dictionary:
