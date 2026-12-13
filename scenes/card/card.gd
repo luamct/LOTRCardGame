@@ -120,14 +120,37 @@ static func _portrait(texture: Texture2D) -> Texture2D:
 func _ready():
 	camera = get_viewport().get_camera_3d()
 
+# Hand cards overlap and a neighbour's corner can stick out over the next card, so in
+# the hand the Player picks the card under the mouse by column (set_hand_focus) and the
+# card's own area only records whether the mouse is on it, for when it leaves the hand
+var _under_mouse := false
+
 func _on_area_3d_mouse_entered():
-	is_mouse_hovering = true
+	_under_mouse = true
+	if zone != Zone.HAND:
+		is_mouse_hovering = true
 
 func _on_area_3d_mouse_exited():
+	_under_mouse = false
+	if zone == Zone.HAND:
+		return
 	is_mouse_hovering = false
 	if state == State.HIGHLIGHT:
 		leave_highlight()
 		state = State.REST
+
+func set_hand_focus(on: bool):
+	is_mouse_hovering = on
+	if on and state == State.REST:
+		enter_highlight()
+	elif not on and state == State.HIGHLIGHT:
+		leave_highlight()
+		state = State.REST
+
+# Once out of the hand the card's own area decides again
+func drop_hand_focus():
+	set_hand_focus(false)
+	is_mouse_hovering = _under_mouse
 
 func enter_highlight():
 	state = State.HIGHLIGHT
@@ -179,7 +202,7 @@ func leave_dragging():
 	state = State.REST
 
 func _on_area_3d_input_event(_camera, _event, _world_position, _normal, _shape_idx):
-	if state == State.REST:
+	if state == State.REST and zone != Zone.HAND:
 		enter_highlight()
 
 func get_3d_mouse_position(screen_position: Vector2) -> Vector3:
@@ -246,7 +269,14 @@ func set_resources(amount: int):
 
 func set_exhausted(on: bool):
 	exhausted = on
-	create_tween().tween_property(self, "rotation_degrees:y", rest_rotation_y(), TWEEN_DURATION)
+	create_tween().tween_property(self, "rotation_degrees:y", rest_rotation_y() - _host_rotation_y(), TWEEN_DURATION)
+	if not attachments.is_empty() or not shadows.is_empty():
+		_layout_under(TWEEN_DURATION)
+
+# Attachments and shadows hang under their host node, so their rotation is relative to
+# it. They keep their own exhaust, whatever the host does: undo the host's turn
+func _host_rotation_y() -> float:
+	return host.rest_rotation_y() if host != null else 0.0
 
 func rest_rotation_y() -> float:
 	return -90.0 if exhausted else float(rotation_at_rest)
@@ -392,11 +422,16 @@ func _tuck(card: Card):
 	card.zone = Zone.BATTLEFIELD
 	card.state = State.REST
 
-func _layout_under():
+# Offsets are kept in the table's frame, not the host's, so an exhausted host turns
+# alone while what is under it stays upright and in place
+func _layout_under(duration: float = 0.3):
+	var turn := rest_rotation_y()
+	var to_host := Basis(Vector3.UP, deg_to_rad(-turn))
 	for i in attachments.size():
 		var card := attachments[i]
-		card.move_to(Vector3(0, -UNDER_DEPTH * (i + 1), -ATTACHMENT_OFFSET * (i + 1)), Vector3(0, card.rest_rotation_y(), 0), 0.3)
+		var offset := Vector3(0, -UNDER_DEPTH * (i + 1), -ATTACHMENT_OFFSET * (i + 1))
+		card.move_to(to_host * offset, Vector3(0, card.rest_rotation_y() - turn, 0), duration)
 	for i in shadows.size():
 		var card := shadows[i]
 		var offset := SHADOW_OFFSET + SHADOW_STAGGER * i + Vector3(0, -UNDER_DEPTH * (i + 1), 0)
-		card.move_to(offset, Vector3(0, 90, 180 if card.face_down else 0), 0.3)
+		card.move_to(to_host * offset, Vector3(0, 90 - turn, 180 if card.face_down else 0), duration)

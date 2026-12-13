@@ -25,9 +25,15 @@ func show_card(card: Card):
 
 	material.albedo_texture = card.get_texture()
 
+# The enlarged copy is much closer to the camera than the hand, so the card's own x would
+# throw the outer cards far out: put it where the card's center is on screen instead
 func highlight_hand_card(card: Card):
 	mesh.visible = true
-	mesh.position = Vector3(card.position.x, 0, 0)
+	var camera := get_viewport().get_camera_3d()
+	var screen := camera.unproject_position(card.global_position)
+	var facing := Plane(camera.global_transform.basis.z, global_position)
+	var hit = facing.intersects_ray(camera.project_ray_origin(screen), camera.project_ray_normal(screen))
+	mesh.position = Vector3(to_local(hit).x if hit != null else card.position.x, 0, 0)
 	mesh.rotation_degrees.y = card.rotation_at_rest
 
 	material.albedo_texture = card.get_texture()

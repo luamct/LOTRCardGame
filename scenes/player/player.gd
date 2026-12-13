@@ -27,8 +27,12 @@ extends Node3D
 @export var cards_rotation_curve: Curve
 
 const DRAW_DURATION := 0.5
+# Collision layer of the cards' Area3D (the scene default)
+const CARDS_LAYER := 1
 
 var hand_cards: Array[Card]
+# The hand card under the mouse, picked by column so overlapping corners never compete
+var _focused: Card
 var discard_pile: Node3D
 
 func _ready():
@@ -54,7 +58,55 @@ func add_to_hand(card: Card) -> float:
 
 func remove_from_hand(card: Card):
 	hand_cards.erase(card)
+	if card == _focused:
+		_focused = null
+	card.drop_hand_focus()
 	adjust_cards_in_hand()
+
+func _input(event: InputEvent):
+	if event is InputEventMouseMotion:
+		_update_focus(event.position)
+
+func _update_focus(screen_position: Vector2):
+	if is_instance_valid(_focused) and _focused.state == Card.State.DRAGGING:
+		return
+	var card := _hand_card_at(screen_position)
+	if is_instance_valid(_focused) and _focused != card:
+		_focused.set_hand_focus(false)
+	_focused = card
+	if card != null:
+		card.set_hand_focus(true)
+
+# The cards' own boxes say whether the mouse is on the hand at all. Which card it is
+# comes from the column: each card owns the strip of it left uncovered by the next one
+# (the one to its right lies on top), and the last card owns the whole of its width
+func _hand_card_at(screen_position: Vector2) -> Card:
+	if hand_cards.is_empty():
+		return null
+	var origin := camera.project_ray_origin(screen_position)
+	var direction := camera.project_ray_normal(screen_position)
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * 100, CARDS_LAYER)
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty() or not (hit["collider"].get_parent() in hand_cards):
+		return null
+
+	var local_origin: Vector3 = cards_container.to_local(origin)
+	var local_direction: Vector3 = cards_container.global_transform.basis.inverse() * direction
+	if is_zero_approx(local_direction.y):
+		return null
+	var x: float = (local_origin + local_direction * (-local_origin.y / local_direction.y)).x
+	var step := _card_width() * card_spacing
+	var left_edge := -_hand_offset() - _card_width() * 0.5
+	var index := clampi(floori((x - left_edge) / step), 0, hand_cards.size() - 1)
+	return hand_cards[index]
+
+func _card_width() -> float:
+	return hand_cards[0].width
+
+func _hand_offset() -> float:
+	return (hand_cards.size() - 1) * (_card_width() * card_spacing) * 0.5
 
 func area_for(card: Card) -> PlayArea:
 	return heroes_area if card.data.type == "Hero" else allies_area
@@ -68,11 +120,11 @@ func adjust_cards_in_hand():
 	if hand_cards.size() == 0:
 		return
 
-	var card_width = hand_cards[0].width
+	var card_width = _card_width()
 	var card_height = hand_cards[0].height
 	var n: int = hand_cards.size()
 
-	var offset = (n - 1) * (card_width * card_spacing) * 0.5
+	var offset = _hand_offset()
 
 	# When there are more than 6 cards, we need to squeeze them more
 	var height_curve_step = min(0.1, 0.5/max(n - 1, 1))
