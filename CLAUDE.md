@@ -15,7 +15,7 @@ Versões em HTML em `docs/`:
 
 | Nome | Caminho | Função |
 |---|---|---|
-| `Debug` | `scenes/global/debug.tscn` | `draw_line` / `draw_sphere` via `ImmediateMesh` |
+| `Debug` | `scenes/global/debug.tscn` | `draw_line` / `draw_sphere` via `ImmediateMesh`; liga a tela cheia, a menos que o jogo rode com `-- windowed` |
 | `Enums` | `scenes/global/enums.gd` | `Enums.TurnPhase` |
 | `CardDatabase` | `scenes/global/card_database.tscn` | Carrega todos os `.tres` de `assets/resources/cards/` no boot; busca por `card_by_name()` |
 
@@ -165,7 +165,8 @@ Lições de erros reais neste projeto:
 
 - **`Transform3D` no `.tscn` é gravado por linhas**: `Transform3D(linha0, linha1, linha2, origem)`. Já `basis.x/.y/.z` no GDScript são **colunas**. Montar a string à mão a partir das colunas grava a matriz transposta, que é a rotação inversa: foi assim que a câmera passou a olhar pro céu. **Nunca monte transform à mão**: calcule num script e gere a string com `var_to_str()`.
 - **Teste o passo que escreve no arquivo, não só a conta.** Um transform certo em runtime pode virar errado na serialização. Leia de volta com `str_to_var()` e avalie num script (`is_position_behind()`, `unproject_position()`) antes de editar a cena.
-- **Validação visual**: `~/GameDev/GodotEngine/current/Contents/MacOS/Godot --path . --write-movie <dir>/f.png --fixed-fps 10 --quit-after 60` grava frames. No frame ~58 o jogo já está em Planning, com a mão completa.
+- **Tela cheia**: o jogo abre em tela cheia (o `Debug` liga em `_ready`). Pra testes e renders, passe `-- windowed` no fim do comando: a janela fica em 1152×648 e não toma a tela do usuário. O `--windowed` do próprio Godot não serve, porque perde pro modo do projeto. O modo headless não é afetado.
+- **Validação visual**: `~/GameDev/GodotEngine/current/Contents/MacOS/Godot --path . --write-movie <dir>/f.png --fixed-fps 10 --quit-after 60 -- windowed` grava frames em 1152×648. No frame ~58 o jogo já está em Planning, com a mão completa.
 - **Inspecionar estado em runtime**: registre um autoload temporário (sonda) no `project.godot` e imprima o que precisar. `--check-only --script` acusa `Identifier not found` falso para autoloads. Depois reverta o `project.godot` e apague o `.gd` e o `.gd.uid` da sonda.
 - **Valor estranho numa cena?** `git log -L <linha>,<linha>:<arquivo>` mostra qual commit mexeu nele. Foi assim que o x = -15 da câmera apareceu dentro de um commit sobre física das chips.
 - **Câmera e layout**: confirme com render antes de dar como resolvido. Depois de duas tentativas falhas, pare de ajustar valores e isole a etapa que está quebrando.

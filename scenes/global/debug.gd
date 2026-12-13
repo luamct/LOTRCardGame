@@ -26,6 +26,12 @@ func draw_sphere(center: Vector3, radius: float=1.0, color: Color=Color.RED) -> 
 	mesh.surface_end()
 
 func _ready():
+	# The project opens a 1152x648 window and the game goes fullscreen from here.
+	# `-- windowed` on the command line keeps the small window, for tests and renders
+	# that should not take over the screen. Switching this way round avoids leaving
+	# macOS fullscreen, which finishes asynchronously and ignores a new window size.
+	if "windowed" not in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	mesh = ImmediateMesh.new()
 	mat.no_depth_test = true
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
