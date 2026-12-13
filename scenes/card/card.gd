@@ -76,6 +76,13 @@ static func create(_card_id: int, _data: CardData, _player: Player = null) -> Ca
 	var _mesh = card.get_node("Mesh")
 	_mesh.set_surface_override_material(2, card.front_material)
 
+	# The scene's back is the player back; encounter cards dealt face down (shadows) show theirs
+	if is_encounter_card(_data) and _data.type != "Quest":
+		# A copy of the mesh's own back material: the back faces only render with its culling off
+		var back: StandardMaterial3D = _mesh.mesh.surface_get_material(1).duplicate()
+		back.albedo_texture = ENCOUNTER_BACK
+		_mesh.set_surface_override_material(1, back)
+
 	# Set back art only if its a quest card
 	if _data.type == "Quest":
 		card.back_material = StandardMaterial3D.new()
@@ -85,6 +92,12 @@ static func create(_card_id: int, _data: CardData, _player: Player = null) -> Ca
 		card.rotation_degrees.y = card.rotation_at_rest
 
 	return card
+
+const PLAYER_BACK := preload("res://assets/cards/player_back.webp")
+const ENCOUNTER_BACK := preload("res://assets/cards/encounter_back.webp")
+
+static func is_encounter_card(card: CardData) -> bool:
+	return card.encounter_set != ""
 
 static func get_card_art_texture(card: CardData, side: String = ""):
 	return load("res://assets/cards/%s/%d%s.webp" % [card.set_, card.id, side])
@@ -123,6 +136,9 @@ func enter_highlight():
 	base_position = mesh.position
 	base_rotation = mesh.rotation_degrees
 
+	# A face-down card hides who it is: no enlarged view, which would show its front
+	if face_down:
+		return
 	if zone == Zone.HAND:
 		reading_viewport.highlight_hand_card(self)
 	elif zone == Zone.BATTLEFIELD:
@@ -259,7 +275,10 @@ func set_face_down(on: bool):
 	face_down = on
 	create_tween().tween_property(self, "rotation_degrees:z", 180.0 if on else 0.0, 0.2)
 
+# The face the player can see: the back while the card is face down
 func get_texture() -> Texture2D:
+	if face_down:
+		return ENCOUNTER_BACK if is_encounter_card(data) else PLAYER_BACK
 	return front_material.albedo_texture
 
 func show_side_b():

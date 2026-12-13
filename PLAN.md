@@ -240,7 +240,7 @@ A alternativa, *lockstep* (todos rodam o engine e trocam só comandos), usa meno
 
 - [ ] Transporte (ver [decisões em aberto](#em-aberto)); começar por `ENetMultiplayerPeer`
 - [ ] Lobby: criar partida, entrar, escolher deck, pronto
-- [ ] Controlador remoto e filtragem de eventos por jogador
+- [ ] Controlador remoto e filtragem de eventos por jogador. Além das mãos, cartas viradas (`CardState.face_down`, hoje só as sombras) chegam ao cliente sem identidade até serem reveladas. No jogo local a mesa já esconde a frente delas: verso do tipo certo e sem ampliação no hover
 - [ ] UI multijogador: áreas de jogo dos outros, ameaça de cada um, de quem é a vez de decidir, primeiro jogador
 - [ ] Snapshot de estado para entrar e reconectar
 - [ ] Hash de estado para detectar dessincronização
