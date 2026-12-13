@@ -362,9 +362,75 @@ func token_value(kind: StringName) -> int:
 func resource_count() -> int:
 	return $ResourceComponent.resource_tokens.size()
 
+# ---------------------------------------------------------------- Modified stats
+
+# Where each printed stat sits on the art, as a fraction of its width and height
+const CHARACTER_STATS := {
+	&"willpower": Vector2(0.16, 0.214),
+	&"attack": Vector2(0.16, 0.29),
+	&"defense": Vector2(0.16, 0.366),
+	&"hit_points": Vector2(0.115, 0.524),
+}
+const STAT_SPOTS := {
+	"Hero": CHARACTER_STATS,
+	"Ally": CHARACTER_STATS,
+	"Enemy": {
+		&"engagement_cost": Vector2(0.2, 0.09),
+		&"threat": Vector2(0.16, 0.204),
+		&"attack": Vector2(0.16, 0.276),
+		&"defense": Vector2(0.16, 0.36),
+		&"hit_points": Vector2(0.18, 0.524),
+	},
+	"Location": {
+		&"threat": Vector2(0.11, 0.144),
+		&"quest_points": Vector2(0.13, 0.524),
+	},
+}
+const STAT_UP := Color(0.13, 0.5, 0.18)
+const STAT_DOWN := Color(0.62, 0.12, 0.08)
+
+var _stat_badges: Dictionary = {}
+
+# The stats a card of this type shows on its art
+static func shown_stats(type: String) -> Array:
+	return STAT_SPOTS.get(type, {}).keys()
+
+# Shows each stat whose value differs from the printed one over the printed number:
+# green when higher, red when lower. `values` has the current value of every shown stat
+func set_stats(values: Dictionary):
+	var spots: Dictionary = STAT_SPOTS.get(data.type, {})
+	for stat_name in spots:
+		var printed: int = data.get(stat_name)
+		var value: int = values.get(stat_name, printed)
+		var badge: Node3D = _stat_badges.get(stat_name)
+		if value == printed:
+			if badge != null:
+				badge.visible = false
+			continue
+		if badge == null:
+			badge = _make_token(STAT_UP, 0.4, 76)
+			var spot: Vector2 = spots[stat_name]
+			badge.position = Vector3((spot.x - 0.5) * width, 0.05, (spot.y - 0.5) * height)
+			add_child(badge)
+			_stat_badges[stat_name] = badge
+		badge.visible = true
+		badge.get_node("Label").text = str(value)
+		var disc: MeshInstance3D = badge.get_child(0)
+		disc.mesh.material.albedo_color = STAT_UP if value > printed else STAT_DOWN
+
+# The stats shown as modified, by name (read by the table audit)
+func shown_modified_stats() -> Dictionary:
+	var shown := {}
+	for stat_name in _stat_badges:
+		var badge: Node3D = _stat_badges[stat_name]
+		if badge.visible:
+			shown[stat_name] = int(badge.get_node("Label").text)
+	return shown
+
 # Back to a plain card when it leaves play: no tokens, marks or turn
 func leave_play():
 	clear_tokens()
+	set_stats({})
 	set_selected(false)
 	committed = false
 	exhausted = false
@@ -393,13 +459,13 @@ func _set_token(kind: StringName, amount: int):
 	token.visible = true
 	token.get_node("Label").text = str(amount)
 
-static func _make_token(color: Color) -> Node3D:
+static func _make_token(color: Color, radius: float = 0.75, font_size: int = 96) -> Node3D:
 	var token := Node3D.new()
 	var disc := MeshInstance3D.new()
 	var cylinder := CylinderMesh.new()
-	cylinder.top_radius = 0.75
-	cylinder.bottom_radius = 0.75
-	cylinder.height = 0.08
+	cylinder.top_radius = radius
+	cylinder.bottom_radius = radius
+	cylinder.height = 0.08 * radius / 0.75
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 0.6
@@ -408,9 +474,9 @@ static func _make_token(color: Color) -> Node3D:
 	token.add_child(disc)
 	var label := Label3D.new()
 	label.name = "Label"
-	label.font_size = 96
+	label.font_size = font_size
 	label.pixel_size = 0.01
-	label.outline_size = 18
+	label.outline_size = font_size / 5
 	label.modulate = Color.WHITE
 	label.outline_modulate = Color(0, 0, 0, 0.8)
 	label.rotation_degrees.x = -90

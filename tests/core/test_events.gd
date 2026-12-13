@@ -5,7 +5,7 @@ extends TestCase
 # event that nobody shows fails this test instead of silently doing nothing.
 
 const IGNORED := {
-	"stats_changed": "the table shows printed values; modified stats have no display yet",
+	"stats_changed": "the table recounts every stat after each event, since constant abilities change stats without one",
 	"setup_finished": "the first round_started follows right away",
 	"round_ended": "round_started of the next round is shown",
 	"phase_ended": "phase_started of the next phase is shown",

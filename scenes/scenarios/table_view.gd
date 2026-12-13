@@ -182,10 +182,29 @@ func _apply_event(event: Dictionary) -> float:
 	if line != "":
 		ui.add_log(line)
 	var wait := _show_event(event)
-	# Stat changes and characters leaving play change the committed willpower too
-	if engine.state.phase == GameState.Phase.QUEST and not _quest_resolved and event["type"] != &"decision_requested":
-		ui.set_willpower(_committed_willpower())
+	if event["type"] != &"decision_requested":
+		# A stat changes with modifiers and with constant abilities of other cards
+		# entering or leaving play, which no single event announces: recount them all
+		_show_stats()
+		if engine.state.phase == GameState.Phase.QUEST and not _quest_resolved:
+			ui.set_willpower(_committed_willpower())
 	return wait
+
+func _show_stats():
+	for card_id in cards:
+		var card: Card = cards[card_id]
+		if card.visible:
+			card.set_stats(_stats_of(card))
+
+# The current value of each stat the card shows, or nothing while it is out of play or face down
+func _stats_of(card: Card) -> Dictionary:
+	var card_state := engine.state.card(card.card_id)
+	var values := {}
+	if card_state.zone not in GameState.IN_PLAY_ZONES or card_state.face_down:
+		return values
+	for stat_name in Card.shown_stats(card.data.type):
+		values[stat_name] = engine.stat(card_state, stat_name)
+	return values
 
 func _show_event(event: Dictionary) -> float:
 	match event["type"]:
@@ -379,6 +398,7 @@ func rebuild():
 		card.set_damage(card_state.damage)
 		card.set_progress(card_state.progress)
 		card.set_resources(card_state.resources)
+	_show_stats()
 	if s.phase != GameState.Phase.SETUP:
 		show_phase(s.phase)
 	Card.instant_moves = false
@@ -441,4 +461,11 @@ func audit() -> Array[String]:
 					problems.append("%s %s shows %d, state has %d" % [where, kind, card.token_value(kind), value])
 			if card.resource_count() != card_state.resources:
 				problems.append("%s resources show %d, state has %d" % [where, card.resource_count(), card_state.resources])
+			var modified := {}
+			var values := _stats_of(card)
+			for stat_name in values:
+				if values[stat_name] != card.data.get(stat_name):
+					modified[stat_name] = values[stat_name]
+			if card.shown_modified_stats() != modified:
+				problems.append("%s modified stats show %s, state has %s" % [where, card.shown_modified_stats(), modified])
 	return problems
