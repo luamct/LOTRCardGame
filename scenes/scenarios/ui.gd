@@ -71,6 +71,8 @@ var _action_style: StyleBoxFlat
 var _action_pulse: Tween
 
 func _ready():
+	# Setup (mulligan) is not a turn phase: nothing to highlight until the first one starts
+	turn_highlight.visible = false
 	_build_round_label()
 	_build_log()
 	_build_action_banner()
@@ -80,9 +82,10 @@ func _ready():
 
 func set_turn_phase(phase: Enums.TurnPhase) :
 	var label: Label = phase_labels[phase]
-	var left := label.global_position.x - 8
-	turn_highlight.global_position = Vector2(left, label.global_position.y - 2)
-	turn_highlight.size = Vector2(phases_panel.global_position.x + phases_panel.size.x - 7 - left, label.size.y + 5)
+	var left := label.global_position.x - 10
+	turn_highlight.global_position = Vector2(left, label.global_position.y - 4)
+	turn_highlight.size = Vector2(phases_panel.global_position.x + phases_panel.size.x - 5 - left, label.size.y + 8)
+	turn_highlight.visible = true
 
 func set_round(round_number: int):
 	round_label.text = "Round %d" % round_number
