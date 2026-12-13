@@ -54,7 +54,6 @@ color = Color(0.95, 0.75, 0.2, 0.25)
 script = ExtResource("6_ij16v")
 
 [node name="TurnHighlight" type="Panel" parent="UI"]
-custom_minimum_size = Vector2(0, 30)
 offset_left = 925.0
 offset_top = 214.0
 offset_right = 1110.0

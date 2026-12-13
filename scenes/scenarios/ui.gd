@@ -80,8 +80,9 @@ func _ready():
 
 func set_turn_phase(phase: Enums.TurnPhase) :
 	var label: Label = phase_labels[phase]
-	turn_highlight.global_position = Vector2(phases_panel.global_position.x + 6, label.global_position.y - 4)
-	turn_highlight.size = Vector2(phases_panel.size.x - 12, label.size.y + 8)
+	var left := label.global_position.x - 6
+	turn_highlight.global_position = Vector2(left, label.global_position.y - 1)
+	turn_highlight.size = Vector2(phases_panel.global_position.x + phases_panel.size.x - 9 - left, label.size.y + 2)
 
 func set_round(round_number: int):
 	round_label.text = "Round %d" % round_number
@@ -337,9 +338,10 @@ func _build_action_banner():
 	box.add_child(action_label)
 	action_button = Button.new()
 	action_button.focus_mode = Control.FOCUS_NONE
-	action_button.custom_minimum_size = Vector2(0, 32)
+	action_button.custom_minimum_size = Vector2(96, 0)
+	action_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	action_button.add_theme_font_override("font", ACTION_FONT)
-	action_button.add_theme_font_size_override("font_size", 15)
+	action_button.add_theme_font_size_override("font_size", 13)
 	action_button.button_down.connect(func(): action_pressed.emit())
 	box.add_child(action_button)
 	action_panel.visible = false
@@ -348,8 +350,11 @@ func _build_action_banner():
 static func _style_button(button: Button, accent: Color):
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var style := StyleBoxFlat.new()
-		style.set_corner_radius_all(5)
-		style.set_content_margin_all(8)
+		style.set_corner_radius_all(4)
+		style.content_margin_left = 12
+		style.content_margin_right = 12
+		style.content_margin_top = 3
+		style.content_margin_bottom = 3
 		match state:
 			"normal": style.bg_color = accent.darkened(0.15)
 			"hover": style.bg_color = accent.lightened(0.15)
