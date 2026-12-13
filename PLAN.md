@@ -308,7 +308,8 @@ O contrapeso considerado: se jogar online não fosse prioridade, adiar custa pou
 - [ ] Tutorial ou partida guiada
 
 **Distribuição**
-- [ ] Compressão de texturas; tamanho dos scans; tempo de carregamento (o `CardDatabase` carrega tudo no boot)
+- [x] Compressão de texturas e tamanho dos scans: WebP de 1400 px em `assets/cards/`, originais fora do git
+- [ ] Tempo de carregamento (o `CardDatabase` carrega tudo no boot)
 - [ ] Builds de exportação para macOS e Windows
 
 ---
@@ -318,6 +319,7 @@ O contrapeso considerado: se jogar online não fosse prioridade, adiar custa pou
 ### Tomadas
 
 - **Ordem da rede** (dezembro de 2026): M2 logo após o M1, antes do feature complete
+- **Artes das cartas** (dezembro de 2026): o jogo usa WebP reduzidos em `assets/cards/` (22 MB); os scans originais e brutos saíram do git e ficam em `~/GameDev/Assets/LOTRCardGame/scans/`
 
 ### Em aberto
 
@@ -328,7 +330,7 @@ Decisões que são suas; as técnicas já estão tomadas nos princípios acima.
    - ENet direto, com amigos usando Tailscale/ZeroTier ou redirecionamento de porta (zero infraestrutura)
    - WebRTC com um servidor de sinalização pequeno
    - Steam (GodotSteam): resolve NAT e convites, mas exige app no Steam
-3. **Tamanho do repositório** — o `.git` tem ~480 MB, a maior parte scans brutos (`assets/database/scans/raw/`) que o jogo não usa. Opções: tirar do repositório daqui para frente, mover para Git LFS, ou reescrever o histórico para recuperar o espaço (destrutivo, só com sua confirmação)
+3. **Histórico do repositório** — as artes atuais já são leves, mas o `.git` ainda tem ~470 MB dos scans antigos. Só reescrever o histórico (`git filter-repo`) recupera esse espaço: destrutivo, exige force push, só com sua confirmação
 
 ---
 

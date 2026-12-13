@@ -1,7 +1,7 @@
 [gd_scene load_steps=6 format=3 uid="uid://bjd1x7ff1jj6n"]
 
 [ext_resource type="Script" path="res://scenes/deck/deck.gd" id="1_bsvbp"]
-[ext_resource type="Texture2D" uid="uid://c5ju36uy62755" path="res://assets/database/scans/raw/encounter_back.png" id="2_an2g1"]
+[ext_resource type="Texture2D" uid="uid://c5ju36uy62755" path="res://assets/cards/encounter_back.webp" id="2_an2g1"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_e3oir"]
 size = Vector3(5, 1, 7)

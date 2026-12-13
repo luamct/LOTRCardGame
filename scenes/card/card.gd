@@ -87,7 +87,7 @@ static func create(_card_id: int, _data: CardData, _player: Player = null) -> Ca
 	return card
 
 static func get_card_art_texture(card: CardData, side: String = ""):
-	return load("res://assets/database/scans/final/%s/%d%s.png" % [card.set_, card.id, side])
+	return load("res://assets/cards/%s/%d%s.webp" % [card.set_, card.id, side])
 
 static var _portrait_cache: Dictionary = {}
 

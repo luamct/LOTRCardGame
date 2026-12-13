@@ -55,7 +55,7 @@ Mapa de zonas do núcleo para nós: `DECK` → `Player/Deck`, `HAND` → leque, 
 
 **`scenarios/ui.gd`** — o overlay 2D: fases, rodada, painel da missão, log em faixa no topo (**L** expande), painel de botões (`show_options`), picker de cartas (`show_picker`) e tela de fim de jogo com "New game". Os painéis novos são montados em código. Atalhos: **A** mostra/esconde as regiões da mesa (começam ocultas, `PlayArea.regions_visible`); **Espaço/Enter** aperta PASS/CONFIRM (ignora CONFIRM sem o mínimo de cartas escolhidas), confirma o picker ou começa um jogo novo; **1–9** apertam o botão de opção ou marcam a carta do picker com aquele número. Os botões têm `focus_mode = FOCUS_NONE`, senão o Espaço apertaria também o último botão clicado.
 
-**`card/card.gd`** — a vista de um `CardState` (`card_id`, `data`). `Card.create(card_id, data, player)`, nunca instanciada direto. `State` é interação (`REST`, `HIGHLIGHT`, `DRAGGING`); `Zone` é onde o nó está e decide como reage ao mouse. Arraste por raycast contra a camada `dragging_surface`. Exausta = girada -90° em Y (`set_exhausted`). A arte vem do scan PNG carregado direto como `albedo_texture` (surface 2 = frente, surface 1 = verso, só em cartas de missão); `show_side_b()` troca a frente pelo lado B. Scans em paisagem (lados de missão) são girados 90° pra esquerda ao virar textura (`_portrait`), já que o mesh mapeia retrato. As chips de recurso ficam num `ResourceComponent` top level que segue só a posição da carta, pra não girarem quando ela exaure. Fichas de dano (vermelha) e progresso (dourada) são discos com `Label3D` criados sob demanda (`set_damage`, `set_progress`).
+**`card/card.gd`** — a vista de um `CardState` (`card_id`, `data`). `Card.create(card_id, data, player)`, nunca instanciada direto. `State` é interação (`REST`, `HIGHLIGHT`, `DRAGGING`); `Zone` é onde o nó está e decide como reage ao mouse. Arraste por raycast contra a camada `dragging_surface`. Exausta = girada -90° em Y (`set_exhausted`). A arte vem de `assets/cards/<set>/<id>.webp`, carregada direto como `albedo_texture` (surface 2 = frente, surface 1 = verso, só em cartas de missão); `show_side_b()` troca a frente pelo lado B. Scans em paisagem (lados de missão) são girados 90° pra esquerda ao virar textura (`_portrait`), já que o mesh mapeia retrato. As chips de recurso ficam num `ResourceComponent` top level que segue só a posição da carta, pra não girarem quando ela exaure. Fichas de dano (vermelha) e progresso (dourada) são discos com `Label3D` criados sob demanda (`set_damage`, `set_progress`).
 
 **`player/player.gd`** — mão em leque: `cards_height_curve` e `cards_rotation_curve` posicionam cada carta pela posição relativa; acima de 6 cartas elas se apertam. Também o contador de ameaça e o export `decklist` que a cena passa pro `GameSetup`.
 
@@ -85,7 +85,7 @@ Sem eles o jogo roda, mas o `board.tscn` acusa textura faltando e o tabuleiro fi
 
 ## Base de cartas: `assets/database/`
 
-Revised Core Set completo (122 cartas): JSONs scrapeados, scans em alta de duas fontes (`raw/CardGame.Tools/`, `raw/RingsDB/`, finalizados em `final/`), `download_scans.py` e `scrapper.py`. O PDF das regras fica em `rules/`.
+Revised Core Set completo (122 cartas): JSONs scrapeados, `download_scans.py` e `scrapper.py`. O PDF das regras fica em `rules/`.
 
 Os `.tres` de `assets/resources/cards/` são **gerados, não editados à mão**:
 
@@ -97,7 +97,17 @@ Fontes: `jsons/Revised Core Set.json` (scrapeado) mais `jsons/Revised Core Set -
 
 Decks em `assets/resources/decks/`: `decklist_1.tres` (o padrão da cena e do bot), `mirkwood_equilibrado`, `mirkwood_missao_rapida` e `mirkwood_muralha` (Beravor/Éowyn/Théodred, 50 cartas, só cartas implementadas) e `leadership.tres` (Aragorn/Théodred/Glóin, ainda sem script pros heróis). Cenário montado: `Passage Through Mirkwood`.
 
-Os scans são versionados: ~480 MB em `assets/`, e o `.git` também passa de 480 MB.
+## Artes das cartas: `assets/cards/`
+
+O jogo usa WebP de 1400 px no lado maior, qualidade 85 (~185 KB por carta, 22 MB no total): `assets/cards/Revised Core Set/<id>.webp` (lados de missão como `119A`/`119B`) e os versos `player_back.webp` e `encounter_back.webp`. A importação é VRAM comprimida (S3TC) com mipmaps.
+
+Os scans originais em alta (~2,4 MB cada), as duas fontes brutas (`raw/CardGame.Tools/`, `raw/RingsDB/`) e o `1 - Manual.png` ficam **fora do git**, em `~/GameDev/Assets/LOTRCardGame/scans/`. Pra trocar ou acrescentar uma arte, converta do original:
+
+```
+sips -Z 1400 original.png --out /tmp/t.png && cwebp -q 85 /tmp/t.png -o "assets/cards/Revised Core Set/<id>.webp"
+```
+
+O histórico do git ainda guarda os scans antigos (~470 MB no `.git`); só reescrever o histórico recupera esse espaço.
 
 ## Estado atual
 
