@@ -28,10 +28,15 @@ func draw_sphere(center: Vector3, radius: float=1.0, color: Color=Color.RED) -> 
 func _ready():
 	# The project opens a 1152x648 window and the game goes fullscreen from here.
 	# `-- windowed` on the command line keeps the small window, for tests and renders
-	# that should not take over the screen. Switching this way round avoids leaving
-	# macOS fullscreen, which finishes asynchronously and ignores a new window size.
-	if "windowed" not in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	# that should not take over the screen. It also gets NO_FOCUS, so macOS hands focus
+	# back to whatever app launched it (Godot still grabs it for ~1s at startup).
+	# Switching this way round avoids leaving macOS fullscreen, which finishes
+	# asynchronously and ignores a new window size.
+	if DisplayServer.get_name() != "headless":
+		if "windowed" in OS.get_cmdline_user_args():
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+		else:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	mesh = ImmediateMesh.new()
 	mat.no_depth_test = true
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
