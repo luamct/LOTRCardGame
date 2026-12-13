@@ -5,6 +5,8 @@ extends MeshInstance3D
 const spacing: float = 0.50 # Percentage of card width
 
 @export var show_in_game: bool
+# Shown in game only after the player toggles them (A)
+static var regions_visible := false
 @export var size: Vector2 = Vector2(20, 20)
 @export var color: Color
 var height: float = 0.0
@@ -17,8 +19,10 @@ func _ready():
 	update_material()
 	
 func _process(_delta):
-	if show_in_game or Engine.is_editor_hint() and not OS.has_feature("editor"):
+	if show_in_game and (regions_visible or Engine.is_editor_hint()):
 		update_mesh()
+	elif mesh.get_surface_count() > 0:
+		mesh.clear_surfaces()
 
 func update_material():
 	var mat = StandardMaterial3D.new()

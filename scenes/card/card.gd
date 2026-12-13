@@ -72,14 +72,14 @@ static func create(_card_id: int, _data: CardData, _player: Player = null) -> Ca
 
 	var side = "A" if _data.type == "Quest" else ""
 	card.front_material = StandardMaterial3D.new()
-	card.front_material.albedo_texture = get_card_art_texture(_data, side)
+	card.front_material.albedo_texture = _portrait(get_card_art_texture(_data, side))
 	var _mesh = card.get_node("Mesh")
 	_mesh.set_surface_override_material(2, card.front_material)
 
 	# Set back art only if its a quest card
 	if _data.type == "Quest":
 		card.back_material = StandardMaterial3D.new()
-		card.back_material.albedo_texture = get_card_art_texture(_data, "B")
+		card.back_material.albedo_texture = _portrait(get_card_art_texture(_data, "B"))
 		card.rotation_at_rest = -90
 		_mesh.set_surface_override_material(1, card.back_material)
 		card.rotation_degrees.y = card.rotation_at_rest
@@ -88,6 +88,21 @@ static func create(_card_id: int, _data: CardData, _player: Player = null) -> Ca
 
 static func get_card_art_texture(card: CardData, side: String = ""):
 	return load("res://assets/database/scans/final/%s/%d%s.png" % [card.set_, card.id, side])
+
+static var _portrait_cache: Dictionary = {}
+
+# The card mesh maps its texture upright. Quest scans are mostly landscape (one
+# side came already turned): turn those a quarter left, so the card, lying at
+# -90°, reads level instead of a squeezed sideways picture
+static func _portrait(texture: Texture2D) -> Texture2D:
+	if texture == null or texture.get_width() <= texture.get_height():
+		return texture
+	if not _portrait_cache.has(texture.resource_path):
+		var image := texture.get_image()
+		image.decompress()
+		image.rotate_90(COUNTERCLOCKWISE)
+		_portrait_cache[texture.resource_path] = ImageTexture.create_from_image(image)
+	return _portrait_cache[texture.resource_path]
 
 func _ready():
 	camera = get_viewport().get_camera_3d()
@@ -231,7 +246,7 @@ func set_face_down(on: bool):
 	face_down = on
 	create_tween().tween_property(self, "rotation_degrees:z", 180.0 if on else 0.0, 0.2)
 
-func get_texture() -> CompressedTexture2D:
+func get_texture() -> Texture2D:
 	return front_material.albedo_texture
 
 func show_side_b():
@@ -310,7 +325,11 @@ static func _make_token(color: Color) -> Node3D:
 # ---------------------------------------------------------------- Cards under this one
 
 const ATTACHMENT_OFFSET := 1.7
-const SHADOW_OFFSET := 2.2
+# Shadows lie sideways, flush with the enemy's left edge and showing on its right.
+# Sticking out at the bottom they would cover the hero attachments that peek up
+# from the row below
+const SHADOW_OFFSET := Vector3(1.0, 0, 0)
+const SHADOW_STAGGER := Vector3(0, 0, 0.6)
 const UNDER_DEPTH := 0.03
 
 func add_attachment(card: Card):
@@ -347,4 +366,5 @@ func _layout_under():
 		card.move_to(Vector3(0, -UNDER_DEPTH * (i + 1), -ATTACHMENT_OFFSET * (i + 1)), Vector3(0, card.rest_rotation_y(), 0), 0.3)
 	for i in shadows.size():
 		var card := shadows[i]
-		card.move_to(Vector3(1.0 * i, -UNDER_DEPTH * (i + 1), SHADOW_OFFSET * (i + 1)), Vector3(0, 0, 180 if card.face_down else 0), 0.3)
+		var offset := SHADOW_OFFSET + SHADOW_STAGGER * i + Vector3(0, -UNDER_DEPTH * (i + 1), 0)
+		card.move_to(offset, Vector3(0, 90, 180 if card.face_down else 0), 0.3)

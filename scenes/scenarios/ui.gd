@@ -220,7 +220,7 @@ func _layout_log():
 	log_panel.offset_right = 420 if log_expanded else 640
 	log_panel.offset_bottom = 600 if log_expanded else 84
 
-# L: log. Space/Enter: confirm the picker, start a new game, or the main button (PASS/CONFIRM).
+# L: log. A: table regions. Space/Enter: confirm the picker, start a new game, or the main button (PASS/CONFIRM).
 # 1-9: the nth option button, or toggle the nth card in the picker.
 func _unhandled_key_input(event: InputEvent):
 	var key := event as InputEventKey
@@ -229,6 +229,8 @@ func _unhandled_key_input(event: InputEvent):
 	var number := _number_of(key.keycode)
 	if key.keycode == KEY_L:
 		toggle_log()
+	elif key.keycode == KEY_A:
+		PlayArea.regions_visible = not PlayArea.regions_visible
 	elif key.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 		if game_over_panel.visible:
 			get_tree().reload_current_scene()
