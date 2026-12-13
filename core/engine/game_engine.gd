@@ -21,8 +21,12 @@ const MAX_TASKS_PER_RUN := 100000
 var state: GameState
 var setup: GameSetup
 var pending: Decision
-# Every accepted answer, in order: [{"player": int, "answer": Variant}]
+# Every accepted answer, in order: [{"player": int, "answer": Variant}], plus
+# "auto": true for answers the table gave by itself (a window with nothing but pass)
 var history: Array = []
+# Where each phase began, as {"at": history index, "round": int, "phase": Phase}.
+# Recorded while the game runs, so a replay rebuilds them too
+var phase_marks: Array[Dictionary] = []
 # When true, emitted events are also kept in `events` (used by tests)
 var record_events: bool = false
 var events: Array[Dictionary] = []
@@ -59,7 +63,8 @@ func start(game_setup: GameSetup) -> void:
 	run()
 
 # Answers the pending decision. Returns "" on success or the reason it was refused.
-func submit(player: int, answer: Variant) -> String:
+# `auto` marks an answer the player did not choose (undo skips those)
+func submit(player: int, answer: Variant, auto: bool = false) -> String:
 	if pending == null:
 		return "no decision is pending"
 	if player != pending.player:
@@ -73,7 +78,10 @@ func submit(player: int, answer: Variant) -> String:
 
 	var decision := pending
 	pending = null
-	history.append({"player": player, "answer": normalized})
+	var entry := {"player": player, "answer": normalized}
+	if auto:
+		entry["auto"] = true
+	history.append(entry)
 	_insert_at = 0
 	decision.on_answer.call(normalized)
 	run()
@@ -100,11 +108,43 @@ static func from_save(data: Dictionary) -> GameEngine:
 	var engine := GameEngine.new()
 	engine.start(GameSetup.from_dict(data["setup"]))
 	for entry: Dictionary in data["history"]:
-		var error := engine.submit(int(entry["player"]), entry["answer"])
+		var error := engine.submit(int(entry["player"]), entry["answer"], entry.get("auto", false))
 		if error != "":
 			push_error("Replay diverged: " + error)
 			break
 	return engine
+
+# ---------------------------------------------------------------- Undo
+# Going back is playing the game again with fewer answers: the engine is
+# deterministic, so the first `count` answers rebuild exactly the state that
+# existed after them, with the decision that came next open again.
+
+func save_until(count: int) -> Dictionary:
+	return {"setup": setup.to_dict(), "history": history.slice(0, count).duplicate(true)}
+
+func rewound(count: int) -> GameEngine:
+	return GameEngine.from_save(save_until(count))
+
+# How many answers to keep so `player` is back at their last decision that was not
+# answered automatically; -1 when there is nothing to undo
+func undo_point(player: int) -> int:
+	for i in range(history.size() - 1, -1, -1):
+		if _is_choice_of(history[i], player):
+			return i
+	return -1
+
+# How many answers to keep to go back to the start of the current phase. When
+# nothing was chosen in it yet, the start of the latest phase where something was
+func phase_start_point(player: int) -> int:
+	for i in range(phase_marks.size() - 1, -1, -1):
+		var at: int = phase_marks[i]["at"]
+		for j in range(at, history.size()):
+			if _is_choice_of(history[j], player):
+				return at
+	return -1
+
+static func _is_choice_of(entry: Dictionary, player: int) -> bool:
+	return int(entry["player"]) == player and not entry.get("auto", false)
 
 # ---------------------------------------------------------------- Tasks and decisions
 
@@ -596,6 +636,7 @@ func _begin_round() -> void:
 
 func _begin_phase(phase: GameState.Phase) -> void:
 	state.phase = phase
+	phase_marks.append({"at": history.size(), "round": state.round_number, "phase": phase})
 	emit(&"phase_started", {"phase": phase, "round": state.round_number})
 
 	var steps: Array[Callable] = []

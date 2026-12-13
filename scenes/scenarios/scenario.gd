@@ -34,6 +34,15 @@ const SHORT_PAUSE := 0.3
 var engine := GameEngine.new()
 var cards: Dictionary = {}
 
+# Undo and redo rebuild the game from fewer (or more) answers and reload this scene,
+# so nothing from the old table survives: no tween, timer or stale node. The new
+# scene finds here the game to rebuild, the log so far, and the answers redo can
+# bring back (the history as it was before undoing, while play still follows it)
+static var _resume: Dictionary = {}
+static var _resume_log: Array[String] = []
+static var _resume_label := ""
+static var _future: Array = []
+
 var _events: Array[Dictionary] = []
 var _clock: float = 0.0
 var _busy_until: float = 0.0
@@ -44,6 +53,8 @@ var _encounter_discard: Node3D
 # Where a revealed treachery or a played event is shown while it resolves
 var _resolve_spot: Node3D
 var _offstage: Node3D
+# Cards still held up at the resolve spot after the engine moved them on
+var _holding := 0
 
 func _ready():
 	ui.action_pressed.connect(on_interaction_button_down)
@@ -52,11 +63,18 @@ func _ready():
 				and _selected.size() < _decision.min_count
 		if not short:
 			on_interaction_button_down())
+	ui.undo_requested.connect(undo)
+	ui.redo_requested.connect(redo)
+	ui.phase_undo_requested.connect(undo_phase)
 
 	_encounter_discard = _pile("EncounterDiscard", encounter_deck.position + Vector3(-6, 0, 0))
 	_resolve_spot = _pile("ResolveSpot", RESOLVE_SPOT)
 	_offstage = _pile("Offstage", Vector3(0, -5, 0))
 
+	if not _resume.is_empty():
+		_restore()
+		return
+	_future.clear()
 	if seed == 0:
 		seed = randi()
 	print("Seed: %d" % seed)
@@ -66,6 +84,218 @@ func _ready():
 	engine.start(GameSetup.new(seed, scenario_data, decklists))
 	for card_name in engine.excluded_cards:
 		ui.add_log("[color=#888]Left out (not implemented): %s[/color]" % card_name)
+	_update_undo_bar()
+
+# The scene was reloaded by undo or redo: rebuild the game, then the table from its state
+func _restore():
+	var save := _resume
+	_resume = {}
+	engine = GameEngine.from_save(save)
+	seed = engine.setup.seed
+	for line in _resume_log:
+		ui.add_log(line)
+	var back_to := engine.pending.prompt if engine.pending != null else "the end of the game"
+	ui.add_log("[color=#8cf]%s: back to \"%s\" (round %d, %s)[/color]" % [_resume_label, back_to,
+		engine.state.round_number, GameState.Phase.keys()[engine.state.phase].capitalize()])
+	_rebuild_table()
+	engine.event_emitted.connect(func(event: Dictionary): _events.append(event))
+	_update_undo_bar()
+	_show_decision(engine.pending)
+
+# ---------------------------------------------------------------- Undo
+
+func undo():
+	_rewind(engine.undo_point(LOCAL_PLAYER), "Undo")
+
+func undo_phase():
+	_rewind(engine.phase_start_point(LOCAL_PLAYER), "Back to the start of the phase")
+
+# Forward to the next decision of yours that was undone
+func redo():
+	if not _can_redo():
+		return
+	var target := _future.size()
+	for i in range(engine.history.size() + 1, _future.size()):
+		if GameEngine._is_choice_of(_future[i], LOCAL_PLAYER):
+			target = i
+			break
+	_reload({"setup": engine.setup.to_dict(), "history": _future.slice(0, target).duplicate(true)}, "Redo")
+
+func _rewind(count: int, label: String):
+	if count < 0:
+		return
+	if not _can_redo():
+		_future = engine.history.duplicate(true)
+	_reload(engine.save_until(count), label)
+
+func _reload(save: Dictionary, label: String):
+	_resume = save
+	_resume_log = ui.log_lines.duplicate()
+	_resume_label = label
+	get_tree().reload_current_scene()
+
+func _can_redo() -> bool:
+	return _future.size() > engine.history.size()
+
+# Redo follows the undone answers only while play repeats them
+func _forget_future_if_diverged():
+	var last := engine.history.size() - 1
+	if last < 0 or last >= _future.size() or var_to_str(_future[last]) != var_to_str(engine.history[last]):
+		_future.clear()
+
+func _update_undo_bar():
+	ui.set_undo_state(engine.undo_point(LOCAL_PLAYER) >= 0, engine.phase_start_point(LOCAL_PLAYER) >= 0, _can_redo())
+
+# Builds the whole table straight from the state, the way it is now, without
+# animation. Whatever the events show on the table has to be shown here too: the
+# table audit (tools/table_audit) compares both
+func _rebuild_table():
+	var s := engine.state
+	Card.instant_moves = true
+	player.deck.set_count(s.zone(GameState.Zone.DECK, LOCAL_PLAYER).size())
+	encounter_deck.set_count(s.zone(GameState.Zone.ENCOUNTER_DECK).size())
+	player.set_threat(s.players[LOCAL_PLAYER].threat)
+	if s.round_number > 0:
+		ui.set_round(s.round_number)
+	if s.phase != GameState.Phase.SETUP:
+		_show_phase(s.phase)
+	var on_table: Array[CardState] = []
+	for card_state: CardState in s.cards.values():
+		if card_state.zone not in [GameState.Zone.DECK, GameState.Zone.ENCOUNTER_DECK]:
+			on_table.append(card_state)
+	# Hosts before what hangs under them, and each zone in its own order
+	on_table.sort_custom(func(a: CardState, b: CardState):
+		var rank_a := _rebuild_rank(a)
+		var rank_b := _rebuild_rank(b)
+		return rank_a < rank_b if rank_a != rank_b else _zone_index(a) < _zone_index(b))
+	for card_state in on_table:
+		var card := _new_card_node(card_state.id)
+		_offstage.add_child(card)
+		card.exhausted = card_state.exhausted
+		card.committed = card_state.committed
+		var local := card_state.controller == LOCAL_PLAYER or card_state.zone not in GameState.PLAYER_ZONES
+		if not local:
+			_hide(card)
+		elif card_state.zone == GameState.Zone.HAND:
+			player.add_to_hand_now(card)
+		else:
+			_place(card, card_state.zone, {"card": card_state.id, "controller": card_state.controller,
+				"attached_to": card_state.attached_to, "face_down": card_state.face_down})
+		if card_state.zone == GameState.Zone.QUEST:
+			card.show_side_b(true)
+		card.set_damage(card_state.damage)
+		card.set_progress(card_state.progress)
+		card.set_resources(card_state.resources)
+	if s.phase == GameState.Phase.QUEST:
+		var willpower := 0
+		for character in engine.quest.committed_characters():
+			willpower += engine.stat(character, &"willpower")
+		ui.set_willpower(willpower)
+	Card.instant_moves = false
+	if s.game_over:
+		ui.show_game_over(s.result == GameState.Result.VICTORY, s.end_reason, engine.score(), s.round_number)
+
+# ---------------------------------------------------------------- Table audit
+# The table must show the state. Checked by tools/table_audit.gd after each batch of
+# events and after each undo, so a new visual that the rebuild misses breaks a check
+# instead of showing up only when someone undoes.
+
+# Nothing left to animate: events applied, pauses over, no card held up, no card in flight
+func is_settled() -> bool:
+	if not _events.is_empty() or _clock < _busy_until or _holding > 0:
+		return false
+	for card: Card in cards.values():
+		if card._motion != null and card._motion.is_running():
+			return false
+	return true
+
+func audit_table() -> Array[String]:
+	var problems: Array[String] = []
+	var s := engine.state
+	if player.deck.count != s.zone(GameState.Zone.DECK, LOCAL_PLAYER).size():
+		problems.append("player deck shows %d, state has %d" % [player.deck.count, s.zone(GameState.Zone.DECK, LOCAL_PLAYER).size()])
+	if encounter_deck.count != s.zone(GameState.Zone.ENCOUNTER_DECK).size():
+		problems.append("encounter deck shows %d, state has %d" % [encounter_deck.count, s.zone(GameState.Zone.ENCOUNTER_DECK).size()])
+	if player.ui_threat.text != str(s.players[LOCAL_PLAYER].threat):
+		problems.append("threat shows %s, state has %d" % [player.ui_threat.text, s.players[LOCAL_PLAYER].threat])
+	if player.hand_cards.size() != s.zone(GameState.Zone.HAND, LOCAL_PLAYER).size():
+		problems.append("hand shows %d cards, state has %d" % [player.hand_cards.size(), s.zone(GameState.Zone.HAND, LOCAL_PLAYER).size()])
+	for card_state: CardState in s.cards.values():
+		var where := "%s (#%d, %s)" % [card_state.definition.name, card_state.id, GameState.Zone.keys()[card_state.zone]]
+		var in_deck := card_state.zone in [GameState.Zone.DECK, GameState.Zone.ENCOUNTER_DECK]
+		if in_deck:
+			if cards.has(card_state.id):
+				problems.append("%s has a node while in a deck" % where)
+			continue
+		if not cards.has(card_state.id):
+			problems.append("%s has no node" % where)
+			continue
+		var card: Card = cards[card_state.id]
+		var shown := _shown_in(card, card_state)
+		if shown != "":
+			problems.append("%s %s" % [where, shown])
+		if card_state.zone in GameState.IN_PLAY_ZONES and card.visible:
+			if card.exhausted != card_state.exhausted:
+				problems.append("%s exhausted shows %s" % [where, card.exhausted])
+			if card.committed != card_state.committed:
+				problems.append("%s committed shows %s" % [where, card.committed])
+			if card.face_down != card_state.face_down:
+				problems.append("%s face down shows %s" % [where, card.face_down])
+			for kind in [&"damage", &"progress"]:
+				var value: int = card_state.get(kind)
+				if card.token_value(kind) != value:
+					problems.append("%s %s shows %d, state has %d" % [where, kind, card.token_value(kind), value])
+			if card.resource_count() != card_state.resources:
+				problems.append("%s resources show %d, state has %d" % [where, card.resource_count(), card_state.resources])
+	return problems
+
+# "" when the node is where the zone is drawn, else what is wrong
+func _shown_in(card: Card, card_state: CardState) -> String:
+	var local := card_state.controller == LOCAL_PLAYER or card_state.zone not in GameState.PLAYER_ZONES
+	if not local:
+		return "" if not card.visible else "is visible but belongs to another player"
+	var ok := true
+	match card_state.zone:
+		GameState.Zone.HAND:
+			ok = card in player.hand_cards
+		GameState.Zone.PLAY_AREA:
+			ok = card in player.area_for(card).cards
+		GameState.Zone.STAGING_AREA:
+			ok = card in staging_area.cards
+		GameState.Zone.ENGAGED:
+			ok = card in engaged_area.cards
+		GameState.Zone.ACTIVE_LOCATION:
+			ok = card in active_location_area.cards
+		GameState.Zone.ATTACHED:
+			ok = card.host == cards.get(card_state.attached_to) and card in card.host.attachments
+		GameState.Zone.SHADOW:
+			ok = card.host == cards.get(card_state.attached_to) and card in card.host.shadows
+		GameState.Zone.QUEST:
+			ok = card.get_parent() == quests_area
+		GameState.Zone.DISCARD:
+			ok = card.get_parent() == player.discard_pile
+		GameState.Zone.ENCOUNTER_DISCARD:
+			ok = card.get_parent() == _encounter_discard
+		GameState.Zone.SET_ASIDE when card.data.type in ["Treachery", "Event"]:
+			ok = card.get_parent() == _resolve_spot
+		_:
+			ok = not card.visible
+	if not ok:
+		return "is shown under %s" % card.get_parent().name
+	if card_state.zone not in [GameState.Zone.QUEST_DECK, GameState.Zone.SET_ASIDE, GameState.Zone.REMOVED, GameState.Zone.VICTORY_DISPLAY] and not card.visible:
+		return "is hidden"
+	return ""
+
+static func _rebuild_rank(card_state: CardState) -> int:
+	match card_state.zone:
+		GameState.Zone.ATTACHED:
+			return 1
+		GameState.Zone.SHADOW:
+			return 2
+	return 0
+
+func _zone_index(card_state: CardState) -> int:
+	return engine.state.zone(card_state.zone, card_state.controller).find(card_state.id)
 
 func _pile(pile_name: String, at: Vector3) -> Node3D:
 	var pile := Node3D.new()
@@ -265,7 +495,9 @@ func _hold_up(card: Card) -> float:
 # Keeps the card readable a moment longer, then sends it where the engine put it
 func _leave_resolve_spot(card: Card, to: GameState.Zone, event: Dictionary) -> float:
 	var hold := RESOLVE_HOLD
+	_holding += 1
 	get_tree().create_timer(hold).timeout.connect(func():
+		_holding -= 1
 		if card.get_parent() == _resolve_spot:
 			_place(card, to, event))
 	return hold + 0.3
@@ -310,7 +542,7 @@ func _show_decision(decision: Decision):
 		Decision.Type.ACTION_WINDOW:
 			# Nothing to do but pass: answer right away
 			if decision.options.size() == 1:
-				_answer({"type": "pass"})
+				_answer({"type": "pass"}, true)
 				return
 			_ask_on_table(decision, "PASS")
 		Decision.Type.SELECT_CARDS:
@@ -324,7 +556,7 @@ func _show_decision(decision: Decision):
 		Decision.Type.CHOOSE_OPTION:
 			ui.show_options(decision.prompt, decision.options, func(option: String): _answer(option), decision.kind)
 		Decision.Type.CHOOSE_PLAYER:
-			_answer(decision.options[0])
+			_answer(decision.options[0], true)
 
 func _ask_on_table(decision: Decision, button_text: String):
 	_decision = decision
@@ -370,15 +602,18 @@ func _clear_prompt():
 	_decision = null
 	ui.hide_action()
 
-func _answer(answer: Variant) -> bool:
+# `auto` marks an answer the table gave by itself, which undo skips
+func _answer(answer: Variant, auto: bool = false) -> bool:
 	var decision := engine.pending
 	_clear_prompt()
-	var error := engine.submit(decision.player, answer)
+	var error := engine.submit(decision.player, answer, auto)
 	if error != "":
 		push_warning(error)
 		ui.add_log("[color=#e66]%s[/color]" % error)
 		_show_decision(engine.pending)
 		return false
+	_forget_future_if_diverged()
+	_update_undo_bar()
 	return true
 
 func on_interaction_button_down():

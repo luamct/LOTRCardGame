@@ -246,6 +246,8 @@ Consequência que vale avisar: voltar e comprar de novo dá a mesma carta, porqu
 
 Hoje a mesa só sabe se montar a partir dos eventos, um por um, com animação. Pra voltar, ela precisa se montar a partir do **estado**: apagar os nós e recriar cada carta onde o `GameState` diz, com fichas, exaustão, comprometimento, carta virada, anexos e sombras, mais ameaça, rodada, fase, contagem dos decks e pilhas de descarte. É a mesma peça que o M2 pede pra entrar e reconectar no meio da partida, então ela é feita uma vez e serve aos dois.
 
+Na prática, desfazer recarrega a cena e a cena nova se monta do estado reconstruído (`_rebuild_table`), então nada da mesa antiga (tween, timer, carta em voo) sobra pra atrapalhar.
+
 Remontar a mesa do estado só funciona se tudo o que ela mostra vier do estado. Uma auditoria mesa × estado compara os nós com o `GameState` depois de cada lote de eventos e depois de cada desfazer. Assim, um visual novo que esquecer de entrar na remontagem quebra um teste, e não aparece só quando alguém desfaz.
 
 ### Regras pra cartas futuras
@@ -263,21 +265,21 @@ No M2, desfazer vira um comando pro host, que reconstrói a partida e manda o es
 ### Tarefas
 
 **Núcleo**
-- [ ] `GameState.snapshot()`: dicionário canônico do estado inteiro (cartas, zonas, modificadores, RNG, rodada, fase, jogadores) e um hash dele. Serve aos testes de equivalência e ao hash de dessincronização do M2
-- [ ] Respostas automáticas marcadas no histórico (`submit(..., auto)`), usadas pela mesa nas janelas só de passar e na escolha de jogador com uma opção
-- [ ] Marcas de início de fase e de rodada no histórico
-- [ ] `GameEngine.rewind(count)` e as consultas "último ponto de desfazer do jogador" e "início da fase"
-- [ ] Teste de equivalência por cortes aleatórios, com os decks de `assets/resources/decks/`
-- [ ] Testes de guarda: script de carta sem `var` de instância; nada de aleatoriedade ou relógio fora do `state.rng`
+- [x] `GameState.snapshot()`: dicionário canônico do estado inteiro (cartas, zonas, modificadores, RNG, rodada, fase, jogadores) e um hash dele. Serve aos testes de equivalência e ao hash de dessincronização do M2
+- [x] Respostas automáticas marcadas no histórico (`submit(..., auto)`), usadas pela mesa nas janelas só de passar e na escolha de jogador com uma opção
+- [x] Marcas de início de fase e de rodada no histórico
+- [x] `GameEngine.rewound(count)` e as consultas "último ponto de desfazer do jogador" e "início da fase"
+- [x] Teste de equivalência por cortes aleatórios, com os decks de `assets/resources/decks/`
+- [x] Testes de guarda: script de carta sem `var` de instância; nada de aleatoriedade ou relógio fora do `state.rng`
 
 **Mesa**
-- [ ] `rebuild_from_state()`: remonta a mesa inteira a partir do `GameState`, sem animação
-- [ ] Cancelar o que ainda está agendado ao voltar: fila de eventos, o timer da carta em destaque, o callback da compra que entra na mão. Um contador de geração conferido antes de agir resolve os três
-- [ ] Auditoria mesa × estado, rodando na sonda e num teste de cena headless, depois de cada lote de eventos e de cada desfazer
+- [x] `_rebuild_table()`: remonta a mesa inteira a partir do `GameState`, sem animação
+- [x] Nada do que estava agendado sobrevive ao voltar: desfazer e refazer recarregam a cena, então fila de eventos, timers e tweens da mesa antiga somem junto com ela
+- [x] Auditoria mesa × estado, depois de cada lote de eventos e de cada desfazer: `tools/table_audit.gd` joga na mesa de verdade, headless, desfazendo e refazendo no meio
 
 **Interface**
-- [ ] Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z e botões de desfazer, refazer e início da fase na caixa de ação. Refazer guarda as respostas cortadas até uma resposta nova diferente
-- [ ] Linha no log: "Desfeito: …", com a descrição da resposta desfeita
+- [x] Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z e botões de desfazer, refazer e início da fase embaixo das fases. Refazer guarda as respostas cortadas até uma resposta nova diferente
+- [x] Linha no log: "Undo: back to …", com a pergunta, a rodada e a fase pra onde voltou
 
 **Polimento (M4)**
 - [ ] Desfazer animado: manter os nós e voar cada carta de volta pro lugar, em vez de remontar a mesa
@@ -360,7 +362,7 @@ O contrapeso considerado: se jogar online não fosse prioridade, adiar custa pou
 **UX**
 - [ ] Destacar cartas jogáveis e alvos válidos
 - [ ] Prompts claros para cada decisão, com o que está pendente e por quê
-- [ ] Desfazer dentro do planejamento (viável com o modelo de comandos)
+- [x] Desfazer dentro do planejamento: coberto pelo [Desfazer](#desfazer), que volta qualquer decisão
 - [ ] Ajustar a câmera: hoje a quest e o deck de encontro ficam parcialmente atrás do painel de fases
 
 **Visual e som**

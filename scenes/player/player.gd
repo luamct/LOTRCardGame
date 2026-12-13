@@ -56,6 +56,16 @@ func add_to_hand(card: Card) -> float:
 	).set_delay(DRAW_DURATION + 0.2)
 	return 0.2
 
+# Straight into the hand, with no flight from the deck: the table is being rebuilt
+func add_to_hand_now(card: Card):
+	if card.get_parent():
+		card.reparent(cards_container, false)
+	else:
+		cards_container.add_child(card)
+	card.zone = Card.Zone.HAND
+	hand_cards.append(card)
+	adjust_cards_in_hand()
+
 func remove_from_hand(card: Card):
 	hand_cards.erase(card)
 	if card == _focused:

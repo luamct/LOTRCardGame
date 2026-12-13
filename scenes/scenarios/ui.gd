@@ -3,6 +3,9 @@ extends CanvasLayer
 
 signal primary_shortcut
 signal action_pressed
+signal undo_requested
+signal redo_requested
+signal phase_undo_requested
 
 # 2D overlay of the scenario: phase list, questing totals, the action banner,
 # the game log, and the panels for decisions that are not answered by clicking
@@ -63,6 +66,12 @@ var picker_confirm: Button
 var game_over_panel: PanelContainer
 var game_over_label: Label
 
+# The log as added, so a rebuilt scene (undo) can show it again
+var log_lines: Array[String] = []
+var undo_button: Button
+var phase_undo_button: Button
+var redo_button: Button
+
 var _picker_selected: Array[int] = []
 var _picker_min := 0
 var _picker_max := 0
@@ -76,6 +85,7 @@ func _ready():
 	_build_round_label()
 	_build_log()
 	_build_action_banner()
+	_build_undo_bar()
 	_build_prompt()
 	_build_picker()
 	_build_game_over()
@@ -105,6 +115,9 @@ func hide_questing_panel():
 # ---------------------------------------------------------------- Log
 
 func add_log(line: String):
+	log_lines.append(line)
+	if log_lines.size() > LOG_LINES:
+		log_lines.pop_front()
 	if line.begins_with("——"):
 		log_label.append_text("[b]%s[/b]\n" % line)
 	elif line.ends_with(" phase"):
@@ -349,6 +362,34 @@ func _build_action_banner():
 	box.add_child(action_button)
 	action_panel.visible = false
 
+# Under the phases: undo the last decision, go back to the start of the phase, redo
+func _build_undo_bar():
+	var bar := HBoxContainer.new()
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.add_theme_constant_override("separation", 6)
+	phases_panel.get_parent().add_child(bar)
+	undo_button = _undo_bar_button(bar, "Undo", "Undo your last decision (Ctrl/Cmd+Z)", undo_requested)
+	phase_undo_button = _undo_bar_button(bar, "Phase start", "Back to the start of the phase", phase_undo_requested)
+	redo_button = _undo_bar_button(bar, "Redo", "Redo what was undone (Ctrl/Cmd+Shift+Z)", redo_requested)
+	set_undo_state(false, false, false)
+
+func _undo_bar_button(bar: HBoxContainer, text: String, tip: String, pressed_signal: Signal) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.tooltip_text = tip
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_override("font", ACTION_FONT)
+	button.add_theme_font_size_override("font_size", 11)
+	_style_button(button, Color(0.6, 0.55, 0.45))
+	button.pressed.connect(func(): pressed_signal.emit())
+	bar.add_child(button)
+	return button
+
+func set_undo_state(can_undo: bool, can_phase: bool, can_redo: bool):
+	undo_button.disabled = not can_undo
+	phase_undo_button.disabled = not can_phase
+	redo_button.disabled = not can_redo
+
 # Filled with the accent color, darker text; lighter on hover
 static func _style_button(button: Button, accent: Color):
 	for state in ["normal", "hover", "pressed", "disabled"]:
@@ -367,14 +408,19 @@ static func _style_button(button: Button, accent: Color):
 	for color in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		button.add_theme_color_override(color, Color(0.08, 0.06, 0.04))
 
-# L: log. A: table regions. Space/Enter: confirm the picker, start a new game, or the main button (PASS/CONFIRM).
+# Ctrl/Cmd+Z: undo, with Shift: redo. L: log. A: table regions. Space/Enter: confirm the picker, start a new game, or the main button (PASS/CONFIRM).
 # 1-9: the nth option button, or toggle the nth card in the picker.
 func _unhandled_key_input(event: InputEvent):
 	var key := event as InputEventKey
 	if not key.pressed or key.echo:
 		return
 	var number := _number_of(key.keycode)
-	if key.keycode == KEY_L:
+	if key.keycode == KEY_Z and key.is_command_or_control_pressed():
+		if key.shift_pressed:
+			redo_requested.emit()
+		else:
+			undo_requested.emit()
+	elif key.keycode == KEY_L:
 		toggle_log()
 	elif key.keycode == KEY_A:
 		PlayArea.regions_visible = not PlayArea.regions_visible

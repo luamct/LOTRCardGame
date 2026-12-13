@@ -38,6 +38,40 @@ var end_reason: String = ""
 var game_over: bool:
 	get: return result != Result.NONE
 
+# The whole position as plain, ordered data. Two states are the same game when their
+# snapshots are equal: replay checks, undo, and the network desync hash rely on it
+func snapshot() -> Dictionary:
+	var card_rows := {}
+	var ids := cards.keys()
+	ids.sort()
+	for card_id in ids:
+		var c: CardState = cards[card_id]
+		card_rows[card_id] = [c.definition.name, c.owner, c.controller, c.zone, c.attached_to,
+			c.exhausted, c.damage, c.resources, c.progress, c.committed, c.face_down,
+			c.used_this_round.duplicate(), c.used_this_phase.duplicate()]
+	var zone_rows := {}
+	var keys := zones.keys()
+	keys.sort()
+	for key in keys:
+		if not zones[key].is_empty():
+			zone_rows[key] = zones[key].duplicate()
+	return {
+		"cards": card_rows,
+		"zones": zone_rows,
+		"modifiers": modifiers.map(func(m: Modifier): return [m.card_id, m.stat, m.amount, m.duration, m.source_id]),
+		"players": players.map(func(p: PlayerState): return [p.threat, p.eliminated]),
+		"rng": [rng.seed, rng.state],
+		"round": round_number,
+		"phase": phase,
+		"first_player": first_player,
+		"next_card_id": next_card_id,
+		"result": result,
+		"end_reason": end_reason,
+	}
+
+func snapshot_hash() -> int:
+	return var_to_str(snapshot()).hash()
+
 func card(card_id: int) -> CardState:
 	return cards[card_id]
 

@@ -250,6 +250,8 @@ func _notification(what):
 		leave_dragging()
 
 var _motion: Tween
+# Set while the table is rebuilt from the state (undo): every move lands at once
+static var instant_moves := false
 
 # Tweens the card to a new spot, cancelling any move still running so an old one
 # never drags the card to a stale place after it changed parent
@@ -257,6 +259,9 @@ var _motion: Tween
 # played event is held up while it resolves, so every move also settles the scale
 func move_to(target_position: Vector3, target_rotation: Vector3, duration: float, delay: float = 0.0, target_scale: float = 1.0) -> Tween:
 	stop_motion()
+	if instant_moves:
+		duration = 0.0
+		delay = 0.0
 	_motion = create_tween().set_parallel(true)
 	_motion.tween_property(self, "position", target_position, duration).set_delay(delay)
 	_motion.tween_property(self, "rotation_degrees", target_rotation, duration).set_delay(delay)
@@ -321,8 +326,11 @@ func get_texture() -> Texture2D:
 		return ENCOUNTER_BACK if is_encounter_card(data) else PLAYER_BACK
 	return front_material.albedo_texture
 
-func show_side_b():
+func show_side_b(instant: bool = false):
 	if back_material == null:
+		return
+	if instant:
+		front_material.albedo_texture = back_material.albedo_texture
 		return
 	var tween := create_tween()
 	tween.tween_property(mesh, "scale:x", 0.0, 0.15)
@@ -345,6 +353,14 @@ func set_damage(amount: int):
 
 func set_progress(amount: int):
 	_set_token(&"progress", amount)
+
+# The number a token shows, 0 when hidden (read by the table audit)
+func token_value(kind: StringName) -> int:
+	var token: Node3D = _tokens.get(kind)
+	return int(token.get_node("Label").text) if token != null and token.visible else 0
+
+func resource_count() -> int:
+	return $ResourceComponent.resource_tokens.size()
 
 func clear_tokens():
 	for kind in _tokens.keys():

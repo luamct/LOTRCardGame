@@ -143,7 +143,7 @@ html{scroll-padding-top:72px}
 </div></header>
 
 <nav class="scroll" aria-label="Seções">
-<a href="#pastas">Onde fica cada coisa</a><a href="#rodada">Uma rodada</a><a href="#jogada">Caminho de uma jogada</a><a href="#eventos">Eventos</a><a href="#decisoes">Decisões</a><a href="#zonas">Zonas na mesa</a><a href="#cartas">Texto de carta</a><a href="#dados">Dados das cartas</a><a href="#testes">Testes e replay</a><a href="#mexer">Onde mexer</a>
+<a href="#pastas">Onde fica cada coisa</a><a href="#rodada">Uma rodada</a><a href="#jogada">Caminho de uma jogada</a><a href="#eventos">Eventos</a><a href="#decisoes">Decisões</a><a href="#zonas">Zonas na mesa</a><a href="#cartas">Texto de carta</a><a href="#dados">Dados das cartas</a><a href="#testes">Testes, replay e desfazer</a><a href="#mexer">Onde mexer</a>
 </nav>
 
 <section class="band" id="pastas"><div class="wrap">
@@ -360,7 +360,7 @@ func activate(engine: GameEngine, card: CardState, _action: String) -&gt; void:
 </div></section>
 
 <section class="band" id="testes"><div class="wrap">
-<h2>Testes e replay</h2>
+<h2>Testes, replay e desfazer</h2>
 <div class="cols">
 <div>
 <h3>Rodar</h3>
@@ -376,6 +376,10 @@ Godot --headless --path . -s tools/bot_games.gd -- 1 7 0.0 log    # transcriçã
 <h3>Salvar é gravar as respostas</h3>
 <p>Uma partida é a seed, o setup e a lista de respostas aceitas (<code>engine.history</code>). <code>GameEngine.from_save()</code> reconstrói o estado rodando tudo de novo. Por isso toda aleatoriedade passa por <code>state.rng</code>.</p>
 <p>Na mesa, a seed sai no console a cada partida e ESC grava <code>user://last_game.save</code>. Bug achado jogando vira um arquivo que roda headless.</p>
+<h3>Desfazer é jogar de novo com menos respostas</h3>
+<p><code>engine.undo_point(player)</code> diz quantas respostas manter pra voltar à última decisão do jogador, pulando as que a mesa deu sozinha (<code>submit(..., auto = true)</code>, gravadas com <code>"auto"</code> no histórico). <code>phase_start_point(player)</code> usa <code>engine.phase_marks</code>, gravadas em cada início de fase. <code>engine.rewound(count)</code> devolve a partida reconstruída.</p>
+<p>A mesa guarda o save cortado numa variável estática e recarrega a cena; a cena nova reconstrói o engine e se monta do estado (<code>_rebuild_table</code>), sem animação. Refazer guarda o histórico de antes de desfazer enquanto a partida repetir as mesmas respostas.</p>
+<p>Três coisas protegem isso: <code>GameState.snapshot()</code> e o teste de equivalência (cortes aleatórios em partidas do bot reconstroem o mesmo estado), os testes de guarda (script de carta sem <code>var</code>, aleatoriedade só por <code>state.rng</code>) e <code>tools/table_audit.gd</code>, que joga na mesa de verdade, desfazendo no meio, e compara os nós com o estado.</p>
 </div>
 </div>
 </div></section>
