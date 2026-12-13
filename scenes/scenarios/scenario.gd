@@ -29,8 +29,7 @@ const SHORT_PAUSE := 0.3
 @onready var staging_area: PlayArea = $StagingArea
 @onready var engaged_area: PlayArea = $EngagedArea
 @onready var active_location_area: PlayArea = $ActiveLocationArea
-@onready var instructions_label: Label = %InstructionsLabel
-@onready var interaction_button: Button = %PassButton
+@onready var interaction_button: Button = $UI.action_button
 
 var engine := GameEngine.new()
 var cards: Dictionary = {}
@@ -47,14 +46,12 @@ var _resolve_spot: Node3D
 var _offstage: Node3D
 
 func _ready():
-	interaction_button.button_down.connect(on_interaction_button_down)
-	interaction_button.focus_mode = Control.FOCUS_NONE
+	ui.action_pressed.connect(on_interaction_button_down)
 	ui.primary_shortcut.connect(func():
 		var short := _decision != null and _decision.type == Decision.Type.SELECT_CARDS \
 				and _selected.size() < _decision.min_count
-		if interaction_button.visible and not short:
+		if not short:
 			on_interaction_button_down())
-	interaction_button.visible = false
 
 	_encounter_discard = _pile("EncounterDiscard", encounter_deck.position + Vector3(-6, 0, 0))
 	_resolve_spot = _pile("ResolveSpot", RESOLVE_SPOT)
@@ -324,31 +321,29 @@ func _show_decision(decision: Decision):
 			else:
 				_show_picker(decision)
 		Decision.Type.CHOOSE_OPTION:
-			ui.show_options(decision.prompt, decision.options, func(option: String): _answer(option))
+			ui.show_options(decision.prompt, decision.options, func(option: String): _answer(option), decision.kind)
 		Decision.Type.CHOOSE_PLAYER:
 			_answer(decision.options[0])
 
 func _ask_on_table(decision: Decision, button_text: String):
 	_decision = decision
 	_selected.clear()
-	instructions_label.text = decision.prompt
-	instructions_label.get_parent().get_parent().visible = true
-	interaction_button.text = button_text
-	interaction_button.visible = true
+	ui.show_action(decision.prompt, decision.kind, button_text)
+	var outline := Color(ScenarioUI.accent_of(decision.kind), 0.55)
 	if decision.type == Decision.Type.SELECT_CARDS:
-		_mark_selectable(decision.options)
+		_mark_selectable(decision.options, outline)
 	else:
 		var usable := {}
 		for option: Dictionary in decision.options:
 			if option["type"] != "pass":
 				usable[option["card"]] = true
-		_mark_selectable(usable.keys())
+		_mark_selectable(usable.keys(), outline)
 
 # Outlines the cards that answer the decision: on the table, or playable from the hand
-func _mark_selectable(card_ids: Array):
+func _mark_selectable(card_ids: Array, color: Color):
 	for card_id: int in card_ids:
 		if _is_on_table(card_id) or engine.state.card(card_id).zone == GameState.Zone.HAND:
-			cards[card_id].set_selectable(true)
+			cards[card_id].set_selectable(true, color)
 			_selectable.append(card_id)
 
 func _is_on_table(card_id: int) -> bool:
@@ -360,16 +355,14 @@ func _show_picker(decision: Decision):
 	for card_id: int in decision.options:
 		var definition := engine.state.card(card_id).definition
 		entries.append({"id": card_id, "texture": Card.get_card_art_texture(definition), "name": definition.name})
-	ui.show_picker(decision.prompt, entries, decision.min_count, decision.max_count, func(selected: Array): _answer(selected))
+	ui.show_picker(decision.prompt, entries, decision.min_count, decision.max_count, func(selected: Array): _answer(selected), decision.kind)
 
 func _clear_prompt():
 	for card_id in _selectable:
 		cards[card_id].set_selectable(false)
 	_selectable.clear()
 	_decision = null
-	interaction_button.visible = false
-	instructions_label.text = ""
-	instructions_label.get_parent().get_parent().visible = false
+	ui.hide_action()
 
 func _answer(answer: Variant) -> bool:
 	var decision := engine.pending
@@ -436,4 +429,4 @@ func on_card_dropped_to_play(card: Card):
 	if option in _decision.options:
 		_answer(option)
 	else:
-		instructions_label.text = "%s can't be played now" % card.data.name
+		ui.warn_action("%s can't be played now" % card.data.name)

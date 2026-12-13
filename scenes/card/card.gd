@@ -286,6 +286,7 @@ const SELECTABLE_COLOR := Color(1.0, 0.85, 0.35, 0.45)
 
 var _selected := false
 var _selectable := false
+var _selectable_color := SELECTABLE_COLOR
 
 # Bright outline: chosen (committed, or picked in the current decision)
 func set_selected(on: bool):
@@ -293,13 +294,14 @@ func set_selected(on: bool):
 	_update_highlight()
 
 # Faint outline: can be clicked to answer the current decision
-func set_selectable(on: bool):
+func set_selectable(on: bool, color: Color = SELECTABLE_COLOR):
 	_selectable = on
+	_selectable_color = color
 	_update_highlight()
 
 func _update_highlight():
 	highlight_mesh.visible = _selected or _selectable
-	highlight_mesh.set_instance_shader_parameter("aura_color", SELECTED_COLOR if _selected else SELECTABLE_COLOR)
+	highlight_mesh.set_instance_shader_parameter("aura_color", SELECTED_COLOR if _selected else _selectable_color)
 
 func set_face_down(on: bool):
 	face_down = on

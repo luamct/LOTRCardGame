@@ -2,15 +2,34 @@ class_name ScenarioUI
 extends CanvasLayer
 
 signal primary_shortcut
+signal action_pressed
 
-# 2D overlay of the scenario: phase list, questing totals, the game log, and the
-# panels for decisions that are not answered by clicking cards on the table.
+# 2D overlay of the scenario: phase list, questing totals, the action banner,
+# the game log, and the panels for decisions that are not answered by clicking
+# cards on the table.
 
 const LOG_LINES := 200
 const PICKER_CARD_SIZE := Vector2(150, 210)
+const ACTION_FONT := preload("res://assets/fonts/Matrix Bold.ttf")
+
+# Banner tag and accent color by decision kind. Optional windows are calm blue;
+# what the game is waiting on gets a warmer color, red for combat.
+const ACTION_STYLES := {
+	&"action_window": ["YOUR TURN", Color(0.4, 0.65, 1.0)],
+	&"commit": ["QUEST", Color(1.0, 0.78, 0.3)],
+	&"travel": ["TRAVEL", Color(0.45, 0.85, 0.5)],
+	&"optional_engage": ["ENGAGE", Color(1.0, 0.55, 0.2)],
+	&"engage_tie": ["ENGAGE", Color(1.0, 0.55, 0.2)],
+	&"defend": ["DEFEND", Color(1.0, 0.35, 0.3)],
+	&"undefended_damage": ["DAMAGE", Color(1.0, 0.35, 0.3)],
+	&"attack_target": ["ATTACK", Color(1.0, 0.35, 0.3)],
+	&"attackers": ["ATTACK", Color(1.0, 0.35, 0.3)],
+	&"mulligan": ["SETUP", Color(1.0, 0.78, 0.3)],
+	&"response": ["RESPONSE", Color(0.75, 0.5, 1.0)],
+}
+const DEFAULT_ACTION_STYLE := ["CHOOSE", Color(0.75, 0.5, 1.0)]
 
 @onready var turn_highlight = $TurnHighlight
-@onready var instructions_label: Label = %InstructionsLabel
 @onready var questing_panel: PanelContainer = $QuestingPanel
 
 @onready var threat_value: Label = %ThreatValue
@@ -29,7 +48,10 @@ const PICKER_CARD_SIZE := Vector2(150, 210)
 var round_label: Label
 var log_panel: PanelContainer
 var log_label: RichTextLabel
-var log_expanded := false
+var action_panel: PanelContainer
+var action_tag: Label
+var action_label: Label
+var action_button: Button
 var prompt_panel: PanelContainer
 var prompt_label: Label
 var options_box: VBoxContainer
@@ -44,17 +66,19 @@ var _picker_selected: Array[int] = []
 var _picker_min := 0
 var _picker_max := 0
 var _picker_callback: Callable
+var _action_style: StyleBoxFlat
+var _action_pulse: Tween
 
 func _ready():
 	_build_round_label()
 	_build_log()
+	_build_action_banner()
 	_build_prompt()
 	_build_picker()
 	_build_game_over()
 
 func set_turn_phase(phase: Enums.TurnPhase) :
 	turn_highlight.global_position.y = phase_labels[phase].global_position.y - 8
-	instructions_label.text = ""
 
 func set_round(round_number: int):
 	round_label.text = "Round %d" % round_number
@@ -83,11 +107,54 @@ func add_log(line: String):
 	if log_label.get_paragraph_count() > LOG_LINES * 2:
 		log_label.remove_paragraph(0)
 
+# ---------------------------------------------------------------- Action banner
+
+# The decision answered on the table, at the top of the screen, colored by its
+# kind, with the main button (PASS / CONFIRM / NONE)
+static func accent_of(kind: StringName) -> Color:
+	return ACTION_STYLES.get(kind, DEFAULT_ACTION_STYLE)[1]
+
+func show_action(prompt: String, kind: StringName, button_text: String):
+	var style: Array = ACTION_STYLES.get(kind, DEFAULT_ACTION_STYLE)
+	var accent: Color = style[1]
+	action_tag.text = style[0]
+	action_tag.get_parent().get_theme_stylebox("panel").bg_color = accent
+	action_label.text = prompt
+	action_label.add_theme_color_override("font_color", Color.WHITE)
+	action_button.text = button_text
+	_style_button(action_button, accent)
+	_action_style.border_color = accent
+	_action_style.shadow_color = Color(accent, 0.6)
+	action_panel.visible = true
+	_pulse(accent)
+
+# A passing message in the banner, like a card that can't be played now
+func warn_action(text: String):
+	action_label.text = text
+	action_label.add_theme_color_override("font_color", Color(1.0, 0.55, 0.5))
+
+func hide_action():
+	action_panel.visible = false
+	if _action_pulse:
+		_action_pulse.kill()
+
+func _pulse(accent: Color):
+	if _action_pulse:
+		_action_pulse.kill()
+	_action_pulse = create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	var dim := Color(accent, 0.15)
+	var bright := Color(accent, 0.7)
+	_action_pulse.tween_property(_action_style, "shadow_color", dim, 0.9)
+	_action_pulse.tween_property(_action_style, "shadow_color", bright, 0.9)
+
 # ---------------------------------------------------------------- Prompts with buttons
 
-# Shows `prompt` with one button per option; `callback` gets the chosen string
-func show_options(prompt: String, options: Array, callback: Callable):
+# Shows `prompt` with one button per option; `callback` gets the chosen string.
+# `kind` colors the border like the action banner.
+func show_options(prompt: String, options: Array, callback: Callable, kind: StringName = &""):
 	prompt_label.text = prompt
+	var accent := accent_of(kind)
+	prompt_panel.get_theme_stylebox("panel").border_color = accent
 	for child in options_box.get_children():
 		options_box.remove_child(child)
 		child.queue_free()
@@ -96,6 +163,7 @@ func show_options(prompt: String, options: Array, callback: Callable):
 		button.text = "%d. %s" % [options_box.get_child_count() + 1, option] if options.size() > 1 else option
 		button.focus_mode = Control.FOCUS_NONE
 		button.custom_minimum_size = Vector2(0, 40)
+		_style_button(button, accent)
 		button.pressed.connect(func():
 			hide_options()
 			callback.call(option))
@@ -109,8 +177,9 @@ func hide_options():
 
 # Shows cards that are not on the table (hand, deck, discard...) as images to click.
 # `cards` holds {"id", "texture", "name"}; `callback` gets the selected ids.
-func show_picker(prompt: String, cards: Array, min_count: int, max_count: int, callback: Callable):
+func show_picker(prompt: String, cards: Array, min_count: int, max_count: int, callback: Callable, kind: StringName = &""):
 	_picker_selected.clear()
+	picker_panel.get_theme_stylebox("panel").border_color = accent_of(kind)
 	_picker_min = min_count
 	_picker_max = max_count
 	_picker_callback = callback
@@ -197,11 +266,15 @@ func _build_round_label():
 	round_label.offset_right = -33
 	round_label.offset_top = 16
 
-# The log is a short strip at the top; L expands it into a tall panel
+# The log starts hidden; L shows it as a tall panel on the left
 func _build_log():
 	log_panel = _panel(Control.PRESET_TOP_LEFT)
 	log_panel.self_modulate = Color(1, 1, 1, 0.85)
-	_layout_log()
+	log_panel.offset_left = 16
+	log_panel.offset_top = 80
+	log_panel.offset_right = 420
+	log_panel.offset_bottom = 600
+	log_panel.visible = false
 	log_label = RichTextLabel.new()
 	log_label.bbcode_enabled = true
 	log_label.scroll_following = true
@@ -211,14 +284,74 @@ func _build_log():
 	log_panel.add_child(log_label)
 
 func toggle_log():
-	log_expanded = not log_expanded
-	_layout_log()
+	log_panel.visible = not log_panel.visible
 
-func _layout_log():
-	log_panel.offset_left = 16 if log_expanded else 190
-	log_panel.offset_top = 80 if log_expanded else 8
-	log_panel.offset_right = 420 if log_expanded else 640
-	log_panel.offset_bottom = 600 if log_expanded else 84
+func _build_action_banner():
+	action_panel = _panel(Control.PRESET_CENTER_TOP)
+	_action_style = action_panel.get_theme_stylebox("panel")
+	_action_style.bg_color = Color(0.05, 0.045, 0.04, 0.94)
+	_action_style.set_border_width_all(3)
+	_action_style.shadow_size = 14
+	_action_style.set_content_margin_all(14)
+	action_panel.custom_minimum_size = Vector2(560, 0)
+	action_panel.offset_left = -280
+	action_panel.offset_right = 280
+	action_panel.offset_top = 12
+	action_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	action_panel.add_child(row)
+	var texts := VBoxContainer.new()
+	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	texts.alignment = BoxContainer.ALIGNMENT_CENTER
+	texts.add_theme_constant_override("separation", 6)
+	row.add_child(texts)
+	var tag_panel := PanelContainer.new()
+	var tag_style := StyleBoxFlat.new()
+	tag_style.set_corner_radius_all(4)
+	tag_style.content_margin_left = 8
+	tag_style.content_margin_right = 8
+	tag_style.content_margin_top = 1
+	tag_style.content_margin_bottom = 1
+	tag_panel.add_theme_stylebox_override("panel", tag_style)
+	tag_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	texts.add_child(tag_panel)
+	action_tag = Label.new()
+	action_tag.add_theme_font_override("font", ACTION_FONT)
+	action_tag.add_theme_font_size_override("font_size", 14)
+	action_tag.add_theme_color_override("font_color", Color(0.08, 0.06, 0.04))
+	tag_panel.add_child(action_tag)
+	action_label = Label.new()
+	action_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	action_label.add_theme_font_override("font", ACTION_FONT)
+	action_label.add_theme_font_size_override("font_size", 24)
+	action_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	action_label.add_theme_constant_override("outline_size", 4)
+	texts.add_child(action_label)
+	action_button = Button.new()
+	action_button.focus_mode = Control.FOCUS_NONE
+	action_button.custom_minimum_size = Vector2(130, 48)
+	action_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	action_button.add_theme_font_override("font", ACTION_FONT)
+	action_button.add_theme_font_size_override("font_size", 22)
+	action_button.button_down.connect(func(): action_pressed.emit())
+	row.add_child(action_button)
+	action_panel.visible = false
+
+# Filled with the accent color, darker text; lighter on hover
+static func _style_button(button: Button, accent: Color):
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var style := StyleBoxFlat.new()
+		style.set_corner_radius_all(5)
+		style.set_content_margin_all(8)
+		match state:
+			"normal": style.bg_color = accent.darkened(0.15)
+			"hover": style.bg_color = accent.lightened(0.15)
+			"pressed": style.bg_color = accent.darkened(0.35)
+			"disabled": style.bg_color = Color(accent.darkened(0.6), 0.8)
+		button.add_theme_stylebox_override(state, style)
+	for color in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		button.add_theme_color_override(color, Color(0.08, 0.06, 0.04))
 
 # L: log. A: table regions. Space/Enter: confirm the picker, start a new game, or the main button (PASS/CONFIRM).
 # 1-9: the nth option button, or toggle the nth card in the picker.
@@ -237,7 +370,7 @@ func _unhandled_key_input(event: InputEvent):
 		elif picker_panel.visible:
 			if not picker_confirm.disabled:
 				_on_picker_confirm()
-		elif not prompt_panel.visible:
+		elif not prompt_panel.visible and action_panel.visible:
 			primary_shortcut.emit()
 	elif number > 0:
 		var buttons := (picker_cards if picker_panel.visible else options_box).get_children()
