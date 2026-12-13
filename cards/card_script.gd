@@ -35,8 +35,10 @@ func get_actions(_engine: GameEngine, _card: CardState) -> PackedStringArray:
 func activate(_engine: GameEngine, _card: CardState, _action: String) -> void:
 	pass
 
-# Events with a Response played from hand: whether `trigger` (with its context) can
-# be answered by this card, and the effect. Triggers: &"when_revealed", &"shadow"
+# Responses: whether this card can answer `trigger` (with its context), and the
+# effect. Works for events in hand (the engine pays the cost) and for cards in play
+# (the effect pays its own cost, such as exhausting the card). Triggers and their
+# context are listed at GameEngine.trigger()
 func responds_to(_engine: GameEngine, _card: CardState, _trigger: StringName, _context: Dictionary) -> bool:
 	return false
 
@@ -90,6 +92,11 @@ func on_defeated(_engine: GameEngine, _card: CardState) -> bool:
 	return false
 
 # ------------------------------------------------------------ Any card in play
+
+# Forced reactions to a trigger, with no choice (see GameEngine.trigger()). Hooks such
+# as after_travel are about the card's own text; this one is for reacting to others
+func on_trigger(_engine: GameEngine, _card: CardState, _trigger: StringName, _context: Dictionary) -> void:
+	pass
 
 func end_of_round(_engine: GameEngine, _card: CardState) -> void:
 	pass

@@ -150,6 +150,7 @@ static func _is_choice_of(entry: Dictionary, player: int) -> bool:
 
 # Runs `task` after the current task and whatever it scheduled before
 func later(task: Callable) -> void:
+	_insert_at = mini(_insert_at, _tasks.size())
 	_tasks.insert(_insert_at, task)
 	_insert_at += 1
 
@@ -392,6 +393,8 @@ func move_card(card: CardState, to: GameState.Zone, to_top: bool = false, player
 	_sources_dirty = true
 	emit(&"card_moved", {"card": card.id, "from": from, "to": to, "owner": card.owner,
 		"controller": card.controller, "attached_to": card.attached_to, "face_down": card.face_down})
+	if from in GameState.IN_PLAY_ZONES and to not in GameState.IN_PLAY_ZONES:
+		trigger(&"left_play", {"card": card, "from": from})
 
 # Player cards go to the top of their owner's discard pile, encounter cards to the encounter discard
 func discard(card: CardState) -> void:
@@ -485,6 +488,8 @@ func deal_damage(card: CardState, amount: int) -> void:
 	emit(&"damage_changed", {"card": card.id, "damage": card.damage, "amount": amount})
 	if card.damage >= stat(card, &"hit_points"):
 		destroy(card)
+	else:
+		trigger(&"damaged", {"card": card, "amount": amount})
 
 func heal(card: CardState, amount: int) -> void:
 	var healed := mini(amount, card.damage)
@@ -502,6 +507,7 @@ func destroy(card: CardState) -> void:
 	else:
 		discard(card)
 	notify_left_play(card)
+	trigger(&"destroyed", {"card": card, "controller": controller})
 	if card.is_type("Hero") and controller >= 0 and state.heroes(controller).is_empty():
 		eliminate(controller, "all heroes were destroyed")
 
@@ -522,10 +528,31 @@ func add_modifier(card: CardState, stat_name: StringName, amount: int, duration:
 	state.modifiers.append(Modifier.new(card.id, stat_name, amount, duration, -1 if source == null else source.id))
 	emit(&"stats_changed", {"card": card.id})
 
-# Offers each player, in turn order, the Response events in their hand that answer `trigger`
-func offer_responses(trigger: StringName, context: Dictionary) -> void:
+# Something happened that cards may react to. Forced reactions of cards in play run
+# first (CardScript.on_trigger), then each player, in turn order, may answer with
+# Responses: events from their hand or abilities of cards they control in play
+# (CardScript.responds_to / respond). Nothing is asked when no card can respond.
+# Triggers and their context:
+#   &"when_revealed"     {"card", "cancelled"}  an encounter card with "when revealed" text
+#   &"revealed"          {"card"}               any card revealed from the encounter deck
+#   &"shadow"            {"card", "cancelled", "attack"}  a shadow effect about to resolve
+#   &"shadow_dealt"      {"card", "enemy"}
+#   &"defender_declared" {"enemy", "defender", "attack"}
+#   &"damaged"           {"card", "amount"}     after a card in play suffered damage
+#   &"destroyed"         {"card", "controller"}
+#   &"left_play"         {"card", "from"}       after any card left play
+#   &"traveled"          {"card", "player"}     the player is the first player
+func trigger(name: StringName, context: Dictionary) -> void:
+	if state.game_over:
+		return
+	later(_run_trigger.bind(name, context))
+
+func _run_trigger(name: StringName, context: Dictionary) -> void:
+	for source in in_play_with_scripts().duplicate():
+		if source.zone in GameState.IN_PLAY_ZONES:
+			script_of(source).on_trigger(self, source, name, context)
 	for player in state.turn_order():
-		later(_offer_response.bind(player, trigger, context))
+		later(_offer_response.bind(player, name, context))
 
 func eliminate(player: int, reason: String) -> void:
 	var player_state := state.players[player]
@@ -548,6 +575,7 @@ func end_game(result: GameState.Result, reason: String) -> void:
 	state.result = result
 	state.end_reason = reason
 	_tasks.clear()
+	_insert_at = 0
 	pending = null
 	emit(&"game_over", {"result": result, "reason": reason, "score": score()})
 
@@ -801,14 +829,17 @@ func _validate_payment(player: int, card: CardState, payment: Dictionary) -> Str
 		return "payment of %d does not match the cost of %s" % [total, card]
 	return ""
 
-func _offer_response(player: int, trigger: StringName, context: Dictionary) -> void:
+# One question per response the player takes: after answering, the player is asked
+# again with what is left, until they pass or the trigger is cancelled
+func _offer_response(player: int, trigger_name: StringName, context: Dictionary) -> void:
 	if context.get("cancelled", false) or state.players[player].eliminated:
 		return
+	var used: Array = context.get("_responded", [])
 	var by_label := {}
 	var options: Array = ["Pass"]
 	for card in state.zone_cards(GameState.Zone.HAND, player):
 		var script := script_of(card)
-		if script == null or not script.responds_to(self, card, trigger, context):
+		if script == null or not script.responds_to(self, card, trigger_name, context):
 			continue
 		if available_resources(player, card) < stat(card, &"cost"):
 			continue
@@ -816,20 +847,45 @@ func _offer_response(player: int, trigger: StringName, context: Dictionary) -> v
 		if not by_label.has(label):
 			by_label[label] = card
 			options.append(label)
+	for card in controlled_in_play(player):
+		var script := script_of(card)
+		if card.id in used or card.face_down or script == null or not script.responds_to(self, card, trigger_name, context):
+			continue
+		var label := "Use %s" % card.definition.name
+		if by_label.has(label):
+			label = "Use %s (#%d)" % [card.definition.name, card.id]
+		by_label[label] = card
+		options.append(label)
 	if by_label.is_empty():
 		return
-	var source: CardState = context["card"]
-	var prompt := "%s: play a response?" % source.definition.name
+	var subject: CardState = _trigger_subject(context)
+	var prompt := "%s: respond?" % subject.definition.name if subject != null else "Respond?"
 	var on_choice := func(choice: String):
 		if choice == "Pass":
 			return
 		var card: CardState = by_label[choice]
-		_pay_for(player, card, {})
-		_set_aside_while_resolving(card, player)
-		emit(&"card_played", {"card": card.id, "player": player})
-		script_of(card).respond(self, card, context)
-		later(_finish_event.bind(card))
-	choose_option(player, &"response", prompt, options, on_choice, {"trigger": trigger, "card": source.id})
+		used.append(card.id)
+		context["_responded"] = used
+		if card.zone == GameState.Zone.HAND:
+			_pay_for(player, card, {})
+			_set_aside_while_resolving(card, player)
+			emit(&"card_played", {"card": card.id, "player": player})
+			script_of(card).respond(self, card, context)
+			later(_finish_event.bind(card))
+		else:
+			emit(&"card_activated", {"card": card.id, "action": String(trigger_name)})
+			script_of(card).respond(self, card, context)
+		later(_offer_response.bind(player, trigger_name, context))
+	var shown := {"trigger": trigger_name}
+	if subject != null:
+		shown["card"] = subject.id
+	choose_option(player, &"response", prompt, options, on_choice, shown)
+
+static func _trigger_subject(context: Dictionary) -> CardState:
+	for key in ["card", "enemy", "defender"]:
+		if context.get(key) is CardState:
+			return context[key]
+	return null
 
 # ---------------------------------------------------------------- Refresh
 

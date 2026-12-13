@@ -54,6 +54,7 @@ func deal_shadow(enemy: CardState) -> void:
 	card.face_down = true
 	e.move_card(card, GameState.Zone.SHADOW)
 	e.emit(&"shadow_dealt", {"card": card.id, "enemy": enemy.id})
+	e.trigger(&"shadow_dealt", {"card": card, "enemy": enemy})
 
 func discard_shadows() -> void:
 	for card in state.zone_cards(GameState.Zone.SHADOW):
@@ -95,6 +96,7 @@ func _attack(enemy: CardState, player: int) -> void:
 		attack["undefended"] = false
 		e.exhaust(defender)
 		e.emit(&"defender_declared", {"enemy": enemy.id, "defender": defender.id})
+		e.trigger(&"defender_declared", {"enemy": enemy, "defender": defender, "attack": attack})
 	var prompt := "%s attacks (attack %d): declare a defender, or none" % [enemy.definition.name, e.stat(enemy, &"attack")]
 	e.select_cards(player, &"defend", prompt, e.ready_characters(player), 0, 1, on_defender, {"enemy": enemy.id})
 	e.later(_resolve_shadows.bind(attack))
@@ -121,7 +123,7 @@ func _resolve_shadow(shadow: CardState, attack: Dictionary) -> void:
 	if script == null or shadow.definition.shadow == "":
 		return
 	var context := {"card": shadow, "cancelled": false, "attack": attack}
-	e.offer_responses(&"shadow", context)
+	e.trigger(&"shadow", context)
 	e.later(func():
 		if context["cancelled"]:
 			e.log("%s: shadow effect cancelled" % shadow.definition.name)

@@ -124,7 +124,7 @@
   "cancelar": {
    "pronto": true,
    "nome": "Cancelar revelação ou sombra",
-   "como": "resposta da mão via `engine.offer_responses`"
+   "como": "resposta da mão via `engine.trigger`"
   },
   "quando-revelado": {
    "pronto": true,
@@ -172,14 +172,14 @@
    "como": "`setup`, `QuestRules.advance_to`"
   },
   "janela-de-resposta": {
-   "pronto": false,
+   "pronto": true,
    "nome": "Nova janela de resposta",
-   "como": "Gatilhos que o engine ainda não oferece: defensor declarado, dano sofrido, inimigo ou personagem destruído, aliado sai de jogo, depois de viajar (respostas da mão)"
+   "como": "`engine.trigger(nome, contexto)`: `responds_to` / `respond`, da mão ou de carta em jogo. Gatilhos: `damaged`, `defender_declared`, `destroyed`, `left_play`, `traveled`, `shadow_dealt`, `revealed`, `when_revealed`, `shadow` (lista em `GameEngine.trigger`)"
   },
   "resposta-em-jogo": {
-   "pronto": false,
+   "pronto": true,
    "nome": "Carta em jogo reage à revelação",
-   "como": "Hoje só eventos da mão respondem a `when_revealed`; falta um gancho para cartas em jogo"
+   "como": "`responds_to` / `respond` numa carta em jogo (como *Glóin*), ou `on_trigger` pra reação obrigatória (como *Thalin*)"
   },
   "acao-de-fase": {
    "pronto": true,
@@ -272,7 +272,7 @@
     "janela-de-resposta",
     "recursos"
    ],
-   "nota": "Precisa do gatilho \"depois de sofrer dano\"."
+   "nota": "Resposta em jogo ao gatilho `damaged`."
   },
   "Gimli": {
    "dificuldade": 0,
@@ -288,7 +288,7 @@
     "progresso",
     "sentinel-ranged"
    ],
-   "nota": "Precisa do gatilho \"inimigo destruído por um ataque do qual participou\"."
+   "nota": "Gatilho `destroyed` pronto, mas o contexto ainda não diz quem atacou; falta Ranged."
   },
   "Thalin": {
    "dificuldade": 2,
@@ -296,7 +296,7 @@
     "resposta-em-jogo",
     "dano-cura"
    ],
-   "nota": "Precisa de um gancho para cartas em jogo a cada carta revelada."
+   "nota": "Reação obrigatória (`on_trigger`) ao gatilho `revealed`."
   },
   "Éowyn": {
    "dificuldade": 1,
@@ -315,7 +315,7 @@
     "exaurir-preparar",
     "revelar"
    ],
-   "nota": "Cancela como *A Test of Will*, mas é uma carta em jogo, e depois revela a substituta."
+   "nota": "Resposta em jogo ao gatilho `when_revealed`, como *A Test of Will*; depois revela a substituta."
   },
   "Dúnhere": {
    "dificuldade": 3,
@@ -406,7 +406,7 @@
    "tags": [
     "janela-de-resposta"
    ],
-   "nota": "Resposta da mão quando um herói Anão sai de jogo."
+   "nota": "Resposta da mão ao gatilho `left_play` (herói Anão)."
   },
   "Ever Vigilant": {
    "dificuldade": 0,
@@ -448,7 +448,7 @@
     "janela-de-resposta",
     "comprar"
    ],
-   "nota": "Resposta da mão quando um aliado sai de jogo."
+   "nota": "Resposta da mão ao gatilho `left_play` (aliado)."
   },
   "Grim Resolve": {
    "dificuldade": 0,
@@ -487,7 +487,7 @@
     "dano-cura",
     "sentinel-ranged"
    ],
-   "nota": "Precisa do gatilho \"declarado como defensor\"."
+   "nota": "Gatilho `defender_declared` pronto; falta Sentinel."
   },
   "Horseback Archer": {
    "dificuldade": 0,
@@ -557,7 +557,7 @@
     "janela-de-resposta",
     "dano-cura"
    ],
-   "nota": "Precisa do gatilho \"declarado como defensor\"."
+   "nota": "Resposta da mão ao gatilho `defender_declared`."
   },
   "Stand Together": {
    "dificuldade": 3,
@@ -575,7 +575,7 @@
     "janela-de-resposta",
     "progresso"
    ],
-   "nota": "O bônus depende do alvo do ataque, e a resposta precisa do gatilho \"inimigo destruído\"."
+   "nota": "O bônus depende do alvo do ataque; o gatilho `destroyed` ainda não diz quem atacou."
   },
   "Citadel Plate": {
    "dificuldade": 0,
@@ -640,7 +640,7 @@
     "exaurir-preparar",
     "progresso"
    ],
-   "nota": "Resposta da mão depois de viajar."
+   "nota": "Resposta da mão ao gatilho `traveled`."
   },
   "Hasty Stroke": {
    "dificuldade": 1,
@@ -838,7 +838,7 @@
     "janela-de-resposta",
     "espiar-encontro"
    ],
-   "nota": "Gatilho \"sombra dada a inimigo que te ataca\" e mostrar a carta virada só pra quem olha."
+   "nota": "Gatilho `shadow_dealt` pronto; falta mostrar a carta virada só pra quem olha."
   },
   "Self Preservation": {
    "dificuldade": 0,

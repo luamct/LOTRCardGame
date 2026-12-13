@@ -123,10 +123,11 @@ func reveal_encounter_card() -> void:
 		for player in state.turn_order():
 			e.raise_threat(player, doomed)
 
+	e.trigger(&"revealed", {"card": card})
 	var script := e.script_of(card)
-	if script != null and card.definition.text.contains("When Revealed"):
+	if CardScripts.overrides(card.definition, &"when_revealed"):
 		var context := {"card": card, "cancelled": false}
-		e.offer_responses(&"when_revealed", context)
+		e.trigger(&"when_revealed", context)
 		e.later(func():
 			if context["cancelled"]:
 				e.log("%s: \"when revealed\" cancelled" % card.definition.name)
@@ -216,3 +217,4 @@ func _arrive(location: CardState) -> void:
 	var script := e.script_of(location)
 	if script != null:
 		e.later(script.after_travel.bind(e, location))
+	e.trigger(&"traveled", {"card": location, "player": state.first_player})

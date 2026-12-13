@@ -19,7 +19,8 @@ const ATTACK_PAUSE := 0.6
 const SHORT_PAUSE := 0.3
 
 @export var scenario_data: ScenarioData
-# 0 picks a random seed; set one to replay a specific game
+# 0 picks a random seed; set one to replay a specific game. `-- seed=<n>` on the
+# command line does the same without touching the scene
 @export var seed: int = 0
 
 @onready var player: Player = $Player
@@ -74,6 +75,9 @@ func _ready():
 		_restore()
 		return
 	_future.clear()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("seed="):
+			seed = int(arg.trim_prefix("seed="))
 	if seed == 0:
 		seed = randi()
 	print("Seed: %d" % seed)

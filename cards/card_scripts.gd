@@ -18,6 +18,18 @@ static func for_card(definition: CardData) -> CardScript:
 	_cache[definition.name] = script
 	return script
 
+# Whether the card's own script defines `method` (not just the empty CardScript default)
+static func overrides(definition: CardData, method: StringName) -> bool:
+	var script := for_card(definition)
+	if script == null:
+		return false
+	# The method list includes the base class's methods, so an override shows up twice
+	var count := 0
+	for entry in script.get_script().get_script_method_list():
+		if entry["name"] == method:
+			count += 1
+	return count > 1
+
 # A card is implemented when its script says so, or when it has no text beyond keywords
 static func is_implemented(definition: CardData) -> bool:
 	var script := for_card(definition)

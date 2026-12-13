@@ -3,7 +3,8 @@ extends SceneTree
 # Plays on the real table, headless, checking that it shows the state: after every
 # batch of events, and after undo, phase undo and redo thrown in at random. The
 # BotPlayer answers through the scenario's own `_answer`, like the mouse does.
-# Usage: Godot --headless --path . --fixed-fps 30 -s tools/table_audit.gd -- [decisions] [randomness]
+# Usage: Godot --headless --path . --fixed-fps 30 -s tools/table_audit.gd -- [decisions] [randomness] [seed=<n>]
+# The game's seed is printed; pass it back as seed=<n> to replay a failure.
 # Exits with 1 if the table ever disagreed with the state or the engine logged an error.
 #
 # Game classes are loaded only after the first frame: scripts given to -s compile
