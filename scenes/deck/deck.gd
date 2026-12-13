@@ -4,6 +4,7 @@ extends Node3D
 # A face-down stack of card nodes. Order and contents are the engine's business.
 
 func add_card(card: Card):
+	card.stop_motion()
 	if card.get_parent():
 		card.reparent(self, false)
 	else:

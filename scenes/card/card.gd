@@ -122,6 +122,7 @@ func leave_highlight():
 func enter_dragging(mouse_position: Vector3, _camera: Camera3D):
 	camera = _camera
 	state = State.DRAGGING
+	stop_motion()
 	dragging_offset = mouse_position - position
 	transform_at_hand = transform
 
@@ -180,6 +181,21 @@ func _input(event: InputEvent):
 func _notification(what):
 	if what == NOTIFICATION_WM_MOUSE_EXIT and state == State.DRAGGING:
 		leave_dragging()
+
+var _motion: Tween
+
+# Tweens the card to a new spot, cancelling any move still running so an old one
+# never drags the card to a stale place after it changed parent
+func move_to(target_position: Vector3, target_rotation: Vector3, duration: float) -> Tween:
+	stop_motion()
+	_motion = create_tween().set_parallel(true)
+	_motion.tween_property(self, "position", target_position, duration)
+	_motion.tween_property(self, "rotation_degrees", target_rotation, duration)
+	return _motion
+
+func stop_motion():
+	if _motion != null and _motion.is_valid():
+		_motion.kill()
 
 func set_resources(amount: int):
 	$ResourceComponent.set_resources(amount)
@@ -328,11 +344,7 @@ func _tuck(card: Card):
 func _layout_under():
 	for i in attachments.size():
 		var card := attachments[i]
-		var tween := card.create_tween().set_parallel(true)
-		tween.tween_property(card, "position", Vector3(0, -UNDER_DEPTH * (i + 1), -ATTACHMENT_OFFSET * (i + 1)), 0.3)
-		tween.tween_property(card, "rotation_degrees", Vector3(0, card.rest_rotation_y(), 0), 0.3)
+		card.move_to(Vector3(0, -UNDER_DEPTH * (i + 1), -ATTACHMENT_OFFSET * (i + 1)), Vector3(0, card.rest_rotation_y(), 0), 0.3)
 	for i in shadows.size():
 		var card := shadows[i]
-		var tween := card.create_tween().set_parallel(true)
-		tween.tween_property(card, "position", Vector3(1.0 * i, -UNDER_DEPTH * (i + 1), SHADOW_OFFSET * (i + 1)), 0.3)
-		tween.tween_property(card, "rotation_degrees", Vector3(0, 0, 180 if card.face_down else 0), 0.3)
+		card.move_to(Vector3(1.0 * i, -UNDER_DEPTH * (i + 1), SHADOW_OFFSET * (i + 1)), Vector3(0, 0, 180 if card.face_down else 0), 0.3)

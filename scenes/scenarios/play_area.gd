@@ -75,11 +75,8 @@ func reposition_cards():
 	for i in cards.size():
 		var card: Card = cards[i]
 
-		var secs = 0.3
-		var tween: Tween = get_tree().create_tween().set_parallel(true)
 		var pos: Vector3 = Vector3(
 			card_width/2 + i * step,
 			0.01 * i,
 			card_height/2)
-		tween.tween_property(card, "position", pos, secs)
-		tween.tween_property(card, "rotation_degrees", Vector3(0, card.rest_rotation_y(), 0), secs)
+		card.move_to(pos, Vector3(0, card.rest_rotation_y(), 0), 0.3)

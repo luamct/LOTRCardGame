@@ -1,6 +1,8 @@
 class_name ScenarioUI
 extends CanvasLayer
 
+signal primary_shortcut
+
 # 2D overlay of the scenario: phase list, questing totals, the game log, and the
 # panels for decisions that are not answered by clicking cards on the table.
 
@@ -87,10 +89,12 @@ func add_log(line: String):
 func show_options(prompt: String, options: Array, callback: Callable):
 	prompt_label.text = prompt
 	for child in options_box.get_children():
+		options_box.remove_child(child)
 		child.queue_free()
 	for option: String in options:
 		var button := Button.new()
-		button.text = option
+		button.text = "%d. %s" % [options_box.get_child_count() + 1, option] if options.size() > 1 else option
+		button.focus_mode = Control.FOCUS_NONE
 		button.custom_minimum_size = Vector2(0, 40)
 		button.pressed.connect(func():
 			hide_options()
@@ -112,6 +116,7 @@ func show_picker(prompt: String, cards: Array, min_count: int, max_count: int, c
 	_picker_callback = callback
 	picker_label.text = prompt
 	for child in picker_cards.get_children():
+		picker_cards.remove_child(child)
 		child.queue_free()
 	for entry: Dictionary in cards:
 		var button := TextureButton.new()
@@ -121,6 +126,7 @@ func show_picker(prompt: String, cards: Array, min_count: int, max_count: int, c
 		button.custom_minimum_size = PICKER_CARD_SIZE
 		button.tooltip_text = entry["name"]
 		button.toggle_mode = true
+		button.focus_mode = Control.FOCUS_NONE
 		var card_id: int = entry["id"]
 		button.toggled.connect(func(on: bool): _on_picker_toggled(button, card_id, on))
 		picker_cards.add_child(button)
@@ -214,9 +220,42 @@ func _layout_log():
 	log_panel.offset_right = 420 if log_expanded else 640
 	log_panel.offset_bottom = 600 if log_expanded else 84
 
+# L: log. Space/Enter: confirm the picker, start a new game, or the main button (PASS/CONFIRM).
+# 1-9: the nth option button, or toggle the nth card in the picker.
 func _unhandled_key_input(event: InputEvent):
-	if event.is_pressed() and not event.is_echo() and (event as InputEventKey).keycode == KEY_L:
+	var key := event as InputEventKey
+	if not key.pressed or key.echo:
+		return
+	var number := _number_of(key.keycode)
+	if key.keycode == KEY_L:
 		toggle_log()
+	elif key.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		if game_over_panel.visible:
+			get_tree().reload_current_scene()
+		elif picker_panel.visible:
+			if not picker_confirm.disabled:
+				_on_picker_confirm()
+		elif not prompt_panel.visible:
+			primary_shortcut.emit()
+	elif number > 0:
+		var buttons := (picker_cards if picker_panel.visible else options_box).get_children()
+		if not (picker_panel.visible or prompt_panel.visible) or number > buttons.size():
+			return
+		var button: BaseButton = buttons[number - 1]
+		if button.toggle_mode:
+			button.button_pressed = not button.button_pressed
+		else:
+			button.pressed.emit()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+static func _number_of(keycode: Key) -> int:
+	if keycode >= KEY_1 and keycode <= KEY_9:
+		return keycode - KEY_0
+	if keycode >= KEY_KP_1 and keycode <= KEY_KP_9:
+		return keycode - KEY_KP_0
+	return 0
 
 func _build_prompt():
 	prompt_panel = _panel(Control.PRESET_CENTER)
@@ -260,6 +299,7 @@ func _build_picker():
 	picker_cards.alignment = FlowContainer.ALIGNMENT_CENTER
 	scroll.add_child(picker_cards)
 	picker_confirm = Button.new()
+	picker_confirm.focus_mode = Control.FOCUS_NONE
 	picker_confirm.custom_minimum_size = Vector2(200, 40)
 	picker_confirm.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	picker_confirm.pressed.connect(_on_picker_confirm)
@@ -282,6 +322,7 @@ func _build_game_over():
 	game_over_label.add_theme_font_size_override("font_size", 22)
 	box.add_child(game_over_label)
 	var again := Button.new()
+	again.focus_mode = Control.FOCUS_NONE
 	again.text = "New game"
 	again.custom_minimum_size = Vector2(200, 44)
 	again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

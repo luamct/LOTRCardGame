@@ -52,7 +52,7 @@ Resources tipados, todos editáveis no inspetor:
 
 Mapa de zonas do núcleo para nós: `DECK` → `Player/Deck`, `HAND` → leque, `PLAY_AREA` → `HeroesArea`/`AlliesArea` pelo tipo, `STAGING_AREA` → `StagingArea`, `ENGAGED` → `EngagedArea`, `ACTIVE_LOCATION` → `ActiveLocationArea`, `ATTACHED` → debaixo do hospedeiro, aparecendo em cima (`Card.add_attachment`), `SHADOW` → debaixo do inimigo, aparecendo embaixo, virada (`Card.add_shadow`), `QUEST` → `QuestsArea`, `ENCOUNTER_DECK` → `EncounterDeck`, descartes → pilhas criadas em código ao lado dos decks. Deck de missão, separadas, removidas e vitória ficam escondidas.
 
-**`scenarios/ui.gd`** — o overlay 2D: fases, rodada, painel da missão, log em faixa no topo (**L** expande), painel de botões (`show_options`), picker de cartas (`show_picker`) e tela de fim de jogo com "New game". Os painéis novos são montados em código.
+**`scenarios/ui.gd`** — o overlay 2D: fases, rodada, painel da missão, log em faixa no topo (**L** expande), painel de botões (`show_options`), picker de cartas (`show_picker`) e tela de fim de jogo com "New game". Os painéis novos são montados em código. Atalhos: **Espaço/Enter** aperta PASS/CONFIRM (ignora CONFIRM sem o mínimo de cartas escolhidas), confirma o picker ou começa um jogo novo; **1–9** apertam o botão de opção ou marcam a carta do picker com aquele número. Os botões têm `focus_mode = FOCUS_NONE`, senão o Espaço apertaria também o último botão clicado.
 
 **`card/card.gd`** — a vista de um `CardState` (`card_id`, `data`). `Card.create(card_id, data, player)`, nunca instanciada direto. `State` é interação (`REST`, `HIGHLIGHT`, `DRAGGING`); `Zone` é onde o nó está e decide como reage ao mouse. Arraste por raycast contra a camada `dragging_surface`. Exausta = girada -90° em Y (`set_exhausted`). A arte vem do scan PNG carregado direto como `albedo_texture` (surface 2 = frente, surface 1 = verso, só em cartas de missão); `show_side_b()` troca a frente pelo lado B. Fichas de dano (vermelha) e progresso (dourada) são discos com `Label3D` criados sob demanda (`set_damage`, `set_progress`).
 
@@ -119,7 +119,7 @@ Fim de jogo: vitória no último estágio (ou pelo texto de Don't Leave the Path
 
 - Scripts com `class_name` quando são tipo reutilizável; `extends Node` puro nos autoloads
 - `@onready` + `%UniqueName` para nós de UI
-- Movimento de carta sempre por tween (~0.1s em interação, ~0.3-0.5s em compra/reposição)
+- Movimento de carta sempre por `Card.move_to(posição, rotação, duração)` (~0.1s em interação, ~0.3-0.5s em compra/reposição), nunca por um `create_tween()` solto: `move_to` cancela o movimento anterior da carta. Um tween antigo que sobrevive à troca de pai arrasta a carta pra posição da zona velha, relativa ao pai novo (foi assim que as cartas do mulligan apareceram em pé atrás do deck)
 - Grafia **"exhaust"**, como no jogo
 - Mensagens de commit em português, curtas e no presente ("Resolvendo questing", "Física melhor das chips")
 

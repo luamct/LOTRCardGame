@@ -45,12 +45,10 @@ func add_to_hand(card: Card) -> float:
 	card.reparent(cards_container, true)
 	card.zone = Card.Zone.HAND
 
-	var tween: Tween = create_tween().set_parallel(true)
-	tween.tween_property(card, "position", Vector3(7.5, 0, -8), DRAW_DURATION)
-	tween.tween_property(card, "rotation_degrees", Vector3.ZERO, DRAW_DURATION)
-	tween.tween_callback(func():
-		hand_cards.append(card)
-		adjust_cards_in_hand()
+	card.move_to(Vector3(7.5, 0, -8), Vector3.ZERO, DRAW_DURATION).tween_callback(func():
+		if card.zone == Card.Zone.HAND and card not in hand_cards:
+			hand_cards.append(card)
+			adjust_cards_in_hand()
 	).set_delay(DRAW_DURATION + 0.2)
 	return 0.2
 
@@ -64,9 +62,7 @@ func area_for(card: Card) -> PlayArea:
 func add_to_discard(card: Card):
 	card.reparent(discard_pile, true)
 	card.zone = Card.Zone.DISCARD
-	var tween: Tween = create_tween().set_parallel(true)
-	tween.tween_property(card, "position", Vector3(0, 0.02 * discard_pile.get_child_count(), 0), 0.3)
-	tween.tween_property(card, "rotation_degrees", Vector3.ZERO, 0.3)
+	card.move_to(Vector3(0, 0.02 * discard_pile.get_child_count(), 0), Vector3.ZERO, 0.3)
 
 func adjust_cards_in_hand():
 	if hand_cards.size() == 0:
@@ -84,16 +80,13 @@ func adjust_cards_in_hand():
 		var card = hand_cards[i]
 		var x_index = 0.5 + (1 + 2*i - n) * height_curve_step
 
-		var tween: Tween = create_tween().set_parallel(true)
 		var new_position: Vector3 = Vector3(
 			card_width * card_spacing * i - offset,
 			i * 0.01,
 			- cards_height_curve.sample(x_index) * max_card_height * card_height
 		)
-		tween.tween_property(card, "position", new_position, 0.1)
-
 		var middle = (n - 1) * 0.5
-		tween.tween_property(card, "rotation_degrees:y", (i - middle) * max_card_rotation, 0.1)
+		card.move_to(new_position, Vector3(0, (i - middle) * max_card_rotation, 0), 0.1)
 
 func set_threat(value: int):
 	ui_threat.text = str(value)

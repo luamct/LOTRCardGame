@@ -41,6 +41,12 @@ var _offstage: Node3D
 
 func _ready():
 	interaction_button.button_down.connect(on_interaction_button_down)
+	interaction_button.focus_mode = Control.FOCUS_NONE
+	ui.primary_shortcut.connect(func():
+		var short := _decision != null and _decision.type == Decision.Type.SELECT_CARDS \
+				and _selected.size() < _decision.min_count
+		if interaction_button.visible and not short:
+			on_interaction_button_down())
 	interaction_button.visible = false
 
 	_encounter_discard = _pile("EncounterDiscard", encounter_deck.position + Vector3(-6, 0, 0))
@@ -201,15 +207,14 @@ func _place(card: Card, zone: GameState.Zone, event: Dictionary) -> float:
 		GameState.Zone.QUEST:
 			_reparent(card, quests_area)
 			card.zone = Card.Zone.BATTLEFIELD
-			var tween := create_tween().set_parallel(true)
-			tween.tween_property(card, "position", Vector3.ZERO, 0.3)
-			tween.tween_property(card, "rotation_degrees", Vector3(0, card.rotation_at_rest, 0), 0.3)
+			card.move_to(Vector3.ZERO, Vector3(0, card.rotation_at_rest, 0), 0.3)
 		_:
 			# Quest deck, set aside, removed, victory display: not shown on the table
 			return _hide(card)
 	return 0.0
 
 func _hide(card: Card) -> float:
+	card.stop_motion()
 	_reparent(card, _offstage)
 	card.zone = Card.Zone.DISCARD
 	card.visible = false
@@ -218,9 +223,7 @@ func _hide(card: Card) -> float:
 func _to_pile(card: Card, pile: Node3D):
 	_reparent(card, pile)
 	card.zone = Card.Zone.DISCARD
-	var tween := create_tween().set_parallel(true)
-	tween.tween_property(card, "position", Vector3(0, 0.02 * pile.get_child_count(), 0), 0.3)
-	tween.tween_property(card, "rotation_degrees", Vector3.ZERO, 0.3)
+	card.move_to(Vector3(0, 0.02 * pile.get_child_count(), 0), Vector3.ZERO, 0.3)
 
 func _reparent(card: Card, parent: Node):
 	if card.get_parent():
