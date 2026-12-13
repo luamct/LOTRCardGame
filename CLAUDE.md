@@ -94,7 +94,7 @@ Os `.tres` de `assets/resources/cards/` são **gerados, não editados à mão**:
 
 Fontes: `jsons/Revised Core Set.json` (scrapeado) mais `jsons/Revised Core Set - extras.json` (curado à mão: pontos de vitória, que o scraper não pega, e as 4 cartas de missão, que não estão no JSON). Dado faltando ou errado se corrige no extras, nunca no `.tres`. O gerador preserva os UIDs e é idempotente: rodar duas vezes não muda nada.
 
-Montados: deck `leadership.tres` (Aragorn/Théodred/Glóin) e cenário `Passage Through Mirkwood`.
+Decks em `assets/resources/decks/`: `decklist_1.tres` (o padrão da cena e do bot), `mirkwood_equilibrado`, `mirkwood_missao_rapida` e `mirkwood_muralha` (Beravor/Éowyn/Théodred, 50 cartas, só cartas implementadas) e `leadership.tres` (Aragorn/Théodred/Glóin, ainda sem script pros heróis). Cenário montado: `Passage Through Mirkwood`.
 
 Os scans são versionados: ~480 MB em `assets/`, e o `.git` também passa de 480 MB.
 
@@ -143,6 +143,7 @@ Mais helpers da fixture: `advance_to_decision(kind)`, `pending_kind()`, `answer_
 ```
 ~/GameDev/GodotEngine/current/Contents/MacOS/Godot --headless --path . -s tools/bot_games.gd -- 500 1 0.0        # partidas, seed inicial, aleatoriedade
 ~/GameDev/GodotEngine/current/Contents/MacOS/Godot --headless --path . -s tools/bot_games.gd -- 1 7 0.0 log      # transcrição de uma partida
+~/GameDev/GodotEngine/current/Contents/MacOS/Godot --headless --path . -s tools/bot_games.gd -- 500 1 0.0 deck=mirkwood_muralha   # outro deck de assets/resources/decks/
 ```
 
 Sai com código 1 se alguma partida tiver erro da engine, travar ou passar do limite de decisões. Rode depois de mexer em regras ou em scripts de carta.

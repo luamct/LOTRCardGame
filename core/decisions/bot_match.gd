@@ -14,10 +14,10 @@ var decisions := 0
 # Empty while the game went fine, otherwise what went wrong
 var problem := ""
 
-func _init(seed: int, randomness: float = 0.0, player_count: int = 1) -> void:
+func _init(seed: int, randomness: float = 0.0, player_count: int = 1, decklist_path: String = DECKLIST) -> void:
 	var decklists: Array[DeckList] = []
 	for i in player_count:
-		decklists.append(load(DECKLIST))
+		decklists.append(load(decklist_path))
 		bots.append(BotPlayer.new(engine, i, randomness, seed * 31 + i))
 	engine.start(GameSetup.new(seed, load(SCENARIO), decklists))
 

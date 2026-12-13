@@ -86,7 +86,7 @@ O ícone do encounter set é o que liga a carta ao cenário: o **lado A da carta
 ## Setup
 
 1. Separar as cartas de missão do cenário e montar o baralho de encontro com os encounter sets listados no **lado A** da primeira carta de missão
-2. Cada jogador escolhe até 3 heróis e monta um deck de no mínimo 30 cartas  *(⌦ conferir no PDF)*
+2. Cada jogador escolhe até 3 heróis e monta um deck de no mínimo 50 cartas, com no máximo 3 cópias de cada carta (pelo título)
 3. **Nível de ameaça inicial** = soma do custo de ameaça dos heróis
 4. Embaralhar o deck e comprar **6 cartas** de mão inicial  *(⌦ conferir no PDF)*
 5. Resolver as instruções de setup do lado A da primeira carta de missão

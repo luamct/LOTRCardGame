@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="DeckList" load_steps=3 format=3 uid="uid://z8afs5j24apwf"]
+
+[ext_resource type="Script" path="res://scripts/resources/decklist.gd" id="1_1pn5d"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_w1jlp"]
+
+[resource]
+script = ExtResource("1_1pn5d")
+cards = Array[ExtResource("1_w1jlp")]([])
+decklist = "Missão rápida (Mirkwood)
+
+Beravor (Core Set)
+Éowyn (Core Set)
+Théodred (Core Set)
+
+3x Gandalf (Core Set)
+3x Faramir (Core Set)
+3x Snowbourn Scout (Core Set)
+2x Celebrían's Stone (Core Set)
+3x Steward of Gondor (Core Set)
+3x Sneak Attack (Core Set)
+2x Guard of the Citadel (Core Set)
+3x Gléowine (Core Set)
+2x Henamarth Riversong (Core Set)
+2x Erebor Hammersmith (Core Set)
+2x Protector of Lórien (Core Set)
+2x Daughter of the Nimrodel (Core Set)
+3x Northern Tracker (Core Set)
+3x Unexpected Courage (Core Set)
+3x A Test of Will (Core Set)
+3x The Galadhrim's Greeting (Core Set)
+2x Dwarven Tomb (Core Set)
+2x Hasty Stroke (Core Set)
+2x Will of the West (Core Set)
+2x Wandering Took (Core Set)"

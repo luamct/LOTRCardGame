@@ -1,7 +1,8 @@
 extends SceneTree
 
 # Plays solo games with BotPlayer, headless, and reports results and problems.
-# Usage: Godot --headless --path . -s tools/bot_games.gd -- [games] [first_seed] [randomness] [log]
+# Usage: Godot --headless --path . -s tools/bot_games.gd -- [games] [first_seed] [randomness] [log] [deck=<name>]
+# deck=<name> plays with assets/resources/decks/<name>.tres instead of the default deck.
 # Exits with 1 if any game crashed, got stuck or had an answer refused.
 # With "log" as the fourth argument, prints the game log of every game.
 #
@@ -19,7 +20,13 @@ class ErrorCounter extends Logger:
 		pass
 
 func _initialize() -> void:
-	var args := OS.get_cmdline_user_args()
+	var args: Array[String] = []
+	args.assign(OS.get_cmdline_user_args())
+	var deck := "res://assets/resources/decks/decklist_1.tres"
+	for arg: String in args.duplicate():
+		if arg.begins_with("deck="):
+			deck = "res://assets/resources/decks/%s.tres" % arg.trim_prefix("deck=")
+			args.erase(arg)
 	var games := int(args[0]) if args.size() > 0 else 100
 	var first_seed := int(args[1]) if args.size() > 1 else 1
 	var randomness := float(args[2]) if args.size() > 2 else 0.1
@@ -43,7 +50,7 @@ func _initialize() -> void:
 	for i in games:
 		var seed := first_seed + i
 		var errors_before := logger.errors.size()
-		var game = match_script.new(seed, randomness)
+		var game = match_script.new(seed, randomness, 1, deck)
 		if print_log:
 			print("==== Seed %d" % seed)
 			var describe: Callable = load("res://core/log/game_log.gd").describe

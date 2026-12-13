@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="DeckList" load_steps=3 format=3 uid="uid://7mw1u215g87hl"]
+
+[ext_resource type="Script" path="res://scripts/resources/decklist.gd" id="1_1pn5d"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_w1jlp"]
+
+[resource]
+script = ExtResource("1_1pn5d")
+cards = Array[ExtResource("1_w1jlp")]([])
+decklist = "Muralha (Mirkwood)
+
+Beravor (Core Set)
+Éowyn (Core Set)
+Théodred (Core Set)
+
+3x Gandalf (Core Set)
+3x Guard of the Citadel (Core Set)
+3x Silverlode Archer (Core Set)
+2x Faramir (Core Set)
+3x Steward of Gondor (Core Set)
+2x Sneak Attack (Core Set)
+1x Snowbourn Scout (Core Set)
+3x Erebor Hammersmith (Core Set)
+3x Daughter of the Nimrodel (Core Set)
+3x Forest Snare (Core Set)
+3x Protector of Lórien (Core Set)
+2x Gléowine (Core Set)
+1x Henamarth Riversong (Core Set)
+3x Northern Tracker (Core Set)
+3x Hasty Stroke (Core Set)
+3x Stand and Fight (Core Set)
+3x A Test of Will (Core Set)
+2x Dwarven Tomb (Core Set)
+2x Unexpected Courage (Core Set)
+2x The Galadhrim's Greeting (Core Set)"
