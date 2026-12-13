@@ -80,9 +80,9 @@ func _ready():
 
 func set_turn_phase(phase: Enums.TurnPhase) :
 	var label: Label = phase_labels[phase]
-	var left := label.global_position.x - 6
-	turn_highlight.global_position = Vector2(left, label.global_position.y - 1)
-	turn_highlight.size = Vector2(phases_panel.global_position.x + phases_panel.size.x - 9 - left, label.size.y + 2)
+	var left := label.global_position.x - 8
+	turn_highlight.global_position = Vector2(left, label.global_position.y - 2)
+	turn_highlight.size = Vector2(phases_panel.global_position.x + phases_panel.size.x - 7 - left, label.size.y + 5)
 
 func set_round(round_number: int):
 	round_label.text = "Round %d" % round_number
