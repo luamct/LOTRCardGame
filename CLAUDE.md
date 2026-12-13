@@ -147,7 +147,7 @@ Runner próprio (`tests/runner.gd`), sem GUT/gdUnit4: cada `tests/**/test_*.gd` 
 
 Antes de dar uma regra como pronta, quebre-a de propósito e confira que algum teste falha.
 
-Mais helpers da fixture: `advance_to_decision(kind)`, `pending_kind()`, `answer_cards(names)`, `put_in_play(name)`, `put_encounter(name, zone)`, `stack_encounter(name)` (próxima carta revelada), `setup_attack(enemy, shadow)` (para na declaração de defensor), `quiet_encounter_deck()` (só locais no baralho de encontro, pra rodadas sem ataque), `current_quest_named(name)` e `reopen_action_window()`.
+Mais helpers da fixture: `advance_to_decision(kind)`, `pending_kind()`, `answer_cards(names)`, `put_in_play(name)`, `put_encounter(name, zone)`, `stack_encounter(name)` (próxima carta revelada), `setup_attack(enemy, shadow)` (para na declaração de defensor), `quiet_encounter_deck()` (só locais no baralho de encontro, pra rodadas sem ataque), `current_quest_named(name)`, `reopen_action_window()` e `create(name, zone)` (cria uma carta que não está no deck da fixture, como as de Tactics).
 
 ### Bot
 

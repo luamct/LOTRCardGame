@@ -161,6 +161,10 @@ func card_named(card_name: String, which: GameState.Zone, owner: int = -1) -> Ca
 func hero(card_name: String) -> CardState:
 	return card_named(card_name, GameState.Zone.PLAY_AREA, 0)
 
+# Creates a card that is not in the game yet (one outside the fixture's deck)
+func create(card_name: String, zone: GameState.Zone = GameState.Zone.HAND, player: int = 0) -> CardState:
+	return engine.create_card(CardDatabase.card_by_name(card_name), player, zone)
+
 # Moves a card of the player's deck into the hand, for setting up a test
 func put_in_hand(card_name: String, player: int = 0) -> CardState:
 	var card := card_named(card_name, GameState.Zone.DECK, player)
