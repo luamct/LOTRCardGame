@@ -106,7 +106,15 @@ func _apply_event(event: Dictionary) -> float:
 		&"card_created":
 			_create_card_node(event)
 		&"card_moved":
-			return _move_card_node(cards[event["card"]], event)
+			var from_deck := _deck_for(event["from"])
+			if from_deck != null and from_deck == _deck_for(event["to"]):
+				return 0.0
+			return _move_card_node(_card_node(event, from_deck), event)
+		&"zone_shuffled":
+			var deck := _deck_for(event["zone"])
+			if deck != null:
+				deck.shuffle()
+				return SHORT_PAUSE
 		&"card_exhausted":
 			cards[event["card"]].set_exhausted(event["exhausted"])
 		&"resources_changed":
@@ -152,11 +160,36 @@ func _apply_event(event: Dictionary) -> float:
 	return 0.0
 
 func _create_card_node(event: Dictionary):
+	var deck := _deck_for(event["zone"])
+	if deck != null:
+		deck.set_count(deck.count + 1)
+		return
+	var card := _new_card_node(event["card"])
 	var card_state := engine.state.card(event["card"])
+	_place(card, event["zone"], {"card": card_state.id, "controller": card_state.controller, "attached_to": -1, "face_down": false})
+
+func _new_card_node(card_id: int) -> Card:
+	var card_state := engine.state.card(card_id)
 	var owner_view: Player = player if card_state.owner == LOCAL_PLAYER else null
 	var card := Card.create(card_state.id, card_state.definition, owner_view)
 	cards[card_state.id] = card
-	_place(card, event["zone"], {"card": card_state.id, "controller": card_state.controller, "attached_to": -1, "face_down": false})
+	return card
+
+# Cards in a deck are only data: their node is made when they leave it
+func _card_node(event: Dictionary, from_deck: Deck) -> Card:
+	if from_deck == null:
+		return cards[event["card"]]
+	var card := _new_card_node(event["card"])
+	from_deck.take(card)
+	return card
+
+func _deck_for(zone: GameState.Zone) -> Deck:
+	match zone:
+		GameState.Zone.DECK:
+			return player.deck
+		GameState.Zone.ENCOUNTER_DECK:
+			return encounter_deck
+	return null
 
 func _move_card_node(card: Card, event: Dictionary) -> float:
 	var from: GameState.Zone = event["from"]
@@ -188,8 +221,7 @@ func _place(card: Card, zone: GameState.Zone, event: Dictionary) -> float:
 	card.visible = true
 	match zone:
 		GameState.Zone.DECK:
-			card.zone = Card.Zone.DECK
-			player.deck.add_card(card)
+			_into_deck(card, player.deck)
 		GameState.Zone.HAND:
 			return player.add_to_hand(card)
 		GameState.Zone.DISCARD:
@@ -197,8 +229,7 @@ func _place(card: Card, zone: GameState.Zone, event: Dictionary) -> float:
 		GameState.Zone.PLAY_AREA:
 			player.area_for(card).add_card(card)
 		GameState.Zone.ENCOUNTER_DECK:
-			card.zone = Card.Zone.DECK
-			encounter_deck.add_card(card)
+			_into_deck(card, encounter_deck)
 		GameState.Zone.ENCOUNTER_DISCARD:
 			_to_pile(card, _encounter_discard)
 		GameState.Zone.STAGING_AREA:
@@ -240,6 +271,10 @@ func _leave_resolve_spot(card: Card, to: GameState.Zone, event: Dictionary) -> f
 		if card.get_parent() == _resolve_spot:
 			_place(card, to, event))
 	return hold + 0.3
+
+func _into_deck(card: Card, deck: Deck):
+	cards.erase(card.card_id)
+	deck.put(card)
 
 func _hide(card: Card) -> float:
 	card.stop_motion()
