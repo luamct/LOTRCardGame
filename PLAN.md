@@ -246,7 +246,7 @@ Consequência que vale avisar: voltar e comprar de novo dá a mesma carta, porqu
 
 Hoje a mesa só sabe se montar a partir dos eventos, um por um, com animação. Pra voltar, ela precisa se montar a partir do **estado**: apagar os nós e recriar cada carta onde o `GameState` diz, com fichas, exaustão, comprometimento, carta virada, anexos e sombras, mais ameaça, rodada, fase, contagem dos decks e pilhas de descarte. É a mesma peça que o M2 pede pra entrar e reconectar no meio da partida, então ela é feita uma vez e serve aos dois.
 
-Na prática, desfazer recarrega a cena e a cena nova se monta do estado reconstruído (`_rebuild_table`), então nada da mesa antiga (tween, timer, carta em voo) sobra pra atrapalhar.
+Na prática, desfazer recarrega a cena e a cena nova se monta do estado reconstruído (`TableView.rebuild`), então nada da mesa antiga (tween, timer, carta em voo) sobra pra atrapalhar.
 
 Remontar a mesa do estado só funciona se tudo o que ela mostra vier do estado. Uma auditoria mesa × estado compara os nós com o `GameState` depois de cada lote de eventos e depois de cada desfazer. Assim, um visual novo que esquecer de entrar na remontagem quebra um teste, e não aparece só quando alguém desfaz.
 
@@ -273,7 +273,7 @@ No M2, desfazer vira um comando pro host, que reconstrói a partida e manda o es
 - [x] Testes de guarda: script de carta sem `var` de instância; nada de aleatoriedade ou relógio fora do `state.rng`
 
 **Mesa**
-- [x] `_rebuild_table()`: remonta a mesa inteira a partir do `GameState`, sem animação
+- [x] `TableView.rebuild()`: remonta a mesa inteira a partir do `GameState`, sem animação
 - [x] Nada do que estava agendado sobrevive ao voltar: desfazer e refazer recarregam a cena, então fila de eventos, timers e tweens da mesa antiga somem junto com ela
 - [x] Auditoria mesa × estado, depois de cada lote de eventos e de cada desfazer: `tools/table_audit.gd` joga na mesa de verdade, headless, desfazendo e refazendo no meio
 
@@ -310,7 +310,7 @@ A alternativa, *lockstep* (todos rodam o engine e trocam só comandos), usa meno
 - [ ] Lobby: criar partida, entrar, escolher deck, pronto
 - [ ] Controlador remoto e filtragem de eventos por jogador. Além das mãos, cartas viradas (`CardState.face_down`, hoje só as sombras) chegam ao cliente sem identidade até serem reveladas. No jogo local a mesa já esconde a frente delas: verso do tipo certo e sem ampliação no hover
 - [ ] UI multijogador: áreas de jogo dos outros, ameaça de cada um, de quem é a vez de decidir, primeiro jogador
-- [ ] Snapshot de estado para entrar e reconectar (a mesa já sabe se remontar do estado, ver [Desfazer](#desfazer))
+- [ ] Entrar e reconectar por replay: o host manda o save (seed + respostas) e o cliente reconstrói a partida e a mesa, como no [Desfazer](#desfazer). Um snapshot do `GameState` não basta: a fila de tarefas do engine (o que vem depois da decisão aberta) é código, não dado
 - [ ] Hash de estado para detectar dessincronização (`GameState.snapshot()`, do Desfazer)
 - [ ] Testes: dois engines conectados localmente, jogados por bots
 

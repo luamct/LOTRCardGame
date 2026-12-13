@@ -141,3 +141,31 @@ func _scripts(root: String) -> Array[String]:
 	for sub in dir.get_directories():
 		found.append_array(_scripts(root.path_join(sub)))
 	return found
+
+# Facts of the game live in GameState, where snapshot() sees them. The engine and its
+# rule modules may hold only wiring and work in progress, all rebuilt by a replay;
+# a new variable here has to be added on purpose, after deciding where it belongs
+func test_engine_keeps_no_game_facts_outside_the_state() -> void:
+	var allowed := {
+		"res://core/engine/game_engine.gd": ["state", "setup", "pending", "history", "phase_marks", "record_events",
+			"events", "excluded_cards", "quest", "encounter", "combat", "_tasks", "_insert_at", "_end_of_phase",
+			"_end_of_round", "_sources", "_sources_dirty"],
+		"res://core/engine/combat_rules.gd": ["engine", "state", "step", "_engine"],
+		"res://core/engine/quest_rules.gd": ["engine", "state", "_engine"],
+		"res://core/engine/encounter_rules.gd": ["engine", "state", "_engine"],
+	}
+	var declaration := RegEx.create_from_string("^var\\s+(\\w+)")
+	for path in allowed:
+		for line in FileAccess.get_file_as_string(path).split("\n"):
+			var found := declaration.search(line)
+			if found != null and found.get_string(1) not in allowed[path]:
+				fail("%s declares `%s`: game facts go in GameState or CardState" % [path, found.get_string(1)])
+
+func test_combat_marks_are_part_of_the_snapshot() -> void:
+	var game := GameFixture.solo()
+	var enemy := game.setup_attack("Forest Spider")
+	assert_true(enemy.used_this_phase.has(CombatRules.ATTACKED))
+	assert_eq(game.state.combat_step, &"enemy_attacks")
+	var before := game.state.snapshot_hash()
+	enemy.used_this_phase.erase(CombatRules.ATTACKED)
+	assert_ne(game.state.snapshot_hash(), before)

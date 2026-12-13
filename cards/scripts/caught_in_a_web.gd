@@ -21,12 +21,12 @@ func before_refresh(engine: GameEngine, card: CardState) -> void:
 	var host := engine.state.card(card.attached_to)
 	if not host.exhausted:
 		return
-	engine.keep_exhausted[host.id] = true
+	engine.keep_exhausted(host)
 	if host.resources < 2:
 		return
 	var prompt := "Caught in a Web: pay 2 resources from %s to ready it?" % host.definition.name
 	engine.choose_option(host.controller, &"caught_in_a_web", prompt, [PAY, STAY], func(choice: String):
 		if choice == PAY:
 			engine.add_resources(host, -2)
-			engine.keep_exhausted.erase(host.id)
+			engine.keep_exhausted(host, false)
 	)

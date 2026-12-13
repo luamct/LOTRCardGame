@@ -362,6 +362,14 @@ func token_value(kind: StringName) -> int:
 func resource_count() -> int:
 	return $ResourceComponent.resource_tokens.size()
 
+# Back to a plain card when it leaves play: no tokens, marks or turn
+func leave_play():
+	clear_tokens()
+	set_selected(false)
+	committed = false
+	exhausted = false
+	face_down = false
+
 func clear_tokens():
 	for kind in _tokens.keys():
 		_set_token(kind, 0)

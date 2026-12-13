@@ -101,7 +101,7 @@ func on_trigger(_engine: GameEngine, _card: CardState, _trigger: StringName, _co
 func end_of_round(_engine: GameEngine, _card: CardState) -> void:
 	pass
 
-# Runs before cards ready in the refresh phase; add ids to engine.keep_exhausted
+# Runs before cards ready in the refresh phase; engine.keep_exhausted(card) stops one from readying
 func before_refresh(_engine: GameEngine, _card: CardState) -> void:
 	pass
 

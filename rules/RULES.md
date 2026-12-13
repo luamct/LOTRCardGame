@@ -208,7 +208,7 @@ Onde cada regra vive no projeto (ver também o [CLAUDE.md](../CLAUDE.md) na raiz
 | Resource match ao jogar | `GameEngine.payers_for()`, `_auto_payment()`, `_validate_payment()` | ok, combinando heróis |
 | Únicos não se repetem em jogo | `GameEngine.can_play()` | ok |
 | Anexos e restrição "Restricted" | `GameEngine._play_card()`, `attach()`, `cards/attachments.gd` | ok |
-| Eventos e respostas | `GameEngine._play_card()`, `offer_responses()` | ok; A Test of Will e Hasty Stroke |
+| Eventos e respostas | `GameEngine._play_card()`, `trigger()` | ok; A Test of Will e Hasty Stroke |
 | Comprometer exaurindo | `QuestRules._ask_commit()` | ok |
 | Staging: 1 carta por jogador, surge, doomed | `QuestRules.reveal_encounter_card()` | ok |
 | When Revealed de traições, locais e inimigos | scripts em `cards/scripts/` | ok |

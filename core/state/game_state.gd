@@ -28,6 +28,8 @@ var cards: Dictionary = {}
 var zones: Dictionary = {}
 var modifiers: Array[Modifier] = []
 var rng := RandomNumberGenerator.new()
+# Combat step, see CombatRules.step
+var combat_step: StringName = &""
 var round_number: int = 0
 var phase: Phase = Phase.SETUP
 var first_player: int = 0
@@ -64,6 +66,7 @@ func snapshot() -> Dictionary:
 		"round": round_number,
 		"phase": phase,
 		"first_player": first_player,
+		"combat_step": combat_step,
 		"next_card_id": next_card_id,
 		"result": result,
 		"end_reason": end_reason,

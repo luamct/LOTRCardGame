@@ -11,13 +11,18 @@ var engine: GameEngine:
 var state: GameState:
 	get: return engine.state
 
-# Where the phase is: &"shadows", &"enemy_attacks", &"player_attacks" or &"done"
-var step: StringName = &""
+# Where the phase is: &"shadows", &"enemy_attacks", &"player_attacks" or &"done".
+# Kept in the state, like every other fact of the game, so a snapshot sees it
+var step: StringName:
+	get: return state.combat_step
+	set(value): state.combat_step = value
+
+# Enemies that already attacked, or were attacked by players, carry these marks in
+# used_this_phase, which the end of the phase clears
+const ATTACKED := "attacked"
+const ATTACKED_BY_PLAYERS := "attacked_by_players"
 
 var _engine: WeakRef
-# Enemy ids that already attacked, or were attacked by players, this phase
-var _enemies_attacked: Dictionary = {}
-var _attacked_by_players: Dictionary = {}
 
 func _init(owner: GameEngine) -> void:
 	_engine = weakref(owner)
@@ -36,8 +41,6 @@ func engaged_in_order(player: int) -> Array[CardState]:
 
 func deal_shadows() -> void:
 	step = &"shadows"
-	_enemies_attacked.clear()
-	_attacked_by_players.clear()
 	for player in state.turn_order():
 		for enemy in engaged_in_order(player):
 			deal_shadow(enemy)
@@ -71,8 +74,8 @@ func _next_enemy_attack(player: int) -> void:
 	if state.players[player].eliminated:
 		return
 	for enemy in engaged_in_order(player):
-		if not _enemies_attacked.has(enemy.id):
-			_enemies_attacked[enemy.id] = true
+		if not enemy.used_this_phase.has(ATTACKED):
+			enemy.used_this_phase[ATTACKED] = true
 			_attack(enemy, player)
 			engine.later(_next_enemy_attack.bind(player))
 			return
@@ -167,14 +170,14 @@ func _next_player_attack(player: int) -> void:
 	if state.players[player].eliminated:
 		return
 	var targets: Array[CardState] = []
-	targets.assign(engaged_in_order(player).filter(func(c: CardState): return not _attacked_by_players.has(c.id)))
+	targets.assign(engaged_in_order(player).filter(func(c: CardState): return not c.used_this_phase.has(ATTACKED_BY_PLAYERS)))
 	if targets.is_empty() or e.ready_characters(player).is_empty():
 		return
 	e.select_cards(player, &"attack_target", "Choose an enemy to attack, or none to end your attacks", targets, 0, 1, func(chosen: Array):
 		if chosen.is_empty():
 			return
 		var enemy: CardState = chosen[0]
-		_attacked_by_players[enemy.id] = true
+		enemy.used_this_phase[ATTACKED_BY_PLAYERS] = true
 		var on_attackers := func(attackers: Array): _player_attack(enemy, attackers)
 		var available := e.ready_characters(player)
 		e.select_cards(player, &"attackers", "Declare attackers against %s" % enemy.definition.name,

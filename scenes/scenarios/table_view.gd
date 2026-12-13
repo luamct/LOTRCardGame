@@ -1,0 +1,444 @@
+class_name TableView
+extends Node
+
+# Shows the game on the table. Replays the engine's events at a readable pace (each
+# handler returns how long to wait before the next one), rebuilds the whole table
+# from the state after an undo, and audits that the table shows the state.
+#
+# Where a card is shown is decided in one place, spot(): event playback, the rebuild
+# and the audit all go through it, so a new zone or visual is added once.
+
+const PHASE_PAUSE := 0.4
+const REVEAL_PAUSE := 0.6
+const ATTACK_PAUSE := 0.6
+const SHORT_PAUSE := 0.3
+# How long a revealed treachery or a played event stays held up before it goes to the discard pile
+const RESOLVE_HOLD := 1.5
+const RESOLVE_SCALE := 1.6
+# On screen, between the centered prompt panel (a response to the card shows there) and the phases panel
+const RESOLVE_SPOT := Vector3(17, 3, 9.5)
+
+enum Spot { DECK, HAND, ROW, ATTACHMENT, SHADOW, PILE, QUEST, RESOLVE, HIDDEN }
+
+var scenario: Scenario
+var cards: Dictionary = {}
+
+var engine: GameEngine:
+	get: return scenario.engine
+var player: Player:
+	get: return scenario.player
+var ui: ScenarioUI:
+	get: return scenario.ui
+
+var _events: Array[Dictionary] = []
+var _clock: float = 0.0
+var _busy_until: float = 0.0
+# Cards still held up at the resolve spot after the engine moved them on
+var _holding := 0
+var _encounter_discard: Node3D
+# Where a revealed treachery or a played event is shown while it resolves
+var _resolve_spot: Node3D
+var _offstage: Node3D
+# The quest panel follows the committed willpower until the quest resolves, then
+# keeps the resolved numbers until the phase ends
+var _quest_resolved := false
+
+func _init(owner: Scenario) -> void:
+	scenario = owner
+	name = "TableView"
+
+func setup():
+	_encounter_discard = _pile("EncounterDiscard", scenario.encounter_deck.position + Vector3(-6, 0, 0))
+	_resolve_spot = _pile("ResolveSpot", RESOLVE_SPOT)
+	_offstage = _pile("Offstage", Vector3(0, -5, 0))
+
+func enqueue(event: Dictionary):
+	_events.append(event)
+
+func _process(delta):
+	_clock += delta
+	while not _events.is_empty() and _clock >= _busy_until:
+		var wait := _apply_event(_events.pop_front())
+		if wait > 0:
+			_busy_until = _clock + wait
+
+# Nothing left to animate: events applied, pauses over, no card held up, no card in flight
+func is_settled() -> bool:
+	if not _events.is_empty() or _clock < _busy_until or _holding > 0:
+		return false
+	for card: Card in cards.values():
+		if card._motion != null and card._motion.is_running():
+			return false
+	return true
+
+# ---------------------------------------------------------------- Where cards are shown
+
+# Where the table shows a card that is in `zone`: the kind of spot and its node
+# (the deck, the row, the host card, the pile), or null when the kind needs none
+func spot(card: Card, zone: GameState.Zone, controller: int, attached_to: int) -> Array:
+	if zone in GameState.PLAYER_ZONES and controller != Scenario.LOCAL_PLAYER:
+		return [Spot.HIDDEN, null]
+	match zone:
+		GameState.Zone.DECK:
+			return [Spot.DECK, player.deck]
+		GameState.Zone.ENCOUNTER_DECK:
+			return [Spot.DECK, scenario.encounter_deck]
+		GameState.Zone.HAND:
+			return [Spot.HAND, null]
+		GameState.Zone.PLAY_AREA:
+			return [Spot.ROW, player.area_for(card)]
+		GameState.Zone.STAGING_AREA:
+			return [Spot.ROW, scenario.staging_area]
+		GameState.Zone.ENGAGED:
+			return [Spot.ROW, scenario.engaged_area]
+		GameState.Zone.ACTIVE_LOCATION:
+			return [Spot.ROW, scenario.active_location_area]
+		GameState.Zone.ATTACHED:
+			return [Spot.ATTACHMENT, cards.get(attached_to)]
+		GameState.Zone.SHADOW:
+			return [Spot.SHADOW, cards.get(attached_to)]
+		GameState.Zone.DISCARD:
+			return [Spot.PILE, player.discard_pile]
+		GameState.Zone.ENCOUNTER_DISCARD:
+			return [Spot.PILE, _encounter_discard]
+		GameState.Zone.QUEST:
+			return [Spot.QUEST, scenario.quests_area]
+		GameState.Zone.SET_ASIDE when card.data.type in ["Treachery", "Event"]:
+			return [Spot.RESOLVE, _resolve_spot]
+	# Quest deck, set aside, removed, victory display: not shown on the table
+	return [Spot.HIDDEN, null]
+
+# Puts a card node at its spot. Returns how long to wait before the next event
+func place(card: Card, zone: GameState.Zone, controller: int, attached_to: int, face_down: bool = false) -> float:
+	card.visible = true
+	var at := spot(card, zone, controller, attached_to)
+	var node: Node = at[1]
+	match at[0]:
+		Spot.DECK:
+			cards.erase(card.card_id)
+			node.put(card)
+		Spot.HAND:
+			return player.add_to_hand(card)
+		Spot.ROW:
+			node.add_card(card)
+		Spot.ATTACHMENT:
+			node.add_attachment(card)
+		Spot.SHADOW:
+			card.face_down = face_down
+			node.add_shadow(card)
+		Spot.PILE:
+			_reparent(card, node)
+			card.zone = Card.Zone.DISCARD
+			card.move_to(Vector3(0, 0.02 * node.get_child_count(), 0), Vector3.ZERO, 0.3)
+		Spot.QUEST:
+			_reparent(card, node)
+			card.zone = Card.Zone.BATTLEFIELD
+			card.move_to(Vector3.ZERO, Vector3(0, card.rotation_at_rest, 0), 0.3)
+		Spot.RESOLVE:
+			return _hold_up(card)
+		Spot.HIDDEN:
+			return _hide(card)
+	return 0.0
+
+# "" when the node is at the spot of its zone, else what is wrong
+func _check_spot(card: Card, card_state: CardState) -> String:
+	var at := spot(card, card_state.zone, card_state.controller, card_state.attached_to)
+	var node: Node = at[1]
+	var ok := true
+	match at[0]:
+		Spot.HAND:
+			ok = card in player.hand_cards
+		Spot.ROW:
+			ok = card in node.cards
+		Spot.ATTACHMENT:
+			ok = card.host == node and card in node.attachments
+		Spot.SHADOW:
+			ok = card.host == node and card in node.shadows
+		Spot.PILE, Spot.QUEST, Spot.RESOLVE:
+			ok = card.get_parent() == node
+		Spot.HIDDEN:
+			return "" if not card.visible else "is visible but should be hidden"
+	if not ok:
+		return "is shown under %s" % card.get_parent().name
+	if not card.visible:
+		return "is hidden"
+	return ""
+
+# Takes the node out of wherever it is shown now, before it goes somewhere else
+func _take_away(card: Card):
+	if card.zone == Card.Zone.HAND:
+		player.remove_from_hand(card)
+	elif card.host != null:
+		card.remove_from_host()
+	elif card.get_parent() is PlayArea:
+		card.get_parent().remove_card(card)
+
+# ---------------------------------------------------------------- Events
+
+# Shows one engine event. Returns how long to wait before the next one.
+# Handlers read the event, not the state: the state is already ahead of the table.
+func _apply_event(event: Dictionary) -> float:
+	var line := GameLog.describe(engine.state, event)
+	if line != "":
+		ui.add_log(line)
+	var wait := _show_event(event)
+	# Stat changes and characters leaving play change the committed willpower too
+	if engine.state.phase == GameState.Phase.QUEST and not _quest_resolved and event["type"] != &"decision_requested":
+		ui.set_willpower(_committed_willpower())
+	return wait
+
+func _show_event(event: Dictionary) -> float:
+	match event["type"]:
+		&"card_created":
+			_create_card_node(event)
+		&"card_moved":
+			var from_deck := _deck_for(event["from"])
+			if from_deck != null and from_deck == _deck_for(event["to"]):
+				return 0.0
+			return _move_card_node(_card_node(event, from_deck), event)
+		&"zone_shuffled":
+			var deck := _deck_for(event["zone"])
+			if deck != null:
+				deck.shuffle()
+				return SHORT_PAUSE
+		&"card_exhausted":
+			cards[event["card"]].set_exhausted(event["exhausted"])
+		&"resources_changed":
+			cards[event["card"]].set_resources(event["resources"])
+		&"damage_changed":
+			cards[event["card"]].set_damage(event["damage"])
+			return SHORT_PAUSE if event["amount"] > 0 else 0.0
+		&"progress_changed":
+			cards[event["card"]].set_progress(event["progress"])
+		&"threat_changed":
+			if event["player"] == Scenario.LOCAL_PLAYER:
+				player.set_threat(event["threat"])
+		&"committed_changed":
+			cards[event["card"]].set_committed(event["committed"])
+		&"round_started":
+			ui.set_round(event["round"])
+		&"phase_started":
+			show_phase(event["phase"])
+			return PHASE_PAUSE
+		&"encounter_revealed", &"traveled", &"location_explored", &"stage_defeated":
+			return REVEAL_PAUSE
+		&"quest_flipped":
+			cards[event["card"]].show_side_b()
+			return REVEAL_PAUSE
+		&"shadow_revealed":
+			cards[event["card"]].set_face_down(false)
+			return REVEAL_PAUSE
+		&"enemy_attacks", &"player_attack":
+			return ATTACK_PAUSE
+		&"card_destroyed", &"enemy_engaged":
+			return SHORT_PAUSE
+		&"quest_resolved":
+			_quest_resolved = true
+			ui.set_willpower(event["willpower"])
+			ui.set_questing_threat(event["threat"])
+			return PHASE_PAUSE
+		&"game_over":
+			scenario.controller.clear_prompt()
+			ui.hide_options()
+			ui.hide_picker()
+			ui.show_game_over(event["result"] == GameState.Result.VICTORY, event["reason"], event["score"], engine.state.round_number)
+		&"decision_requested":
+			scenario.controller.show_decision(engine.pending)
+	return 0.0
+
+func show_phase(phase: GameState.Phase):
+	_quest_resolved = false
+	ui.set_turn_phase(phase as Enums.TurnPhase)
+	if phase == GameState.Phase.QUEST:
+		ui.set_willpower(_committed_willpower())
+		ui.set_questing_threat(engine.staging_threat())
+		ui.show_questing_panel()
+	elif phase == GameState.Phase.TRAVEL:
+		ui.hide_questing_panel()
+
+func _committed_willpower() -> int:
+	var total := 0
+	for card_id in cards:
+		var card: Card = cards[card_id]
+		if card.committed:
+			total += engine.stat(engine.state.card(card_id), &"willpower")
+	return total
+
+func _create_card_node(event: Dictionary):
+	var deck := _deck_for(event["zone"])
+	if deck != null:
+		deck.set_count(deck.count + 1)
+		return
+	var card := new_card_node(event["card"])
+	var card_state := engine.state.card(event["card"])
+	place(card, event["zone"], card_state.controller, -1)
+
+func new_card_node(card_id: int) -> Card:
+	var card_state := engine.state.card(card_id)
+	var owner_view: Player = player if card_state.owner == Scenario.LOCAL_PLAYER else null
+	var card := Card.create(card_state.id, card_state.definition, owner_view)
+	cards[card_state.id] = card
+	return card
+
+# Cards in a deck are only data: their node is made when they leave it
+func _card_node(event: Dictionary, from_deck: Deck) -> Card:
+	if from_deck == null:
+		return cards[event["card"]]
+	var card := new_card_node(event["card"])
+	from_deck.take(card)
+	return card
+
+func _deck_for(zone: GameState.Zone) -> Deck:
+	match zone:
+		GameState.Zone.DECK:
+			return player.deck
+		GameState.Zone.ENCOUNTER_DECK:
+			return scenario.encounter_deck
+	return null
+
+func _move_card_node(card: Card, event: Dictionary) -> float:
+	var from: GameState.Zone = event["from"]
+	var to: GameState.Zone = event["to"]
+	if card.get_parent() == _resolve_spot and to != GameState.Zone.SET_ASIDE:
+		return _leave_resolve_spot(card, to, event)
+	_take_away(card)
+	if from in GameState.IN_PLAY_ZONES and to not in GameState.IN_PLAY_ZONES:
+		card.leave_play()
+	return place(card, to, event["controller"], event["attached_to"], event["face_down"])
+
+# A revealed treachery or a played event leaves its zone while it resolves: show it
+# big and face up instead of hiding it, so the player sees what is happening
+func _hold_up(card: Card) -> float:
+	_reparent(card, _resolve_spot)
+	card.zone = Card.Zone.BATTLEFIELD
+	card.move_to(Vector3(0, 0.02 * _resolve_spot.get_child_count(), 0), Vector3(0, card.rotation_at_rest, 0), 0.35, 0.0, RESOLVE_SCALE)
+	return 0.4
+
+# Keeps the card readable a moment longer, then sends it where the engine put it
+func _leave_resolve_spot(card: Card, to: GameState.Zone, event: Dictionary) -> float:
+	_holding += 1
+	get_tree().create_timer(RESOLVE_HOLD).timeout.connect(func():
+		_holding -= 1
+		if card.get_parent() == _resolve_spot:
+			place(card, to, event["controller"], event["attached_to"], event["face_down"]))
+	return RESOLVE_HOLD + 0.3
+
+func _hide(card: Card) -> float:
+	card.stop_motion()
+	_reparent(card, _offstage)
+	card.zone = Card.Zone.DISCARD
+	card.visible = false
+	return 0.0
+
+func _reparent(card: Card, parent: Node):
+	if card.get_parent():
+		card.reparent(parent, true)
+	else:
+		parent.add_child(card)
+
+func _pile(pile_name: String, at: Vector3) -> Node3D:
+	var pile := Node3D.new()
+	pile.name = pile_name
+	scenario.add_child(pile)
+	pile.position = at
+	return pile
+
+# ---------------------------------------------------------------- Rebuild
+
+# Builds the whole table straight from the state, the way it is now, without
+# animation. Whatever the events show on the table has to be shown here too: the
+# audit compares both
+func rebuild():
+	var s := engine.state
+	Card.instant_moves = true
+	player.deck.set_count(s.zone(GameState.Zone.DECK, Scenario.LOCAL_PLAYER).size())
+	scenario.encounter_deck.set_count(s.zone(GameState.Zone.ENCOUNTER_DECK).size())
+	player.set_threat(s.players[Scenario.LOCAL_PLAYER].threat)
+	if s.round_number > 0:
+		ui.set_round(s.round_number)
+	var on_table: Array[CardState] = []
+	for card_state: CardState in s.cards.values():
+		if card_state.zone not in [GameState.Zone.DECK, GameState.Zone.ENCOUNTER_DECK]:
+			on_table.append(card_state)
+	# Hosts before what hangs under them, and each zone in its own order
+	on_table.sort_custom(func(a: CardState, b: CardState):
+		var rank_a := _rebuild_rank(a)
+		var rank_b := _rebuild_rank(b)
+		return rank_a < rank_b if rank_a != rank_b else _zone_index(a) < _zone_index(b))
+	for card_state in on_table:
+		var card := new_card_node(card_state.id)
+		_offstage.add_child(card)
+		card.exhausted = card_state.exhausted
+		card.committed = card_state.committed
+		if spot(card, card_state.zone, card_state.controller, card_state.attached_to)[0] == Spot.HAND:
+			player.add_to_hand_now(card)
+		else:
+			place(card, card_state.zone, card_state.controller, card_state.attached_to, card_state.face_down)
+		if card_state.zone == GameState.Zone.QUEST:
+			card.show_side_b(true)
+		card.set_damage(card_state.damage)
+		card.set_progress(card_state.progress)
+		card.set_resources(card_state.resources)
+	if s.phase != GameState.Phase.SETUP:
+		show_phase(s.phase)
+	Card.instant_moves = false
+	if s.game_over:
+		ui.show_game_over(s.result == GameState.Result.VICTORY, s.end_reason, engine.score(), s.round_number)
+
+static func _rebuild_rank(card_state: CardState) -> int:
+	match card_state.zone:
+		GameState.Zone.ATTACHED:
+			return 1
+		GameState.Zone.SHADOW:
+			return 2
+	return 0
+
+func _zone_index(card_state: CardState) -> int:
+	return engine.state.zone(card_state.zone, card_state.controller).find(card_state.id)
+
+# ---------------------------------------------------------------- Audit
+# The table must show the state. Checked by tools/table_audit.gd after each batch of
+# events and after each undo, so a new visual that the rebuild misses breaks a check
+# instead of showing up only when someone undoes.
+
+func audit() -> Array[String]:
+	var problems: Array[String] = []
+	var s := engine.state
+	var local := Scenario.LOCAL_PLAYER
+	if player.deck.count != s.zone(GameState.Zone.DECK, local).size():
+		problems.append("player deck shows %d, state has %d" % [player.deck.count, s.zone(GameState.Zone.DECK, local).size()])
+	if scenario.encounter_deck.count != s.zone(GameState.Zone.ENCOUNTER_DECK).size():
+		problems.append("encounter deck shows %d, state has %d" % [scenario.encounter_deck.count, s.zone(GameState.Zone.ENCOUNTER_DECK).size()])
+	if player.ui_threat.text != str(s.players[local].threat):
+		problems.append("threat shows %s, state has %d" % [player.ui_threat.text, s.players[local].threat])
+	if player.hand_cards.size() != s.zone(GameState.Zone.HAND, local).size():
+		problems.append("hand shows %d cards, state has %d" % [player.hand_cards.size(), s.zone(GameState.Zone.HAND, local).size()])
+	if s.phase == GameState.Phase.QUEST and not _quest_resolved and ui.quest_power_value.text != str(engine.committed_willpower()):
+		problems.append("quest power shows %s, committed willpower is %d" % [ui.quest_power_value.text, engine.committed_willpower()])
+	for card_state: CardState in s.cards.values():
+		var where := "%s (#%d, %s)" % [card_state.definition.name, card_state.id, GameState.Zone.keys()[card_state.zone]]
+		if card_state.zone in [GameState.Zone.DECK, GameState.Zone.ENCOUNTER_DECK]:
+			if cards.has(card_state.id):
+				problems.append("%s has a node while in a deck" % where)
+			continue
+		if not cards.has(card_state.id):
+			problems.append("%s has no node" % where)
+			continue
+		var card: Card = cards[card_state.id]
+		var shown := _check_spot(card, card_state)
+		if shown != "":
+			problems.append("%s %s" % [where, shown])
+		if card_state.zone in GameState.IN_PLAY_ZONES and card.visible:
+			if card.exhausted != card_state.exhausted:
+				problems.append("%s exhausted shows %s" % [where, card.exhausted])
+			if card.committed != card_state.committed:
+				problems.append("%s committed shows %s" % [where, card.committed])
+			if card.face_down != card_state.face_down:
+				problems.append("%s face down shows %s" % [where, card.face_down])
+			for kind in [&"damage", &"progress"]:
+				var value: int = card_state.get(kind)
+				if card.token_value(kind) != value:
+					problems.append("%s %s shows %d, state has %d" % [where, kind, card.token_value(kind), value])
+			if card.resource_count() != card_state.resources:
+				problems.append("%s resources show %d, state has %d" % [where, card.resource_count(), card_state.resources])
+	return problems

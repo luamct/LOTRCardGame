@@ -121,11 +121,6 @@ func _hand_offset() -> float:
 func area_for(card: Card) -> PlayArea:
 	return heroes_area if card.data.type == "Hero" else allies_area
 
-func add_to_discard(card: Card):
-	card.reparent(discard_pile, true)
-	card.zone = Card.Zone.DISCARD
-	card.move_to(Vector3(0, 0.02 * discard_pile.get_child_count(), 0), Vector3.ZERO, 0.3)
-
 func adjust_cards_in_hand():
 	if hand_cards.size() == 0:
 		return

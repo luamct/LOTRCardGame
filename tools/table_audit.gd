@@ -65,7 +65,7 @@ func _initialize() -> void:
 		var decision = engine.pending
 		if decision == null or decision.player != 0:
 			continue
-		if scenario._can_redo() and rng.randf() < 0.5:
+		if scenario.can_redo() and rng.randf() < 0.5:
 			counts["redo"] += 1
 			scenario.redo()
 			continue
@@ -83,7 +83,7 @@ func _initialize() -> void:
 			bot_engine = engine
 		scenario.ui.hide_options()
 		scenario.ui.hide_picker()
-		scenario._answer(bot.answer(decision))
+		scenario.answer(bot.answer(decision))
 		decisions += 1
 
 	print("Table audit: %d decisions, %d audits, %d games, %d undos, %d phase undos, %d redos" % [

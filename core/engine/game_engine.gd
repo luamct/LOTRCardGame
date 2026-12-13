@@ -32,8 +32,6 @@ var record_events: bool = false
 var events: Array[Dictionary] = []
 # Deck cards left out because their text is not implemented yet
 var excluded_cards: Array[String] = []
-# Card ids that must not ready in the current refresh phase (see CardScript.before_refresh)
-var keep_exhausted: Dictionary = {}
 
 var quest: QuestRules
 var encounter: EncounterRules
@@ -511,6 +509,14 @@ func destroy(card: CardState) -> void:
 	if card.is_type("Hero") and controller >= 0 and state.heroes(controller).is_empty():
 		eliminate(controller, "all heroes were destroyed")
 
+# Keeps `card` from readying in this refresh phase (see CardScript.before_refresh);
+# `on` false lets it ready again
+func keep_exhausted(card: CardState, on: bool = true) -> void:
+	if on:
+		card.used_this_phase["keep_exhausted"] = true
+	else:
+		card.used_this_phase.erase("keep_exhausted")
+
 func notify_left_play(gone: CardState) -> void:
 	for source in in_play_with_scripts().duplicate():
 		if source.zone in GameState.IN_PLAY_ZONES:
@@ -890,7 +896,6 @@ static func _trigger_subject(context: Dictionary) -> CardState:
 # ---------------------------------------------------------------- Refresh
 
 func _refresh() -> void:
-	keep_exhausted.clear()
 	for source in in_play_with_scripts().duplicate():
 		later(script_of(source).before_refresh.bind(self, source))
 	later(_ready_and_raise_threat)
@@ -898,9 +903,8 @@ func _refresh() -> void:
 func _ready_and_raise_threat() -> void:
 	for player in state.turn_order():
 		for card in controlled_in_play(player):
-			if not keep_exhausted.has(card.id):
+			if not card.used_this_phase.has("keep_exhausted"):
 				ready_card(card)
-	keep_exhausted.clear()
 	for player in state.turn_order():
 		raise_threat(player, 1)
 	_pass_first_player()
