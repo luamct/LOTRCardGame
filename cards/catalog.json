@@ -154,7 +154,7 @@
   "impedir": {
    "pronto": true,
    "nome": "Impedir (não ataca, não compra...)",
-   "como": "`prevents`"
+   "como": "`prevents` numa carta em jogo; `engine.add_prevention` para efeitos com prazo, como em *Feint*"
   },
   "fim-de-rodada": {
    "pronto": true,
@@ -182,9 +182,9 @@
    "como": "Hoje só eventos da mão respondem a `when_revealed`; falta um gancho para cartas em jogo"
   },
   "acao-de-fase": {
-   "pronto": false,
+   "pronto": true,
    "nome": "Quest/Combat Action",
-   "como": "Ação que só vale numa fase: filtrar `get_actions`/`can_play` pela fase atual"
+   "como": "`can_play` confere `engine.state.phase`, como em *Feint* e *Secret Paths*"
   },
   "sentinel-ranged": {
    "pronto": false,
@@ -531,7 +531,7 @@
     "escolha-carta",
     "impedir"
    ],
-   "nota": "Só na fase de combate; \"não ataca\" já existe em *Forest Snare*."
+   "nota": "Usa `add_prevention(..., &\"attack\", ...)`."
   },
   "Quick Strike": {
    "dificuldade": 3,
@@ -599,7 +599,7 @@
     "saiu-de-jogo",
     "recursos"
    ],
-   "nota": "`after_card_left_play` serve se distinguir destruição de outras saídas."
+   "nota": "Usa `after_card_left_play`, que só roda pra cartas destruídas e locais explorados."
   },
   "Wandering Took": {
    "dificuldade": 1,
@@ -783,7 +783,7 @@
     "escolha-carta",
     "bonus-temporario"
    ],
-   "nota": "Só na fase de missão: o inimigo não soma ameaça até o fim da fase."
+   "nota": "Usa `add_prevention(..., &\"contribute_threat\", ...)`, que `staging_threat` respeita."
   },
   "Secret Paths": {
    "dificuldade": 1,
@@ -793,7 +793,7 @@
     "escolha-carta",
     "bonus-temporario"
    ],
-   "nota": "Só na fase de missão: o local não soma ameaça até o fim da fase."
+   "nota": "Usa `add_prevention(..., &\"contribute_threat\", ...)`, que `staging_threat` respeita."
   },
   "Gandalf's Search": {
    "dificuldade": 2,

@@ -308,7 +308,7 @@ html{scroll-padding-top:72px}
 <li><strong>Qualquer carta em jogo:</strong> <code>modify_stat</code> e <code>prevents</code> (habilidades constantes), <code>end_of_round</code>, <code>before_refresh</code>, <code>after_card_left_play</code></li>
 <li><code>is_implemented()</code>: uma carta sem script e com texto fica fora dos baralhos</li>
 </ul>
-<p>Para agir, o script usa a API do engine: <code>move_card</code>, <code>attach</code>, <code>draw</code>, <code>exhaust</code>, <code>deal_damage</code>, <code>heal</code>, <code>add_progress</code>, <code>raise_threat</code>, <code>add_modifier</code>, <code>select_cards</code>, <code>choose_option</code>, <code>choose_player</code>, <code>later</code>, <code>at_end_of_phase</code>, <code>at_end_of_round</code>. Atributos sempre por <code>engine.stat(card, &amp;"willpower")</code>, nunca pelo valor impresso.</p>
+<p>Para agir, o script usa a API do engine: <code>move_card</code>, <code>attach</code>, <code>draw</code>, <code>exhaust</code>, <code>deal_damage</code>, <code>heal</code>, <code>add_progress</code>, <code>raise_threat</code>, <code>add_modifier</code>, <code>add_prevention</code> (um <code>prevents</code> com prazo, para eventos como <em>Feint</em>), <code>select_cards</code>, <code>choose_option</code>, <code>choose_player</code>, <code>later</code>, <code>at_end_of_phase</code>, <code>at_end_of_round</code>. Atributos sempre por <code>engine.stat(card, &amp;"willpower")</code>, nunca pelo valor impresso.</p>
 </div>
 <div>
 <button class="copy" id="copy-beravor" type="button">Copiar</button>

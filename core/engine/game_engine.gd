@@ -194,6 +194,11 @@ func stat(card: CardState, stat_name: StringName) -> int:
 	return maxi(value, 0)
 
 func prevents(what: StringName, target: Variant) -> bool:
+	if target is CardState:
+		var key := _prevention_key(what)
+		for modifier in state.modifiers:
+			if modifier.card_id == target.id and modifier.stat == key:
+				return true
 	for source in in_play_with_scripts():
 		if script_of(source).prevents(self, source, what, target):
 			return true
@@ -213,7 +218,8 @@ func in_play_with_scripts() -> Array[CardState]:
 func staging_threat() -> int:
 	var total := 0
 	for card in state.zone_cards(GameState.Zone.STAGING_AREA):
-		total += stat(card, &"threat")
+		if not prevents(&"contribute_threat", card):
+			total += stat(card, &"threat")
 	return total
 
 func committed_willpower() -> int:
@@ -463,6 +469,14 @@ func notify_left_play(gone: CardState) -> void:
 	for source in in_play_with_scripts().duplicate():
 		if source.zone in GameState.IN_PLAY_ZONES:
 			script_of(source).after_card_left_play(self, source, gone)
+
+# Makes `prevents(what, card)` true until `duration` ends: the lasting effect of an
+# event, such as Feint's "that enemy cannot attack"
+func add_prevention(card: CardState, what: StringName, duration: Modifier.Duration, source: CardState = null) -> void:
+	add_modifier(card, _prevention_key(what), 1, duration, source)
+
+static func _prevention_key(what: StringName) -> StringName:
+	return StringName("prevents_" + what)
 
 func add_modifier(card: CardState, stat_name: StringName, amount: int, duration: Modifier.Duration, source: CardState = null) -> void:
 	state.modifiers.append(Modifier.new(card.id, stat_name, amount, duration, -1 if source == null else source.id))
