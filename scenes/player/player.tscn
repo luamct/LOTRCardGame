@@ -38,10 +38,10 @@ albedo_color = Color(0.2, 1, 0.6, 0.3)
 [sub_resource type="ImmediateMesh" id="ImmediateMesh_w5d21"]
 
 [sub_resource type="LabelSettings" id="LabelSettings_yq7d1"]
-font_size = 32
+font_size = 20
 
 [sub_resource type="LabelSettings" id="LabelSettings_df65w"]
-font_size = 32
+font_size = 20
 
 [node name="Player" type="Node3D"]
 script = ExtResource("1_6bwgh")

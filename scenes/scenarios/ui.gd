@@ -30,6 +30,7 @@ const ACTION_STYLES := {
 const DEFAULT_ACTION_STYLE := ["CHOOSE", Color(0.75, 0.5, 1.0)]
 
 @onready var turn_highlight = $TurnHighlight
+@onready var phases_panel: PanelContainer = $PhasesPanelContainer
 @onready var questing_panel: PanelContainer = $QuestingPanel
 
 @onready var threat_value: Label = %ThreatValue
@@ -78,7 +79,9 @@ func _ready():
 	_build_game_over()
 
 func set_turn_phase(phase: Enums.TurnPhase) :
-	turn_highlight.global_position.y = phase_labels[phase].global_position.y - 8
+	var label: Label = phase_labels[phase]
+	turn_highlight.global_position = Vector2(phases_panel.global_position.x + 6, label.global_position.y - 4)
+	turn_highlight.size = Vector2(phases_panel.size.x - 12, label.size.y + 8)
 
 func set_round(round_number: int):
 	round_label.text = "Round %d" % round_number
@@ -255,10 +258,10 @@ func _panel(anchor_preset: Control.LayoutPreset) -> PanelContainer:
 
 func _build_round_label():
 	round_label = Label.new()
-	round_label.add_theme_font_size_override("font_size", 22)
+	round_label.add_theme_font_size_override("font_size", 15)
 	round_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.6))
 	round_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	round_label.add_theme_constant_override("outline_size", 6)
+	round_label.add_theme_constant_override("outline_size", 4)
 	round_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(round_label)
 	round_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -286,56 +289,59 @@ func _build_log():
 func toggle_log():
 	log_panel.visible = not log_panel.visible
 
+# The banner sits right above the phases panel, as wide as it, in a column
+# that grows upward, so the phases don't move when it shows up
 func _build_action_banner():
-	action_panel = _panel(Control.PRESET_CENTER_TOP)
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.alignment = BoxContainer.ALIGNMENT_END
+	column.add_theme_constant_override("separation", 10)
+	add_child(column)
+	column.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	column.offset_left = phases_panel.offset_left
+	column.offset_right = phases_panel.offset_right
+	column.offset_top = phases_panel.offset_top
+	column.offset_bottom = phases_panel.offset_bottom
+	column.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	move_child(column, phases_panel.get_index())
+	action_panel = _panel(Control.PRESET_CENTER_RIGHT)
+	action_panel.reparent(column)
+	phases_panel.reparent(column)
 	_action_style = action_panel.get_theme_stylebox("panel")
 	_action_style.bg_color = Color(0.05, 0.045, 0.04, 0.94)
-	_action_style.set_border_width_all(3)
-	_action_style.shadow_size = 14
-	_action_style.set_content_margin_all(14)
-	action_panel.custom_minimum_size = Vector2(560, 0)
-	action_panel.offset_left = -280
-	action_panel.offset_right = 280
-	action_panel.offset_top = 12
-	action_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
-	action_panel.add_child(row)
-	var texts := VBoxContainer.new()
-	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	texts.alignment = BoxContainer.ALIGNMENT_CENTER
-	texts.add_theme_constant_override("separation", 6)
-	row.add_child(texts)
+	_action_style.set_border_width_all(2)
+	_action_style.shadow_size = 8
+	_action_style.set_content_margin_all(10)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	action_panel.add_child(box)
 	var tag_panel := PanelContainer.new()
 	var tag_style := StyleBoxFlat.new()
-	tag_style.set_corner_radius_all(4)
-	tag_style.content_margin_left = 8
-	tag_style.content_margin_right = 8
-	tag_style.content_margin_top = 1
-	tag_style.content_margin_bottom = 1
+	tag_style.set_corner_radius_all(3)
+	tag_style.content_margin_left = 6
+	tag_style.content_margin_right = 6
 	tag_panel.add_theme_stylebox_override("panel", tag_style)
 	tag_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	texts.add_child(tag_panel)
+	box.add_child(tag_panel)
 	action_tag = Label.new()
 	action_tag.add_theme_font_override("font", ACTION_FONT)
-	action_tag.add_theme_font_size_override("font_size", 14)
+	action_tag.add_theme_font_size_override("font_size", 10)
 	action_tag.add_theme_color_override("font_color", Color(0.08, 0.06, 0.04))
 	tag_panel.add_child(action_tag)
 	action_label = Label.new()
 	action_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	action_label.add_theme_font_override("font", ACTION_FONT)
-	action_label.add_theme_font_size_override("font_size", 24)
+	action_label.add_theme_font_size_override("font_size", 15)
 	action_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	action_label.add_theme_constant_override("outline_size", 4)
-	texts.add_child(action_label)
+	action_label.add_theme_constant_override("outline_size", 3)
+	box.add_child(action_label)
 	action_button = Button.new()
 	action_button.focus_mode = Control.FOCUS_NONE
-	action_button.custom_minimum_size = Vector2(130, 48)
-	action_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	action_button.custom_minimum_size = Vector2(0, 32)
 	action_button.add_theme_font_override("font", ACTION_FONT)
-	action_button.add_theme_font_size_override("font_size", 22)
+	action_button.add_theme_font_size_override("font_size", 15)
 	action_button.button_down.connect(func(): action_pressed.emit())
-	row.add_child(action_button)
+	box.add_child(action_button)
 	action_panel.visible = false
 
 # Filled with the accent color, darker text; lighter on hover
@@ -454,7 +460,7 @@ func _build_game_over():
 	game_over_label = Label.new()
 	game_over_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	game_over_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	game_over_label.add_theme_font_size_override("font_size", 22)
+	game_over_label.add_theme_font_size_override("font_size", 15)
 	box.add_child(game_over_label)
 	var again := Button.new()
 	again.focus_mode = Control.FOCUS_NONE
