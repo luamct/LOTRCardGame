@@ -278,7 +278,7 @@ No M2, desfazer vira um comando pro host, que reconstrói a partida e manda o es
 - [x] Auditoria mesa × estado, depois de cada lote de eventos e de cada desfazer: `tools/table_audit.gd` joga na mesa de verdade, headless, desfazendo e refazendo no meio
 
 **Interface**
-- [x] Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z e botões de desfazer, refazer e início da fase embaixo das fases. Refazer guarda as respostas cortadas até uma resposta nova diferente
+- [x] Ctrl/Cmd+Z e Ctrl/Cmd+Shift+Z (os botões saíram: o atalho basta; "início da fase" fica em `scenario.undo_phase()`, ainda sem atalho). Refazer guarda as respostas cortadas até uma resposta nova diferente
 - [x] Linha no log: "Undo: back to …", com a pergunta, a rodada e a fase pra onde voltou
 
 **Polimento (M4)**

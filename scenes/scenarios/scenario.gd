@@ -65,7 +65,6 @@ func _ready():
 			on_interaction_button_down())
 	ui.undo_requested.connect(undo)
 	ui.redo_requested.connect(redo)
-	ui.phase_undo_requested.connect(undo_phase)
 
 	_encounter_discard = _pile("EncounterDiscard", encounter_deck.position + Vector3(-6, 0, 0))
 	_resolve_spot = _pile("ResolveSpot", RESOLVE_SPOT)
@@ -84,7 +83,6 @@ func _ready():
 	engine.start(GameSetup.new(seed, scenario_data, decklists))
 	for card_name in engine.excluded_cards:
 		ui.add_log("[color=#888]Left out (not implemented): %s[/color]" % card_name)
-	_update_undo_bar()
 
 # The scene was reloaded by undo or redo: rebuild the game, then the table from its state
 func _restore():
@@ -99,7 +97,6 @@ func _restore():
 		engine.state.round_number, GameState.Phase.keys()[engine.state.phase].capitalize()])
 	_rebuild_table()
 	engine.event_emitted.connect(func(event: Dictionary): _events.append(event))
-	_update_undo_bar()
 	_show_decision(engine.pending)
 
 # ---------------------------------------------------------------- Undo
@@ -132,7 +129,7 @@ func _reload(save: Dictionary, label: String):
 	_resume = save
 	_resume_log = ui.log_lines.duplicate()
 	_resume_label = label
-	get_tree().reload_current_scene()
+	get_tree().reload_current_scene.call_deferred()
 
 func _can_redo() -> bool:
 	return _future.size() > engine.history.size()
@@ -142,9 +139,6 @@ func _forget_future_if_diverged():
 	var last := engine.history.size() - 1
 	if last < 0 or last >= _future.size() or var_to_str(_future[last]) != var_to_str(engine.history[last]):
 		_future.clear()
-
-func _update_undo_bar():
-	ui.set_undo_state(engine.undo_point(LOCAL_PLAYER) >= 0, engine.phase_start_point(LOCAL_PLAYER) >= 0, _can_redo())
 
 # Builds the whole table straight from the state, the way it is now, without
 # animation. Whatever the events show on the table has to be shown here too: the
@@ -613,7 +607,6 @@ func _answer(answer: Variant, auto: bool = false) -> bool:
 		_show_decision(engine.pending)
 		return false
 	_forget_future_if_diverged()
-	_update_undo_bar()
 	return true
 
 func on_interaction_button_down():

@@ -5,7 +5,6 @@ signal primary_shortcut
 signal action_pressed
 signal undo_requested
 signal redo_requested
-signal phase_undo_requested
 
 # 2D overlay of the scenario: phase list, questing totals, the action banner,
 # the game log, and the panels for decisions that are not answered by clicking
@@ -68,9 +67,7 @@ var game_over_label: Label
 
 # The log as added, so a rebuilt scene (undo) can show it again
 var log_lines: Array[String] = []
-var undo_button: Button
-var phase_undo_button: Button
-var redo_button: Button
+var _turn_phase := -1
 
 var _picker_selected: Array[int] = []
 var _picker_min := 0
@@ -85,13 +82,25 @@ func _ready():
 	_build_round_label()
 	_build_log()
 	_build_action_banner()
-	_build_undo_bar()
 	_build_prompt()
 	_build_picker()
 	_build_game_over()
 
+# The highlight follows the label, which only has its place once the containers are
+# laid out: right after the scene loads (undo rebuilds it) it is placed again on the
+# next frame, and whenever the window changes size
 func set_turn_phase(phase: Enums.TurnPhase) :
-	var label: Label = phase_labels[phase]
+	_turn_phase = phase
+	_place_turn_highlight()
+	if not get_viewport().size_changed.is_connected(_place_turn_highlight):
+		get_viewport().size_changed.connect(_place_turn_highlight)
+	await get_tree().process_frame
+	_place_turn_highlight()
+
+func _place_turn_highlight():
+	if _turn_phase < 0:
+		return
+	var label: Label = phase_labels[_turn_phase]
 	var left := label.global_position.x - 10
 	turn_highlight.global_position = Vector2(left, label.global_position.y - 4)
 	turn_highlight.size = Vector2(phases_panel.global_position.x + phases_panel.size.x - 5 - left, label.size.y + 8)
@@ -362,34 +371,6 @@ func _build_action_banner():
 	box.add_child(action_button)
 	action_panel.visible = false
 
-# Under the phases: undo the last decision, go back to the start of the phase, redo
-func _build_undo_bar():
-	var bar := HBoxContainer.new()
-	bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	bar.add_theme_constant_override("separation", 6)
-	phases_panel.get_parent().add_child(bar)
-	undo_button = _undo_bar_button(bar, "Undo", "Undo your last decision (Ctrl/Cmd+Z)", undo_requested)
-	phase_undo_button = _undo_bar_button(bar, "Phase start", "Back to the start of the phase", phase_undo_requested)
-	redo_button = _undo_bar_button(bar, "Redo", "Redo what was undone (Ctrl/Cmd+Shift+Z)", redo_requested)
-	set_undo_state(false, false, false)
-
-func _undo_bar_button(bar: HBoxContainer, text: String, tip: String, pressed_signal: Signal) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.tooltip_text = tip
-	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_override("font", ACTION_FONT)
-	button.add_theme_font_size_override("font_size", 11)
-	_style_button(button, Color(0.6, 0.55, 0.45))
-	button.pressed.connect(func(): pressed_signal.emit())
-	bar.add_child(button)
-	return button
-
-func set_undo_state(can_undo: bool, can_phase: bool, can_redo: bool):
-	undo_button.disabled = not can_undo
-	phase_undo_button.disabled = not can_phase
-	redo_button.disabled = not can_redo
-
 # Filled with the accent color, darker text; lighter on hover
 static func _style_button(button: Button, accent: Color):
 	for state in ["normal", "hover", "pressed", "disabled"]:
@@ -414,6 +395,8 @@ func _unhandled_key_input(event: InputEvent):
 	var key := event as InputEventKey
 	if not key.pressed or key.echo:
 		return
+	# Undo and New game reload the scene, which takes this node out of the tree
+	var viewport := get_viewport()
 	var number := _number_of(key.keycode)
 	if key.keycode == KEY_Z and key.is_command_or_control_pressed():
 		if key.shift_pressed:
@@ -443,7 +426,7 @@ func _unhandled_key_input(event: InputEvent):
 			button.pressed.emit()
 	else:
 		return
-	get_viewport().set_input_as_handled()
+	viewport.set_input_as_handled()
 
 static func _number_of(keycode: Key) -> int:
 	if keycode >= KEY_1 and keycode <= KEY_9:
