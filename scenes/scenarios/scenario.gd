@@ -85,6 +85,9 @@ func _save_game():
 func on_card_clicked(card: Card):
 	controller.card_clicked(card)
 
+func takes_click(card: Card) -> bool:
+	return controller.takes_click(card)
+
 func on_card_dropped_to_play(card: Card):
 	controller.card_dropped_to_play(card)
 

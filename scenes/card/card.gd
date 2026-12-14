@@ -242,6 +242,10 @@ func _input(event: InputEvent):
 
 		State.HIGHLIGHT:
 			if event.is_action_pressed("left_click") and zone == Zone.HAND:
+				# A card the current decision asks for is chosen by the click; any other is dragged
+				if scenario.takes_click(self):
+					scenario.on_card_clicked(self)
+					return
 				leave_highlight()
 				enter_dragging(get_3d_mouse_position(event.position), camera)
 

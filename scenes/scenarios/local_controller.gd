@@ -32,7 +32,9 @@ func show_decision(decision: Decision):
 				return
 			_ask_on_table(decision, "PASS")
 		Decision.Type.SELECT_CARDS:
-			if decision.options.all(_is_on_table):
+			# Cards on the table or in the hand are chosen where they are; the picker is
+			# for those that are not shown (deck, discard pile, encounter deck)
+			if decision.options.all(_is_shown):
 				_ask_on_table(decision, _main_button_text(decision))
 				if decision.kind == &"commit":
 					ui.set_questing_threat(engine.staging_threat())
@@ -55,6 +57,10 @@ func press_main_button(from_shortcut: bool = false):
 			if from_shortcut and _selected.size() < _decision.min_count:
 				return
 			answer(_selected.duplicate())
+
+# Whether a click on this card answers the decision, instead of starting a drag
+func takes_click(card: Card) -> bool:
+	return _decision != null and _decision.type == Decision.Type.SELECT_CARDS and card.card_id in _decision.options
 
 func card_clicked(card: Card):
 	if _decision == null:
@@ -146,12 +152,16 @@ func _ask_on_table(decision: Decision, button_text: String):
 				usable[option["card"]] = true
 		_mark_selectable(usable.keys(), outline)
 
-# Outlines the cards that answer the decision: on the table, or playable from the hand
+# Outlines the cards that answer the decision: on the table, or in the hand
 func _mark_selectable(card_ids: Array, color: Color):
 	for card_id: int in card_ids:
-		if _is_on_table(card_id) or engine.state.card(card_id).zone == GameState.Zone.HAND:
+		if _is_shown(card_id):
 			cards[card_id].set_selectable(true, color)
 			_selectable.append(card_id)
+
+func _is_shown(card_id: int) -> bool:
+	var card_state := engine.state.card(card_id)
+	return _is_on_table(card_id) or (card_state.zone == GameState.Zone.HAND and card_state.controller == Scenario.LOCAL_PLAYER)
 
 func _is_on_table(card_id: int) -> bool:
 	var zone := engine.state.card(card_id).zone
