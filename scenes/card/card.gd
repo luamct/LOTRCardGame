@@ -609,9 +609,9 @@ static func _make_token(color: Color) -> Node3D:
 
 # ---------------------------------------------------------------- Cards under this one
 
-# Each attachment peeks out a little up and to the right of the one above it: its
-# title bar and a sliver of its right edge show
-const ATTACHMENT_OFFSET := Vector3(0.45, 0, -0.8)
+# Each attachment peeks out as far up as to the right of the one above it: the top of
+# its title bar and a sliver of its right edge show
+const ATTACHMENT_OFFSET := Vector3(0.55, 0, -0.55)
 # Shadows lie sideways, flush with the enemy's left edge and showing on its right.
 # Sticking out at the bottom they would cover the hero attachments that peek up
 # from the row below
