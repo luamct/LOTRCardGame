@@ -226,14 +226,70 @@ const DRAG_TILT := 1.2
 const DRAG_MAX_TILT := 16.0
 
 func _process(delta: float):
-	if state != State.DRAGGING or delta <= 0.0:
+	if delta <= 0.0:
 		return
-	var velocity := (global_position - _drag_last) / delta
-	_drag_last = global_position
-	var tilt := Vector3(
-		clampf(velocity.z * DRAG_TILT, -DRAG_MAX_TILT, DRAG_MAX_TILT), 0,
-		clampf(-velocity.x * DRAG_TILT, -DRAG_MAX_TILT, DRAG_MAX_TILT))
-	rotation_degrees = rotation_degrees.lerp(tilt, 1.0 - exp(-14.0 * delta))
+	if state == State.DRAGGING:
+		var velocity := (global_position - _drag_last) / delta
+		_drag_last = global_position
+		var tilt := Vector3(
+			clampf(velocity.z * DRAG_TILT, -DRAG_MAX_TILT, DRAG_MAX_TILT), 0,
+			clampf(-velocity.x * DRAG_TILT, -DRAG_MAX_TILT, DRAG_MAX_TILT))
+		rotation_degrees = rotation_degrees.lerp(tilt, 1.0 - exp(-14.0 * delta))
+		return
+	if not _follow:
+		set_process(false)
+		return
+	# Small steps keep the spring stable when a frame runs long
+	var steps := ceili(delta / FOLLOW_STEP)
+	for i in steps:
+		_spring(delta / steps)
+	var done := position.distance_to(_follow_position) < 0.002 and _velocity.length() < 0.02 \
+		and (rotation_degrees - _follow_rotation).length() < 0.05 and _spin.length() < 0.1 \
+		and absf(scale.x - 1.0) < 0.001 and absf(_grow) < 0.01
+	if done:
+		position = _follow_position
+		rotation_degrees = _follow_rotation
+		scale = Vector3.ONE
+		_follow = false
+		set_process(false)
+
+# Hand cards follow their slot with a critically damped spring. Each card that arrives
+# or leaves moves every slot, and a tween restarted on each change would set off from
+# rest every time, making the hand stutter; the spring just bends its course
+var _follow := false
+var _follow_position: Vector3
+var _follow_rotation: Vector3
+var _velocity := Vector3.ZERO
+var _spin := Vector3.ZERO
+var _grow := 0.0
+const FOLLOW_STIFFNESS := 170.0
+const FOLLOW_STEP := 1.0 / 120.0
+
+func follow(target_position: Vector3, target_rotation: Vector3):
+	if _motion != null and _motion.is_valid():
+		_motion.kill()
+	_follow_position = target_position
+	_follow_rotation = target_rotation
+	if instant_moves:
+		position = target_position
+		rotation_degrees = target_rotation
+		scale = Vector3.ONE
+		_follow = false
+		return
+	_follow = true
+	set_process(true)
+
+func _spring(step: float):
+	var damping := 2.0 * sqrt(FOLLOW_STIFFNESS)
+	_velocity += ((_follow_position - position) * FOLLOW_STIFFNESS - _velocity * damping) * step
+	position += _velocity * step
+	_spin += ((_follow_rotation - rotation_degrees) * FOLLOW_STIFFNESS - _spin * damping) * step
+	rotation_degrees += _spin * step
+	_grow += ((1.0 - scale.x) * FOLLOW_STIFFNESS - _grow * damping) * step
+	scale = Vector3.ONE * (scale.x + _grow * step)
+
+func is_moving() -> bool:
+	return _follow or (_motion != null and _motion.is_running())
 
 func _on_area_3d_input_event(_camera, _event, _world_position, _normal, _shape_idx):
 	if state == State.REST and zone != Zone.HAND:
@@ -327,6 +383,10 @@ const FLIGHT_GROWTH := 0.08
 func stop_motion():
 	if _motion != null and _motion.is_valid():
 		_motion.kill()
+	_follow = false
+	_velocity = Vector3.ZERO
+	_spin = Vector3.ZERO
+	_grow = 0.0
 
 func set_resources(amount: int):
 	$ResourceComponent.set_resources(amount)

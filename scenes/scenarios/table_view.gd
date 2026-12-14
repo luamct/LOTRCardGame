@@ -67,7 +67,7 @@ func is_settled() -> bool:
 	if not _events.is_empty() or _clock < _busy_until or _holding > 0:
 		return false
 	for card: Card in cards.values():
-		if card._motion != null and card._motion.is_running():
+		if card.is_moving():
 			return false
 	return true
 
