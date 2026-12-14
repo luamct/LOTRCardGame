@@ -125,7 +125,7 @@ func hide_questing_panel():
 
 func _show_quest_totals():
 	var color := "#8fd88a" if quest_power > questing_threat else ("#ff8a7a" if quest_power < questing_threat else "#e8c26a")
-	quest_totals.text = "[color=%s]Quest power %d[/color]  vs  threat %d" % [color, quest_power, questing_threat]
+	quest_totals.text = "[color=%s]Power %d[/color]  vs  threat %d" % [color, quest_power, questing_threat]
 
 # ---------------------------------------------------------------- Log
 
@@ -344,21 +344,27 @@ func _build_action_banner():
 	_action_style.bg_color = Color(0.05, 0.045, 0.04, 0.94)
 	_action_style.set_border_width_all(2)
 	_action_style.shadow_size = 8
-	_action_style.set_content_margin_all(10)
+	_action_style.content_margin_left = 14
+	_action_style.content_margin_right = 14
+	_action_style.content_margin_top = 12
+	_action_style.content_margin_bottom = 14
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 9)
 	action_panel.add_child(box)
 	var tag_panel := PanelContainer.new()
 	var tag_style := StyleBoxFlat.new()
 	tag_style.set_corner_radius_all(3)
-	tag_style.content_margin_left = 6
-	tag_style.content_margin_right = 6
+	# The font's glyphs reach past its line box: room above and below keeps them inside
+	tag_style.content_margin_left = 7
+	tag_style.content_margin_right = 7
+	tag_style.content_margin_top = 3
+	tag_style.content_margin_bottom = 2
 	tag_panel.add_theme_stylebox_override("panel", tag_style)
 	tag_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	box.add_child(tag_panel)
 	action_tag = Label.new()
 	action_tag.add_theme_font_override("font", ACTION_FONT)
-	action_tag.add_theme_font_size_override("font_size", 10)
+	action_tag.add_theme_font_size_override("font_size", 11)
 	action_tag.add_theme_color_override("font_color", Color(0.08, 0.06, 0.04))
 	tag_panel.add_child(action_tag)
 	action_label = Label.new()
@@ -367,11 +373,14 @@ func _build_action_banner():
 	action_label.add_theme_font_size_override("font_size", 15)
 	action_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	action_label.add_theme_constant_override("outline_size", 3)
+	action_label.add_theme_constant_override("line_spacing", 4)
 	box.add_child(action_label)
 	quest_totals = RichTextLabel.new()
 	quest_totals.bbcode_enabled = true
 	quest_totals.fit_content = true
 	quest_totals.scroll_active = false
+	# The descenders of p and q go past the line box the label measures
+	quest_totals.clip_contents = false
 	quest_totals.autowrap_mode = TextServer.AUTOWRAP_OFF
 	quest_totals.add_theme_font_override("normal_font", ACTION_FONT)
 	quest_totals.add_theme_font_size_override("normal_font_size", 13)
@@ -381,7 +390,7 @@ func _build_action_banner():
 	box.add_child(quest_totals)
 	action_button = Button.new()
 	action_button.focus_mode = Control.FOCUS_NONE
-	action_button.custom_minimum_size = Vector2(96, 0)
+	action_button.custom_minimum_size = Vector2(96, 28)
 	action_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	action_button.add_theme_font_override("font", ACTION_FONT)
 	action_button.add_theme_font_size_override("font_size", 13)
