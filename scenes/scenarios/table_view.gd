@@ -433,8 +433,8 @@ func audit() -> Array[String]:
 		problems.append("threat shows %s, state has %d" % [player.ui_threat.text, s.players[local].threat])
 	if player.hand_cards.size() != s.zone(GameState.Zone.HAND, local).size():
 		problems.append("hand shows %d cards, state has %d" % [player.hand_cards.size(), s.zone(GameState.Zone.HAND, local).size()])
-	if s.phase == GameState.Phase.QUEST and not _quest_resolved and ui.quest_power_value.text != str(engine.committed_willpower()):
-		problems.append("quest power shows %s, committed willpower is %d" % [ui.quest_power_value.text, engine.committed_willpower()])
+	if s.phase == GameState.Phase.QUEST and not _quest_resolved and ui.quest_power != engine.committed_willpower():
+		problems.append("quest power shows %d, committed willpower is %d" % [ui.quest_power, engine.committed_willpower()])
 	for card_state: CardState in s.cards.values():
 		var where := "%s (#%d, %s)" % [card_state.definition.name, card_state.id, GameState.Zone.keys()[card_state.zone]]
 		if card_state.zone in [GameState.Zone.DECK, GameState.Zone.ENCOUNTER_DECK]:

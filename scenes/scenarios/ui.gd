@@ -6,7 +6,7 @@ signal action_pressed
 signal undo_requested
 signal redo_requested
 
-# 2D overlay of the scenario: phase list, questing totals, the action banner,
+# 2D overlay of the scenario: phase list, the action banner (with the questing totals),
 # the game log, and the panels for decisions that are not answered by clicking
 # cards on the table.
 
@@ -33,10 +33,6 @@ const DEFAULT_ACTION_STYLE := ["CHOOSE", Color(0.75, 0.5, 1.0)]
 
 @onready var turn_highlight = $TurnHighlight
 @onready var phases_panel: PanelContainer = $PhasesPanelContainer
-@onready var questing_panel: PanelContainer = $QuestingPanel
-
-@onready var threat_value: Label = %ThreatValue
-@onready var quest_power_value: Label = %QuestPowerValue
 
 @onready var phase_labels = {
 	Enums.TurnPhase.Resource: find_child("Resource"),
@@ -55,6 +51,10 @@ var action_panel: PanelContainer
 var action_tag: Label
 var action_label: Label
 var action_button: Button
+# Quest power against the threat in the staging area, in the banner during the quest phase
+var quest_totals: RichTextLabel
+var quest_power := 0
+var questing_threat := 0
 var prompt_panel: PanelContainer
 var prompt_label: Label
 var options_box: VBoxContainer
@@ -110,16 +110,22 @@ func set_round(round_number: int):
 	round_label.text = "Round %d" % round_number
 
 func set_willpower(power: int):
-	quest_power_value.text = str(power)
+	quest_power = power
+	_show_quest_totals()
 
 func set_questing_threat(threat: int):
-	threat_value.text = str(threat)
+	questing_threat = threat
+	_show_quest_totals()
 
 func show_questing_panel():
-	questing_panel.visible = true
+	quest_totals.visible = true
 
 func hide_questing_panel():
-	questing_panel.visible = false
+	quest_totals.visible = false
+
+func _show_quest_totals():
+	var color := "#8fd88a" if quest_power > questing_threat else ("#ff8a7a" if quest_power < questing_threat else "#e8c26a")
+	quest_totals.text = "[color=%s]Quest power %d[/color]  vs  threat %d" % [color, quest_power, questing_threat]
 
 # ---------------------------------------------------------------- Log
 
@@ -361,6 +367,17 @@ func _build_action_banner():
 	action_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	action_label.add_theme_constant_override("outline_size", 3)
 	box.add_child(action_label)
+	quest_totals = RichTextLabel.new()
+	quest_totals.bbcode_enabled = true
+	quest_totals.fit_content = true
+	quest_totals.scroll_active = false
+	quest_totals.autowrap_mode = TextServer.AUTOWRAP_OFF
+	quest_totals.add_theme_font_override("normal_font", ACTION_FONT)
+	quest_totals.add_theme_font_size_override("normal_font_size", 13)
+	quest_totals.add_theme_color_override("default_color", Color(0.85, 0.82, 0.75))
+	quest_totals.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	quest_totals.visible = false
+	box.add_child(quest_totals)
 	action_button = Button.new()
 	action_button.focus_mode = Control.FOCUS_NONE
 	action_button.custom_minimum_size = Vector2(96, 0)

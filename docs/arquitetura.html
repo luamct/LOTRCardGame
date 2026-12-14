@@ -242,7 +242,7 @@ html{scroll-padding-top:72px}
 <tr><td><code>committed_changed</code></td><td>card, committed</td><td>Liga ou desliga o contorno de seleção</td></tr>
 <tr><td><code>progress_changed</code></td><td>card, progress</td><td>Ficha dourada na missão ou no local</td></tr>
 <tr><td><code>damage_changed</code></td><td>card, damage, amount</td><td>Ficha vermelha; espera 0.3 s quando é dano</td></tr>
-<tr><td><code>phase_started</code></td><td>phase, round</td><td>Move o destaque do painel de fases, abre ou fecha o painel da missão; espera 0.4 s</td></tr>
+<tr><td><code>phase_started</code></td><td>phase, round</td><td>Move o destaque do painel de fases, mostra ou esconde os totais da missão na caixa de ação; espera 0.4 s</td></tr>
 <tr><td><code>encounter_revealed</code>, <code>traveled</code>, <code>location_explored</code>, <code>stage_defeated</code></td><td>card (stage)</td><td>Espera 0.6 s antes do próximo evento</td></tr>
 <tr><td><code>quest_flipped</code></td><td>card</td><td>Vira a carta de missão para o lado B</td></tr>
 <tr><td><code>shadow_dealt</code>, <code>shadow_revealed</code></td><td>card, enemy</td><td>A sombra entra virada debaixo do inimigo; ao ser revelada, desvira</td></tr>
@@ -250,7 +250,7 @@ html{scroll-padding-top:72px}
 <tr><td><code>card_destroyed</code>, <code>player_eliminated</code></td><td>card / player, reason</td><td>Pausa curta; a carta segue pelo <code>card_moved</code> seguinte</td></tr>
 <tr><td><code>game_over</code></td><td>result, reason, score</td><td>Tela de vitória ou derrota com "New game"</td></tr>
 <tr><td><code>log</code></td><td>text</td><td>Linha livre no log, para scripts de carta</td></tr>
-<tr><td><code>quest_resolved</code></td><td>willpower, threat</td><td>Mostra os totais no painel da missão</td></tr>
+<tr><td><code>quest_resolved</code></td><td>willpower, threat</td><td>Mostra os totais da missão na caixa de ação</td></tr>
 <tr><td><code>decision_requested</code></td><td>player, type, kind</td><td>Vira UI: prompt e botão, cartas clicáveis, picker ou botões de opção</td></tr>
 <tr><td><code>round_started</code></td><td>round</td><td>Atualiza "Round N"</td></tr>
 <tr><td><code>stats_changed</code>, <code>zone_shuffled</code>, <code>card_played</code>, <code>card_attached</code>, <code>card_activated</code>, <code>mulligan</code>, <code>encounter_peeked</code>, <code>draw_prevented</code>, <code>first_player_changed</code>, <code>round_ended</code>, <code>phase_ended</code>, <code>setup_finished</code></td><td>varia</td><td>Só viram linhas no log (por <code>GameLog</code>); existem também para testes e animações futuras</td></tr>

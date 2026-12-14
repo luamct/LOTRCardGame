@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3 uid="uid://budk3y16g43xm"]
+[gd_scene load_steps=13 format=3 uid="uid://budk3y16g43xm"]
 
 [ext_resource type="PackedScene" uid="uid://djl5p6eb3jgiu" path="res://scenes/board/board.tscn" id="1_2d116"]
 [ext_resource type="Script" path="res://scenes/scenarios/scenario.gd" id="1_27os8"]
@@ -8,7 +8,6 @@
 [ext_resource type="Script" path="res://scenes/scenarios/ui.gd" id="6_ij16v"]
 [ext_resource type="PackedScene" uid="uid://bwde682jx4cod" path="res://scenes/scenarios/play_area.tscn" id="6_l4mla"]
 [ext_resource type="Theme" uid="uid://dhe7d0b4cm5u7" path="res://assets/themes/phases_theme.tres" id="8_etgy3"]
-[ext_resource type="Theme" uid="uid://dshg5w2rtpcby" path="res://assets/themes/questing_theme.tres" id="8_wxcur"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_w6imr"]
 transparency = 1
@@ -117,64 +116,6 @@ text = "Combat"
 [node name="Refresh" type="Label" parent="UI/PhasesPanelContainer/VBoxContainer/TurnPhases/VBoxContainer"]
 layout_mode = 2
 text = "Refresh"
-
-[node name="QuestingPanel" type="PanelContainer" parent="UI"]
-visible = false
-anchors_preset = 6
-anchor_left = 1.0
-anchor_top = 0.5
-anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = -233.0
-offset_top = 82.0
-offset_right = -33.0
-offset_bottom = 160.0
-grow_horizontal = 0
-grow_vertical = 2
-theme = ExtResource("8_wxcur")
-
-[node name="MarginContainer" type="MarginContainer" parent="UI/QuestingPanel"]
-layout_mode = 2
-theme_override_constants/margin_left = 10
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 10
-theme_override_constants/margin_bottom = 10
-
-[node name="VBoxContainer" type="VBoxContainer" parent="UI/QuestingPanel/MarginContainer"]
-layout_mode = 2
-
-[node name="InstructionsLabel" type="Label" parent="UI/QuestingPanel/MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(120, 40)
-layout_mode = 2
-text = "Choose characters to 
-send Questing"
-autowrap_mode = 2
-
-[node name="ThreatContainer" type="HBoxContainer" parent="UI/QuestingPanel/MarginContainer/VBoxContainer"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="ThreatLabel" type="Label" parent="UI/QuestingPanel/MarginContainer/VBoxContainer/ThreatContainer"]
-layout_mode = 2
-text = "Enemy threat:"
-
-[node name="ThreatValue" type="Label" parent="UI/QuestingPanel/MarginContainer/VBoxContainer/ThreatContainer"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "0"
-
-[node name="QuestPowerContainer" type="HBoxContainer" parent="UI/QuestingPanel/MarginContainer/VBoxContainer"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="QuestPowerLabel" type="Label" parent="UI/QuestingPanel/MarginContainer/VBoxContainer/QuestPowerContainer"]
-layout_mode = 2
-text = "Quest Power:"
-
-[node name="QuestPowerValue" type="Label" parent="UI/QuestingPanel/MarginContainer/VBoxContainer/QuestPowerContainer"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "0"
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_w32re")
