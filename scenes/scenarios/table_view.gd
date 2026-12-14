@@ -245,8 +245,7 @@ func _show_event(event: Dictionary) -> float:
 			cards[event["card"]].show_side_b()
 			return REVEAL_PAUSE
 		&"shadow_revealed":
-			cards[event["card"]].set_face_down(false)
-			return REVEAL_PAUSE
+			return maxf(REVEAL_PAUSE, cards[event["card"]].set_face_down(false))
 		&"enemy_attacks", &"player_attack":
 			return ATTACK_PAUSE
 		&"card_destroyed", &"enemy_engaged":

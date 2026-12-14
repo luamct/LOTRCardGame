@@ -372,9 +372,30 @@ func _update_highlight():
 	highlight_mesh.visible = _selected or _selectable
 	highlight_mesh.set_instance_shader_parameter("aura_color", SELECTED_COLOR if _selected else _selectable_color)
 
-func set_face_down(on: bool):
+# Turning over lifts the card clear of what lies on it (a shadow is tucked under its
+# enemy), grows it a little, flips it over its long side and lays it back down.
+# Returns how long it takes
+func set_face_down(on: bool) -> float:
 	face_down = on
-	create_tween().tween_property(self, "rotation_degrees:z", 180.0 if on else 0.0, 0.2)
+	stop_motion()
+	var target_z := 180.0 if on else 0.0
+	if instant_moves:
+		rotation_degrees.z = target_z
+		return 0.0
+	var rest := position
+	_motion = create_tween()
+	_motion.tween_property(self, "position:y", rest.y + FLIP_LIFT, FLIP_RISE).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_motion.parallel().tween_property(self, "scale", Vector3.ONE * FLIP_GROWTH, FLIP_RISE).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_motion.tween_property(self, "rotation_degrees:z", target_z, FLIP_TURN).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_motion.tween_property(self, "position:y", rest.y, FLIP_LAND).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_motion.parallel().tween_property(self, "scale", Vector3.ONE, FLIP_LAND).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	return FLIP_RISE + FLIP_TURN + FLIP_LAND
+
+const FLIP_LIFT := 1.5
+const FLIP_GROWTH := 1.15
+const FLIP_RISE := 0.15
+const FLIP_TURN := 0.3
+const FLIP_LAND := 0.15
 
 # The face the player can see: the back while the card is face down
 func get_texture() -> Texture2D:
