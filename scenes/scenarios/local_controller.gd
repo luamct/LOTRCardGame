@@ -33,7 +33,7 @@ func show_decision(decision: Decision):
 			_ask_on_table(decision, "PASS")
 		Decision.Type.SELECT_CARDS:
 			if decision.options.all(_is_on_table):
-				_ask_on_table(decision, "CONFIRM" if decision.min_count > 0 else "NONE")
+				_ask_on_table(decision, _main_button_text(decision))
 				if decision.kind == &"commit":
 					ui.set_questing_threat(engine.staging_threat())
 					ui.set_willpower(engine.committed_willpower())
@@ -63,12 +63,14 @@ func card_clicked(card: Card):
 		Decision.Type.SELECT_CARDS:
 			if card.card_id not in _decision.options:
 				return
+			# A choice of one card is answered by the click: undo takes back a wrong one.
+			# Only choices of several cards wait for CONFIRM
+			if _decision.max_count == 1:
+				answer([card.card_id])
+				return
 			if card.card_id in _selected:
 				_selected.erase(card.card_id)
 			else:
-				if _decision.max_count == 1 and not _selected.is_empty():
-					cards[_selected[0]].set_selected(false)
-					_selected.clear()
 				_selected.append(card.card_id)
 			card.set_selected(card.card_id in _selected)
 			scenario.interaction_button.text = "CONFIRM" if not _selected.is_empty() or _decision.min_count > 0 else "NONE"
@@ -123,6 +125,12 @@ func clear_prompt():
 	_selected.clear()
 	_decision = null
 	ui.hide_action()
+
+# A choice of one card has nothing to confirm: only NONE, when choosing none is allowed
+static func _main_button_text(decision: Decision) -> String:
+	if decision.max_count == 1:
+		return "NONE" if decision.min_count == 0 else ""
+	return "CONFIRM" if decision.min_count > 0 else "NONE"
 
 func _ask_on_table(decision: Decision, button_text: String):
 	_decision = decision

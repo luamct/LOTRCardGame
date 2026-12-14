@@ -157,6 +157,7 @@ func show_action(prompt: String, kind: StringName, button_text: String):
 	action_label.text = prompt
 	action_label.add_theme_color_override("font_color", Color.WHITE)
 	action_button.text = button_text
+	action_button.visible = button_text != ""
 	_style_button(action_button, accent)
 	_action_style.border_color = accent
 	_action_style.shadow_color = Color(accent, 0.6)
@@ -241,13 +242,12 @@ func hide_picker():
 	picker_panel.visible = false
 
 func _on_picker_toggled(button: TextureButton, card_id: int, on: bool):
+	# A choice of one card is answered by the click, like on the table
+	if on and _picker_max == 1:
+		_picker_selected = [card_id]
+		_on_picker_confirm()
+		return
 	if on:
-		if _picker_max == 1 and not _picker_selected.is_empty():
-			for other in picker_cards.get_children():
-				if other != button:
-					other.set_pressed_no_signal(false)
-					other.modulate = Color.WHITE
-			_picker_selected.clear()
 		_picker_selected.append(card_id)
 	else:
 		_picker_selected.erase(card_id)
@@ -255,6 +255,7 @@ func _on_picker_toggled(button: TextureButton, card_id: int, on: bool):
 	_update_picker_confirm()
 
 func _update_picker_confirm():
+	picker_confirm.visible = not (_picker_max == 1 and _picker_min == 1)
 	var count := _picker_selected.size()
 	picker_confirm.disabled = count < _picker_min or count > _picker_max
 	picker_confirm.text = "Confirm (%d)" % count if count > 0 else ("Confirm" if _picker_min > 0 else "Choose none")
