@@ -120,8 +120,13 @@ static func _portrait(texture: Texture2D) -> Texture2D:
 		_portrait_cache[texture.resource_path] = ImageTexture.create_from_image(image)
 	return _portrait_cache[texture.resource_path]
 
+# The card mesh is 0.02 thick, centred: the outline sits just under the front face, so it
+# shows over whatever lies under the card, a hand neighbour included, and never over the card
+const OUTLINE_HEIGHT := 0.008
+
 func _ready():
 	camera = get_viewport().get_camera_3d()
+	highlight_mesh.position.y = OUTLINE_HEIGHT
 
 # Hand cards overlap and a neighbour's corner can stick out over the next card, so in
 # the hand the Player picks the card under the mouse by column (set_hand_focus) and the

@@ -31,6 +31,7 @@ const DRAW_DURATION := 0.5
 const CARDS_LAYER := 1
 
 var hand_cards: Array[Card]
+const HAND_LAYER := 0.03
 # The hand card under the mouse, picked by column so overlapping corners never compete
 var _focused: Card
 var discard_pile: Node3D
@@ -137,9 +138,11 @@ func adjust_cards_in_hand():
 		var card = hand_cards[i]
 		var x_index = 0.5 + (1 + 2*i - n) * height_curve_step
 
+		# Each card lies clear of the one under it (the mesh is 0.02 thick), so its
+		# outline shows over that neighbour instead of sinking into it
 		var new_position: Vector3 = Vector3(
 			card_width * card_spacing * i - offset,
-			i * 0.01,
+			i * HAND_LAYER,
 			- cards_height_curve.sample(x_index) * max_card_height * card_height
 		)
 		var middle = (n - 1) * 0.5
