@@ -127,6 +127,7 @@ const OUTLINE_HEIGHT := 0.008
 func _ready():
 	camera = get_viewport().get_camera_3d()
 	highlight_mesh.position.y = OUTLINE_HEIGHT
+	set_process(false)
 
 # Hand cards overlap and a neighbour's corner can stick out over the next card, so in
 # the hand the Player picks the card under the mouse by column (set_hand_focus) and the
@@ -201,13 +202,38 @@ func enter_dragging(mouse_position: Vector3, _camera: Camera3D):
 	position.z += height * highlight_height_boost
 	position.y += 1
 	rotation_degrees.y = 0
+	_drag_last = global_position
+	set_process(true)
 
 	player.dragging(true)
 
-func leave_dragging():
-	transform = transform_at_hand
+# A card that was played stays where it was dropped, and the move to the table flies it
+# from there; any other goes back to its place in the hand
+func leave_dragging(played: bool = false):
 	player.dragging(false)
 	state = State.REST
+	set_process(false)
+	if played:
+		rotation_degrees = Vector3.ZERO
+		# Out of the hand at once, so the hand closes up and doesn't hover it while it waits
+		player.remove_from_hand(self)
+	else:
+		player.adjust_cards_in_hand()
+
+# While dragged, the card leans into its motion, its leading edge dipping
+var _drag_last: Vector3
+const DRAG_TILT := 1.2
+const DRAG_MAX_TILT := 16.0
+
+func _process(delta: float):
+	if state != State.DRAGGING or delta <= 0.0:
+		return
+	var velocity := (global_position - _drag_last) / delta
+	_drag_last = global_position
+	var tilt := Vector3(
+		clampf(velocity.z * DRAG_TILT, -DRAG_MAX_TILT, DRAG_MAX_TILT), 0,
+		clampf(-velocity.x * DRAG_TILT, -DRAG_MAX_TILT, DRAG_MAX_TILT))
+	rotation_degrees = rotation_degrees.lerp(tilt, 1.0 - exp(-14.0 * delta))
 
 func _on_area_3d_input_event(_camera, _event, _world_position, _normal, _shape_idx):
 	if state == State.REST and zone != Zone.HAND:
@@ -237,10 +263,7 @@ func _input(event: InputEvent):
 	match state:
 		State.DRAGGING:
 			if event.is_action_released("left_click"):
-				var dropped := inside_drop_area
-				leave_dragging()
-				if dropped:
-					scenario.on_card_dropped_to_play(self)
+				leave_dragging(inside_drop_area and scenario.on_card_dropped_to_play(self))
 			else:
 				global_position = get_3d_mouse_position(event.position)
 				inside_drop_area = (global_position.z < player.drop_to_play_marker.global_position.z)
@@ -266,16 +289,40 @@ static var instant_moves := false
 # never drags the card to a stale place after it changed parent
 # Cards are shown at scale 1 everywhere except the spot where a revealed treachery or a
 # played event is held up while it resolves, so every move also settles the scale
+# Short moves (a row making room, the hand closing up) ease out; long ones (deck to hand,
+# hand to table, table to discard) fly: the card lifts off in an arc, grows a little on
+# the way and settles where it lands, as cards do in digital card games
 func move_to(target_position: Vector3, target_rotation: Vector3, duration: float, delay: float = 0.0, target_scale: float = 1.0) -> Tween:
 	stop_motion()
 	if instant_moves:
 		duration = 0.0
 		delay = 0.0
 	_motion = create_tween().set_parallel(true)
-	_motion.tween_property(self, "position", target_position, duration).set_delay(delay)
-	_motion.tween_property(self, "rotation_degrees", target_rotation, duration).set_delay(delay)
-	_motion.tween_property(self, "scale", Vector3.ONE * target_scale, duration).set_delay(delay)
+	var distance := position.distance_to(target_position)
+	if duration == 0.0 or distance < FLIGHT_DISTANCE:
+		_motion.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_motion.tween_property(self, "position", target_position, duration).set_delay(delay)
+		_motion.tween_property(self, "rotation_degrees", target_rotation, duration).set_delay(delay)
+		_motion.tween_property(self, "scale", Vector3.ONE * target_scale, duration).set_delay(delay)
+		return _motion
+	var from_position := position
+	var from_rotation := rotation_degrees
+	var from_scale := scale.x
+	var arc := minf(distance * FLIGHT_ARC, FLIGHT_MAX_ARC)
+	_motion.tween_method(func(t: float):
+		var lift := sin(PI * t)
+		position = from_position.lerp(target_position, t) + Vector3.UP * arc * lift
+		rotation_degrees = from_rotation.lerp(target_rotation, t)
+		scale = Vector3.ONE * lerpf(from_scale, target_scale, t) * (1.0 + FLIGHT_GROWTH * lift)
+	, 0.0, 1.0, maxf(duration, FLIGHT_DURATION)).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	return _motion
+
+const FLIGHT_DISTANCE := 4.0
+const FLIGHT_DURATION := 0.42
+# Height of the arc per unit flown, and its cap
+const FLIGHT_ARC := 0.12
+const FLIGHT_MAX_ARC := 2.5
+const FLIGHT_GROWTH := 0.08
 
 func stop_motion():
 	if _motion != null and _motion.is_valid():

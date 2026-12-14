@@ -12,7 +12,17 @@ const MAX_VIEWING_X = 8  # In both directions: -8, 8
 var _badge_holder := Node3D.new()
 var _badges: Dictionary = {}
 
+# The copy grows into place when shown and shrinks away when hidden. The mesh and its
+# badges move together, as one pose: a position and a scale over the mesh's own
+var _base_scale: Vector3
+var _pose_tween: Tween
+const GROW_DURATION := 0.14
+const SHRINK_DURATION := 0.07
+# Where a table card's copy starts growing from, and where any copy shrinks to
+const POP_SCALE := 0.88
+
 func _ready():
+	_base_scale = mesh.scale
 	mesh.visible = false
 	$CardMesh.add_child(_badge_holder)
 	_badge_holder.visible = false
@@ -22,33 +32,63 @@ func sample_curve(x: float):
 	else: return -x_position_curve.sample(-x)
 
 func show_card(card: Card):
-	mesh.visible = true
-
 	var x_position: float = card.global_position.x / MAX_BATTLEFIELD_X
 	var mesh_x_position: float = sample_curve(x_position) * MAX_VIEWING_X
-	mesh.position = Vector3(mesh_x_position, 0, -5)
-	mesh.rotation_degrees.y = card.rotation_at_rest
-
-	material.albedo_texture = card.get_texture()
-	_show_badges(card)
+	var spot := Vector3(mesh_x_position, 0, -5)
+	_show(card, spot, POP_SCALE, spot)
 
 # The enlarged copy is much closer to the camera than the hand, so the card's own x would
 # throw the outer cards far out: put it where the card's center is on screen instead
+# It starts where the hand card is seen, at the size it is seen, so the card itself seems
+# to rise out of the hand and grow
 func highlight_hand_card(card: Card):
-	mesh.visible = true
-	var camera := get_viewport().get_camera_3d()
-	var screen := camera.unproject_position(card.global_position)
-	var facing := Plane(camera.global_transform.basis.z, global_position)
-	var hit = facing.intersects_ray(camera.project_ray_origin(screen), camera.project_ray_normal(screen))
-	mesh.position = Vector3(to_local(hit).x if hit != null else card.position.x, 0, 0)
-	mesh.rotation_degrees.y = card.rotation_at_rest
-
-	material.albedo_texture = card.get_texture()
-	_show_badges(card)
+	var start = _on_facing_plane(card.global_position)
+	var spot := Vector3(start.x if start != null else card.position.x, 0, 0)
+	var start_scale := POP_SCALE
+	if start != null:
+		var edge = _on_facing_plane(card.global_transform * Vector3(card.width * 0.5, 0, 0))
+		var copy_width := mesh.global_transform.basis.x.length() / _base_scale.x * card.width
+		if edge != null and copy_width > 0:
+			start_scale = clampf(2.0 * start.distance_to(edge) / copy_width, 0.2, 1.0)
+	_show(card, spot, start_scale, start if start != null else spot)
 
 func hide_card():
-	mesh.visible = false
-	_badge_holder.visible = false
+	if not mesh.visible:
+		return
+	var from_scale := mesh.scale.x / _base_scale.x
+	var at := mesh.position
+	_animate_pose(func(t: float): _set_pose(at, lerpf(from_scale, POP_SCALE, t)), SHRINK_DURATION, Tween.EASE_IN)
+	_pose_tween.tween_callback(func():
+		mesh.visible = false
+		_badge_holder.visible = false)
+
+func _show(card: Card, spot: Vector3, start_scale: float, start: Vector3):
+	mesh.visible = true
+	mesh.rotation_degrees.y = card.rotation_at_rest
+	material.albedo_texture = card.get_texture()
+	_set_pose(start, start_scale)
+	_show_badges(card)
+	_animate_pose(func(t: float): _set_pose(start.lerp(spot, t), lerpf(start_scale, 1.0, t)), GROW_DURATION, Tween.EASE_OUT)
+
+func _animate_pose(pose: Callable, duration: float, easing: Tween.EaseType):
+	if _pose_tween != null and _pose_tween.is_valid():
+		_pose_tween.kill()
+	_pose_tween = create_tween()
+	_pose_tween.tween_method(pose, 0.0, 1.0, duration).set_trans(Tween.TRANS_CUBIC).set_ease(easing)
+
+func _set_pose(at: Vector3, pose_scale: float):
+	mesh.position = at
+	mesh.scale = _base_scale * pose_scale
+	_badge_holder.position = at
+	_badge_holder.scale = Vector3.ONE * pose_scale
+
+# Where a point of the table is seen on the plane the copy is shown in, in local space
+func _on_facing_plane(point: Vector3) -> Variant:
+	var camera := get_viewport().get_camera_3d()
+	var screen := camera.unproject_position(point)
+	var facing := Plane(camera.global_transform.basis.z, global_position)
+	var hit = facing.intersects_ray(camera.project_ray_origin(screen), camera.project_ray_normal(screen))
+	return to_local(hit) if hit != null else null
 
 # The badges this copy shows, by stat (read by tests)
 func shown_badges() -> Dictionary:
@@ -60,7 +100,6 @@ func shown_badges() -> Dictionary:
 	return shown
 
 func _show_badges(card: Card):
-	_badge_holder.position = mesh.position
 	_badge_holder.rotation = mesh.rotation
 	_badge_holder.visible = not card.face_down
 	Card.draw_stat_badges(_badge_holder, _badges, card.data, card.shown_modified_stats(), Vector2(card.width, card.height), material)

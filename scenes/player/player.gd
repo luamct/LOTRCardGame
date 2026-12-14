@@ -146,7 +146,7 @@ func adjust_cards_in_hand():
 			- cards_height_curve.sample(x_index) * max_card_height * card_height
 		)
 		var middle = (n - 1) * 0.5
-		card.move_to(new_position, Vector3(0, (i - middle) * max_card_rotation, 0), 0.1)
+		card.move_to(new_position, Vector3(0, (i - middle) * max_card_rotation, 0), 0.18)
 
 func set_threat(value: int):
 	ui_threat.text = str(value)

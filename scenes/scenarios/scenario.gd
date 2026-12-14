@@ -88,8 +88,9 @@ func on_card_clicked(card: Card):
 func takes_click(card: Card) -> bool:
 	return controller.takes_click(card)
 
-func on_card_dropped_to_play(card: Card):
-	controller.card_dropped_to_play(card)
+# Whether the card was played
+func on_card_dropped_to_play(card: Card) -> bool:
+	return controller.card_dropped_to_play(card)
 
 func undo():
 	undo_history.undo(self)
