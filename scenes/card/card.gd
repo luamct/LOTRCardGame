@@ -609,7 +609,9 @@ static func _make_token(color: Color) -> Node3D:
 
 # ---------------------------------------------------------------- Cards under this one
 
-const ATTACHMENT_OFFSET := 1.7
+# Each attachment peeks out a little up and to the right of the one above it: its
+# title bar and a sliver of its right edge show
+const ATTACHMENT_OFFSET := Vector3(0.45, 0, -0.8)
 # Shadows lie sideways, flush with the enemy's left edge and showing on its right.
 # Sticking out at the bottom they would cover the hero attachments that peek up
 # from the row below
@@ -652,7 +654,7 @@ func _layout_under(duration: float = 0.3):
 	var to_host := Basis(Vector3.UP, deg_to_rad(-turn))
 	for i in attachments.size():
 		var card := attachments[i]
-		var offset := Vector3(0, -UNDER_DEPTH * (i + 1), -ATTACHMENT_OFFSET * (i + 1))
+		var offset := ATTACHMENT_OFFSET * (i + 1) + Vector3(0, -UNDER_DEPTH * (i + 1), 0)
 		card.move_to(to_host * offset, Vector3(0, card.rest_rotation_y() - turn, 0), duration)
 	for i in shadows.size():
 		var card := shadows[i]
