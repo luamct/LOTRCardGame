@@ -400,9 +400,12 @@ const BACKGROUNDS := {
 const MEDALLION := Color(0.13, 0.11, 0.1)
 # The number's color: [higher, lower], for a light and a dark background
 const STAT_COLORS := [
-	[Color(0.05, 0.45, 0.1), Color(0.72, 0.06, 0.04)],
-	[Color(0.4, 0.9, 0.35), Color(1.0, 0.32, 0.25)],
+	[Color(0.0, 0.6, 0.12), Color(0.88, 0.04, 0.02)],
+	[Color(0.35, 0.95, 0.3), Color(1.0, 0.3, 0.22)],
 ]
+# On the table the printed numbers are too small to read: the new ones are drawn
+# this much bigger there, and at the printed size on the enlarged copy
+const TABLE_DIGIT_SCALE := 1.45
 const STAT_FONT := preload("res://assets/fonts/EBGaramond-VariableFont_wght.ttf")
 
 static var _stat_font: FontVariation
@@ -422,14 +425,14 @@ func set_stats(values: Dictionary):
 	for stat_name in shown_stats(data.type):
 		if values.has(stat_name) and values[stat_name] != data.get(stat_name):
 			modified[stat_name] = values[stat_name]
-	draw_stat_badges(self, _stat_badges, data, modified, Vector2(width, height), front_material)
+	draw_stat_badges(self, _stat_badges, data, modified, Vector2(width, height), front_material, TABLE_DIGIT_SCALE)
 
 # Draws badges for the `modified` stats of a card with `data` under `holder`, which is
 # laid out like a card of `size` centered on it. `badges` keeps them between calls.
 # The patches take the shine of `art`, the material the art is drawn with, so they
 # catch the light like the paper around them. Shared by the card and its enlarged
-# copy (ReadingViewport)
-static func draw_stat_badges(holder: Node3D, badges: Dictionary, data: CardData, modified: Dictionary, size: Vector2, art: StandardMaterial3D):
+# copy (ReadingViewport). `digit_scale` sizes the numbers against the printed ones
+static func draw_stat_badges(holder: Node3D, badges: Dictionary, data: CardData, modified: Dictionary, size: Vector2, art: StandardMaterial3D, digit_scale: float = 1.0):
 	var spots: Dictionary = STAT_SPOTS.get(data.type, {})
 	for stat_name in badges:
 		badges[stat_name].visible = false
@@ -444,7 +447,8 @@ static func draw_stat_badges(holder: Node3D, badges: Dictionary, data: CardData,
 			badges[stat_name] = badge
 		# The enlarged copy reuses its badges from card to card: fit each one again
 		var patch: MeshInstance3D = badge.get_child(0)
-		patch.mesh.size = spot[1]
+		var patch_size: Vector2 = spot[1] * lerpf(1.0, digit_scale, 0.6)
+		patch.mesh.size = patch_size
 		patch.mesh.material.albedo_color = _background_at(data, spot, size)
 		var center: Vector2 = spot[0]
 		badge.position = Vector3((center.x - 0.5) * size.x, 0.0, (center.y - 0.5) * size.y)
@@ -452,9 +456,9 @@ static func draw_stat_badges(holder: Node3D, badges: Dictionary, data: CardData,
 		var value: int = modified[stat_name]
 		var label: Label3D = badge.get_node("Label")
 		label.text = str(value)
-		label.font_size = int(spot[1].y * 205)
+		label.font_size = int(spot[1].y * 205 * digit_scale)
 		# The line box has room for descenders below the digits: lift them to the center
-		label.position.z = -spot[1].y * 0.04
+		label.position.z = -patch_size.y * 0.04
 		label.modulate = STAT_COLORS[spot[2]][0 if value > int(data.get(stat_name)) else 1]
 
 # The art's color around a printed number: points on a ring just outside it, skipping
@@ -532,6 +536,8 @@ static func _make_stat_badge(art: StandardMaterial3D) -> Node3D:
 	label.outline_size = 0
 	label.rotation_degrees.x = -90
 	label.position.y = 0.025
+	# Both are transparent, drawn by distance: seen at a slant the patch could come last
+	label.render_priority = 1
 	badge.add_child(label)
 	return badge
 
