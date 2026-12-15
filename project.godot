@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 Debug="*res://scenes/global/debug.tscn"
 Enums="*res://scenes/global/enums.gd"
 CardDatabase="*res://scenes/global/card_database.tscn"
+Net="*res://net/net_session.gd"
 
 [debug]
 

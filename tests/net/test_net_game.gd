@@ -1,0 +1,150 @@
+extends TestCase
+
+# The network protocol, with the host and clients wired in memory (NetTable).
+# tests/net/test_enet.gd plays the same over real ENet sockets.
+
+func _all_equal(values: Array) -> bool:
+	return values.all(func(value): return value == values[0])
+
+func test_two_players_finish_a_game_with_the_same_state() -> void:
+	var table := NetTable.new()
+	table.join("Bia")
+	table.start(3)
+	assert_eq(table.host.engine.state.players.size(), 2)
+	assert_eq(table.client_at(1).seat, 1)
+	assert_eq(table.play(5000), "")
+	assert_true(table.host.engine.state.game_over, "the game should end")
+	assert_true(table.client_at(1).engine.state.game_over, "the client's copy should end too")
+	assert_true(_all_equal(table.hashes()), "every machine ends in the same state")
+	assert_eq(table.client_at(1).desyncs, 0)
+
+func test_three_players_with_random_answers() -> void:
+	var table := NetTable.new()
+	table.randomness = 0.3
+	table.join("Bia")
+	table.join("Caio", "res://assets/resources/decks/mirkwood_muralha.tres")
+	table.start(8)
+	assert_eq(table.host.engine.state.players.size(), 3)
+	assert_eq(table.play(8000), "")
+	assert_true(table.host.engine.state.game_over)
+	assert_true(_all_equal(table.hashes()))
+	for client: NetClient in table.clients.values():
+		assert_eq(client.desyncs, 0)
+
+func test_lobby_needs_everyone_ready_and_unique_names() -> void:
+	var table := NetTable.new()
+	table.join("Bia")
+	assert_false(table.host.can_start(), "Bia is not ready")
+	var refused: Array = []
+	var peer := table.join("bia")
+	table.clients[peer].refused.connect(func(reason: String, fatal: bool): refused.append([reason, fatal]))
+	table.clients[peer].connected()
+	table.pump()
+	assert_eq(table.host.seats.size(), 2, "a name already taken is turned away")
+	assert_true(refused.size() > 0 and refused[0][1], "and the client is told it is fatal")
+	table.client_at(1).set_ready(true)
+	table.pump()
+	assert_true(table.host.can_start())
+
+func test_deck_choice_reaches_the_game() -> void:
+	var table := NetTable.new()
+	table.join("Bia")
+	table.client_at(1).set_deck("res://assets/resources/decks/mirkwood_muralha.tres")
+	table.start(5)
+	var heroes := table.host.engine.state.heroes(1).map(func(c: CardState): return c.definition.name)
+	assert_true("Beravor" in heroes, "mirkwood_muralha has Beravor: %s" % [heroes])
+
+func test_reconnect_rebuilds_the_game_in_progress() -> void:
+	var table := NetTable.new()
+	var peer := table.join("Bia")
+	table.start(4)
+	assert_eq(table.play(60), "")
+	table.drop(peer)
+	assert_eq(table.host.seats[1]["peer"], 0, "the seat waits for Bia")
+	# A stranger cannot take the seat while the game runs
+	var stranger := table.join("Zed")
+	assert_eq(table.clients[stranger].seat, -1)
+	assert_null(table.clients[stranger].engine)
+	table.drop(stranger)
+	table.join("Bia")
+	var client := table.client_at(1)
+	assert_not_null(client, "Bia is back in seat 1")
+	assert_eq(client.engine.history.size(), table.host.engine.history.size())
+	assert_true(_all_equal(table.hashes()))
+	assert_eq(table.play(5000), "")
+	assert_true(table.host.engine.state.game_over)
+	assert_true(_all_equal(table.hashes()))
+
+func test_desync_is_detected_and_healed() -> void:
+	var table := NetTable.new()
+	table.join("Bia")
+	table.start(6)
+	assert_eq(table.play(30), "")
+	var client := table.client_at(1)
+	var notes: Array = []
+	client.note.connect(func(text: String): notes.append(text))
+	# Something only this copy of the game did
+	client.engine.state.players[1].threat += 3
+	assert_eq(table.step(), "")
+	assert_eq(client.desyncs, 1, "the next answer shows the hashes differ")
+	assert_true(notes.size() > 0 and notes[0].begins_with("Desync"), "and the log says so: %s" % [notes])
+	assert_true(_all_equal(table.hashes()), "the client rebuilt the host's game")
+	assert_eq(table.play(5000), "")
+	assert_eq(client.desyncs, 1)
+
+func test_stale_answer_is_refused() -> void:
+	var table := NetTable.new()
+	table.join("Bia")
+	table.start(2)
+	# Wait for a decision of Bia's
+	for i in 200:
+		if table.host.engine.pending.player == 1:
+			break
+		table.step()
+	var client := table.client_at(1)
+	var refused: Array = []
+	client.refused.connect(func(reason: String, _fatal: bool): refused.append(reason))
+	var answer: Variant = ScriptedPlayer.new().answer(client.engine.pending)
+	client.submit(1, answer)
+	client.submit(1, answer)
+	var before := table.host.engine.history.size()
+	table.pump()
+	assert_eq(table.host.engine.history.size(), before + 1, "only the first one counts")
+	assert_eq(refused.size(), 1)
+	assert_true(_all_equal(table.hashes()))
+
+func test_undo_and_redo_go_back_for_everyone() -> void:
+	var table := NetTable.new()
+	table.join("Bia")
+	table.start(9)
+	assert_eq(table.play(80), "")
+	var client := table.client_at(1)
+	var labels: Array = []
+	client.game_ready.connect(func(label: String): labels.append(label))
+	var size_before := table.host.engine.history.size()
+	var point := table.host.engine.undo_point(1)
+	assert_true(point >= 0, "Bia has answered something by now")
+	client.request_undo("undo")
+	table.pump()
+	assert_eq(table.host.engine.history.size(), point)
+	assert_eq(client.engine.history.size(), point)
+	assert_eq(table.host.engine.pending.player, 1, "Bia's decision is open again")
+	assert_true(_all_equal(table.hashes()))
+	assert_eq(labels, ["Undo by Bia"], "every table hears who undid")
+	assert_true(table.host.can_redo())
+	client.request_undo("redo")
+	table.pump()
+	assert_true(table.host.engine.history.size() > point)
+	assert_true(table.host.engine.history.size() <= size_before)
+	assert_true(_all_equal(table.hashes()))
+
+func test_new_game_after_the_end() -> void:
+	var table := NetTable.new()
+	table.join("Bia")
+	table.start(3)
+	assert_eq(table.play(5000), "")
+	table.client_at(1).request_new_game()
+	table.pump()
+	assert_false(table.host.engine.state.game_over)
+	assert_eq(table.host.engine.state.players.size(), 2)
+	assert_true(_all_equal(table.hashes()))
