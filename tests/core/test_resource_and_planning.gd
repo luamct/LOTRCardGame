@@ -124,3 +124,56 @@ func test_blocker_says_allies_wait_for_planning() -> void:
 	game.engine.add_resources(hero, 5)
 	game.advance_to_phase(GameState.Phase.QUEST)
 	assert_true(game.engine.play_blocker(0, ally).contains("planning phase"))
+
+func _heroes_with(resources: Array) -> Array[CardState]:
+	var heroes := game.state.heroes(0)
+	for i in heroes.size():
+		game.engine.add_resources(heroes[i], resources[i] - heroes[i].resources)
+	return heroes
+
+func test_payment_options_list_every_split_of_a_neutral_cost() -> void:
+	game.advance_to_phase(GameState.Phase.PLANNING)
+	var heroes := _heroes_with([2, 2, 2])
+	var gandalf := game.create("Gandalf", GameState.Zone.HAND)
+	var options := game.engine.payment_options(0, gandalf)
+	# 5 out of three heroes with 2 each: one hero pays 1, the others 2
+	assert_eq(options.size(), 3)
+	for payment in options:
+		var total := 0
+		for hero_id in payment:
+			total += payment[hero_id]
+		assert_eq(total, 5)
+	assert_eq(game.engine._validate_payment(0, gandalf, options[0]), "")
+
+func test_best_payment_keeps_the_hand_playable() -> void:
+	game.advance_to_phase(GameState.Phase.PLANNING)
+	var heroes := _heroes_with([3, 3, 3])
+	for card_id in game.state.zone(GameState.Zone.HAND, 0).duplicate():
+		game.engine.move_card(game.state.card(card_id), GameState.Zone.DISCARD)
+	var gandalf := game.create("Gandalf", GameState.Zone.HAND)
+	var keep := heroes[1]
+	var test_of_will := game.create("A Test of Will", GameState.Zone.HAND)
+	assert_eq(keep.definition.sphere, test_of_will.definition.sphere, "the second hero should be Spirit")
+	game.engine.add_resources(keep, 1 - keep.resources)
+	# Gandalf can't leave the Spirit hero its only resource with 3 + 3 + 1: the best
+	# payment takes the other 6 minus one, and keeps A Test of Will playable
+	var best: Dictionary = game.engine.payment_options(0, gandalf)[0]
+	assert_eq(int(best.get(keep.id, 0)), 0, str(best))
+
+func test_picked_resources_are_spent_first() -> void:
+	game.advance_to_phase(GameState.Phase.PLANNING)
+	var heroes := _heroes_with([3, 3, 3])
+	var gandalf := game.create("Gandalf", GameState.Zone.HAND)
+	var picked := {heroes[2].id: 3}
+	for payment in game.engine.payment_options(0, gandalf, picked):
+		assert_eq(int(payment.get(heroes[2].id, 0)), 3, str(payment))
+
+func test_more_picked_than_needed_pays_only_from_the_picked() -> void:
+	game.advance_to_phase(GameState.Phase.PLANNING)
+	var heroes := _heroes_with([3, 3, 3])
+	var gandalf := game.create("Gandalf", GameState.Zone.HAND)
+	var picked := {heroes[1].id: 3, heroes[2].id: 3}
+	var options := game.engine.payment_options(0, gandalf, picked)
+	assert_false(options.is_empty())
+	for payment in options:
+		assert_false(payment.has(heroes[0].id), str(payment))

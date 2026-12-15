@@ -76,12 +76,30 @@ func _restore(save: Dictionary):
 	engine.event_emitted.connect(view.enqueue)
 	controller.show_decision(engine.pending)
 
-# ESC quits, saving the replay; while a pile is shown it only closes the pile (the UI does)
+# ESC quits, saving the replay; while a pile is shown it only closes the pile (the UI does).
+# A click on a resource coin picks it for the next payment
 func _input(event):
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and not ScenarioUI.viewing_pile:
+		var coin := _coin_at(click.position)
+		if coin != null and controller.coin_clicked(coin):
+			get_viewport().set_input_as_handled()
+			return
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and not ScenarioUI.viewing_pile:
 		_save_game()
 		get_tree().quit()
+
+const COINS_LAYER := 4
+
+func _coin_at(screen_position: Vector2) -> ResourceToken:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return null
+	var from := camera.project_ray_origin(screen_position)
+	var query := PhysicsRayQueryParameters3D.create(from, from + camera.project_ray_normal(screen_position) * 100.0, COINS_LAYER)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return hit.get("collider") as ResourceToken
 
 func on_pile_clicked(card: Card):
 	view.show_pile_of(card)

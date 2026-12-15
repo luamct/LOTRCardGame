@@ -170,6 +170,16 @@ func warn_action(text: String):
 	action_label.text = text
 	action_label.add_theme_color_override("font_color", Color(1.0, 0.55, 0.5))
 
+# A note in the banner while something is under way, like the payment a dragged card
+# would make; `restore` puts the prompt back
+func show_hint(text: String):
+	action_label.text = text
+	action_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6))
+
+func restore_prompt(prompt: String):
+	action_label.text = prompt
+	action_label.add_theme_color_override("font_color", Color.WHITE)
+
 func hide_action():
 	action_panel.visible = false
 	if _action_pulse:

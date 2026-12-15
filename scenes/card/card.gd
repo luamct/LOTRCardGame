@@ -211,6 +211,8 @@ func enter_dragging(mouse_position: Vector3, _camera: Camera3D):
 # from there; any other goes back to its place in the hand
 func leave_dragging(played: bool = false):
 	player.dragging(false)
+	inside_drop_area = false
+	scenario.controller.drag_over_play(self, false)
 	state = State.REST
 	set_process(false)
 	if played:
@@ -327,9 +329,15 @@ func _input(event: InputEvent):
 		State.DRAGGING:
 			if event.is_action_released("left_click"):
 				leave_dragging(inside_drop_area and scenario.on_card_dropped_to_play(self))
+			elif event is InputEventMouseButton:
+				if event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and inside_drop_area:
+					scenario.controller.cycle_payment()
 			else:
 				global_position = get_3d_mouse_position(event.position)
-				inside_drop_area = (global_position.z < player.drop_to_play_marker.global_position.z)
+				var over: bool = global_position.z < player.drop_to_play_marker.global_position.z
+				if over != inside_drop_area:
+					inside_drop_area = over
+					scenario.controller.drag_over_play(self, over)
 
 		State.HIGHLIGHT:
 			if event.is_action_pressed("left_click") and zone == Zone.HAND:
