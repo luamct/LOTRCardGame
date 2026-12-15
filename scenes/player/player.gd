@@ -47,7 +47,12 @@ func _ready():
 # Flies the card from the deck into the hand. Returns how long the caller should
 # wait before the next animation.
 func add_to_hand(card: Card) -> float:
-	card.reparent(cards_container, true)
+	if card.get_parent() != null:
+		card.reparent(cards_container, true)
+	else:
+		# Created straight into the hand: it comes off the deck like a drawn card
+		cards_container.add_child(card)
+		card.global_position = deck.global_position
 	card.zone = Card.Zone.HAND
 
 	card.move_to(Vector3(7.5, 0, -8), Vector3.ZERO, DRAW_DURATION).tween_callback(func():
@@ -75,7 +80,7 @@ func remove_from_hand(card: Card):
 	adjust_cards_in_hand()
 
 func _input(event: InputEvent):
-	if event is InputEventMouseMotion:
+	if event is InputEventMouseMotion and not ScenarioUI.viewing_pile:
 		_update_focus(event.position)
 
 func _update_focus(screen_position: Vector2):

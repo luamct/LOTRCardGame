@@ -50,6 +50,20 @@ func take(card: Card):
 # The card flies onto the pile and is freed: from then on it is only data again
 func put(card: Card):
 	set_count(count + 1)
+	_land(card)
+
+# A look at the top card (Henamarth Riversong): a node for it comes off the pile and
+# goes back onto it, while the card itself never leaves the deck, so the count stays
+func show_top(card: Card):
+	add_child(card)
+	card.zone = Card.Zone.DECK
+	card.position = Vector3(0, height() + CARD_THICKNESS * 0.5, 0)
+	card.rotation_degrees = Vector3(0, card.rotation_at_rest, 180)
+
+func hide_top(card: Card):
+	_land(card)
+
+func _land(card: Card):
 	if card.state == Card.State.HIGHLIGHT:
 		card.leave_highlight()
 	card.state = Card.State.REST

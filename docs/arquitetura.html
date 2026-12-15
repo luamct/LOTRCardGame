@@ -265,7 +265,7 @@ html{scroll-padding-top:72px}
 <div class="scroll"><table class="stack">
 <thead><tr><th>Tipo</th><th>Quando</th><th>Resposta</th><th>Na mesa</th></tr></thead>
 <tbody>
-<tr><td><code>ACTION_WINDOW</code></td><td>Janelas de ação de cada fase</td><td><code>{"type": "pass"}</code>, <code>{"type": "play", "card": id}</code> (com <code>payment</code> opcional) ou <code>{"type": "activate", "card": id, "action": nome}</code></td><td>PASS, arrastar da mão, clicar na carta</td></tr>
+<tr><td><code>ACTION_WINDOW</code></td><td>Janelas de ação de cada fase</td><td><code>{"type": "pass"}</code>, <code>{"type": "play", "card": id}</code> (com <code>payment</code> opcional) ou <code>{"type": "activate", "card": id, "action": nome}</code></td><td>PASS, arrastar da mão (o pagamento aparece nas fichas; botão direito troca, clicar fichas antes fixa), clicar na carta</td></tr>
 <tr><td><code>SELECT_CARDS</code></td><td>Comprometer, defender, atacar, viajar, engajar, alvo de anexo, cartas de efeitos</td><td>Lista de ids tirados de <code>options</code>, entre <code>min_count</code> e <code>max_count</code></td><td>Opções na mesa: clicar nas cartas e CONFIRM (ou NONE). Opções fora da mesa: picker com as imagens</td></tr>
 <tr><td><code>CHOOSE_OPTION</code></td><td>Mulligan, responder com um evento, efeitos com modos</td><td>Uma das strings de <code>options</code></td><td>Um botão por opção</td></tr>
 <tr><td><code>CHOOSE_PLAYER</code></td><td>Efeitos que escolhem um jogador</td><td>Índice do jogador</td><td>No solo nem chega a ser perguntado</td></tr>

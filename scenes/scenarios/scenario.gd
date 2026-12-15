@@ -66,8 +66,15 @@ func _ready():
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("seed="):
 			seed = int(arg.trim_prefix("seed="))
-		if arg.begins_with("players="):
+		elif arg.begins_with("players="):
 			player_count = clampi(int(arg.trim_prefix("players=")), 1, NetHost.MAX_SEATS)
+		# `-- load` reopens the last game where it stopped, from the replay saved on disk;
+		# `-- load=<path>` opens another saved replay
+		elif arg == "load" or arg.begins_with("load="):
+			var saved := _load_game(arg.trim_prefix("load=") if arg.begins_with("load=") else SAVE_PATH)
+			if not saved.is_empty():
+				_restore(saved)
+				return
 	if seed == 0:
 		seed = randi()
 	print("Seed: %d" % seed)
@@ -131,10 +138,47 @@ func connected_players() -> Array:
 		return net.seats.map(func(seat: Dictionary): return seat["connected"])
 	return []
 
-func _input(_event):
-	if Input.is_key_pressed(KEY_ESCAPE):
+# ESC quits, saving the replay; while a pile is shown it only closes the pile (the UI does).
+# A click on a resource coin picks it for the next payment
+func _input(event):
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and not ScenarioUI.viewing_pile:
+		var coin := _coin_at(click.position)
+		if coin != null and controller.coin_clicked(coin):
+			get_viewport().set_input_as_handled()
+			return
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and not ScenarioUI.viewing_pile:
 		_save_game()
 		get_tree().quit()
+
+const COINS_LAYER := 4
+
+func _coin_at(screen_position: Vector2) -> ResourceToken:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return null
+	var from := camera.project_ray_origin(screen_position)
+	var query := PhysicsRayQueryParameters3D.create(from, from + camera.project_ray_normal(screen_position) * 100.0, COINS_LAYER)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return hit.get("collider") as ResourceToken
+
+func on_pile_clicked(card: Card):
+	view.show_pile_of(card)
+
+func _load_game(path: String) -> Dictionary:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		push_warning("No saved game at %s" % path)
+		return {}
+	var saved = str_to_var(file.get_as_text())
+	return saved if saved is Dictionary else {}
+
+# Written after every answer too, so a game still open can be replayed elsewhere. Not
+# headless: the tests and the table audit play this scene and would overwrite the save
+func save_game():
+	if DisplayServer.get_name() != "headless":
+		_save_game()
 
 func _save_game():
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)

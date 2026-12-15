@@ -11,7 +11,22 @@ const TEXTURE_SIZE := 256
 
 static var _face_material: StandardMaterial3D
 
+# Where the coin lies in its card's rows; a new coin takes the first free one
+var slot := 0
+# Set when a payment is about to spend this coin: it goes before the others
+var spending := false
+
+# What the coin looks like, apart from its body: lifts and wears an outline when marked
+var _visual: Node3D
+var _outline: MeshInstance3D
+var _lift: Tween
+const MARK_LIFT := 0.28
+const OUTLINE_GROWTH := 0.12
+
 func _ready():
+	_visual = Node3D.new()
+	add_child(_visual)
+	$MeshInstance3D.reparent(_visual, false)
 	for side in [1, -1]:
 		var face := MeshInstance3D.new()
 		var disc := PlaneMesh.new()
@@ -21,7 +36,35 @@ func _ready():
 		face.position.y = side * (THICKNESS / 2 + 0.003)
 		if side < 0:
 			face.rotation.x = PI
-		add_child(face)
+		_visual.add_child(face)
+	_outline = MeshInstance3D.new()
+	var ring := CylinderMesh.new()
+	ring.top_radius = RADIUS + OUTLINE_GROWTH
+	ring.bottom_radius = RADIUS + OUTLINE_GROWTH
+	ring.height = THICKNESS * 0.6
+	ring.radial_segments = 40
+	ring.rings = 1
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring.material = glow
+	_outline.mesh = ring
+	_outline.visible = false
+	_visual.add_child(_outline)
+
+# Marked coins rise a little with an outline in `color`: the ones a payment would
+# spend, or the ones the player picked. A clear color unmarks the coin
+func mark(color: Color):
+	var on := color.a > 0.0
+	if on:
+		(_outline.mesh.material as StandardMaterial3D).albedo_color = color
+	_outline.visible = on
+	if _lift:
+		_lift.kill()
+	_lift = create_tween()
+	_lift.tween_property(_visual, "position:y", MARK_LIFT if on else 0.0, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+func is_marked() -> bool:
+	return _outline.visible
 
 static func face_material() -> StandardMaterial3D:
 	if _face_material != null:

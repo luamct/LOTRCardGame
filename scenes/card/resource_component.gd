@@ -27,10 +27,13 @@ func _follow():
 	if not global_position.is_equal_approx(target):
 		global_position = target
 
+# Coins keep their place: a new one drops into the first free slot, and a payment takes
+# the coins marked for it before the last ones
 func set_resources(amount: int):
 	while resource_tokens.size() < amount:
-		var index := resource_tokens.size()
-		var resource_token: RigidBody3D = resource_token_scene.instantiate()
+		var index := _free_slot()
+		var resource_token: ResourceToken = resource_token_scene.instantiate()
+		resource_token.slot = index
 		resource_token.position = Vector3(
 			(index % ROW_SIZE - (ROW_SIZE - 1) / 2.0) * SPACING,
 			DROP_HEIGHT,
@@ -39,4 +42,34 @@ func set_resources(amount: int):
 		resource_tokens.append(resource_token)
 		add_child(resource_token)
 	while resource_tokens.size() > amount:
-		resource_tokens.pop_back().queue_free()
+		var leaving: ResourceToken = resource_tokens.back()
+		for token: ResourceToken in resource_tokens:
+			if token.spending:
+				leaving = token
+				break
+		resource_tokens.erase(leaving)
+		leaving.queue_free()
+	for token: ResourceToken in resource_tokens:
+		token.spending = false
+
+func _free_slot() -> int:
+	var taken := resource_tokens.map(func(token: ResourceToken): return token.slot)
+	var slot := 0
+	while slot in taken:
+		slot += 1
+	return slot
+
+# The coins a payment of `amount` would take, the picked ones first, then from the last
+func tokens_to_spend(amount: int, picked: Array) -> Array:
+	var chosen := []
+	for token in picked:
+		if token in resource_tokens and chosen.size() < amount:
+			chosen.append(token)
+	var by_slot := resource_tokens.duplicate()
+	by_slot.sort_custom(func(a: ResourceToken, b: ResourceToken): return a.slot > b.slot)
+	for token in by_slot:
+		if chosen.size() >= amount:
+			break
+		if token not in chosen:
+			chosen.append(token)
+	return chosen

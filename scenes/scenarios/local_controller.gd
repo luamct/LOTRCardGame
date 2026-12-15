@@ -103,16 +103,31 @@ func card_clicked(card: Card):
 
 func card_dropped_to_play(card: Card) -> bool:
 	if _decision == null or _decision.type != Decision.Type.ACTION_WINDOW:
+		ui.warn_action("Cards are played when you may take an action: answer the question first")
 		return false
 	var option := {"type": "play", "card": card.card_id}
 	if option in _decision.options:
-		return answer(option)
-	ui.warn_action("%s can't be played now" % card.data.name)
+		var payment := _payment_for(card)
+		var spent := _coins_for(payment)
+		if not payment.is_empty():
+			option["payment"] = payment
+		for coin in spent:
+			coin.spending = true
+		if answer(option):
+			return true
+		for coin in spent:
+			coin.spending = false
+		return false
+	var why := engine.play_blocker(_decision.player, engine.state.card(card.card_id))
+	ui.warn_action(why if why != "" else "%s can't be played now" % card.data.name)
 	return false
 
 # `auto` marks an answer the table gave by itself, which undo skips
 func answer(value: Variant, auto: bool = false) -> bool:
 	var decision := engine.pending
+	# Answers the table gives by itself don't count: the player hasn't acted yet
+	if not auto:
+		scenario.view.release_peek()
 	clear_prompt()
 	var error := scenario.submit(decision.player, value, auto)
 	if error != "":
@@ -120,6 +135,7 @@ func answer(value: Variant, auto: bool = false) -> bool:
 		ui.add_log("[color=#e66]%s[/color]" % error)
 		show_decision(engine.pending)
 		return false
+	scenario.save_game()
 	return true
 
 # Another player is deciding: say who and what, with no button
@@ -140,7 +156,107 @@ func clear_prompt():
 			cards[card_id].set_selected(false)
 	_selected.clear()
 	_decision = null
+	_picked.clear()
+	_payments.clear()
+	_paying_card = null
+	_show_coins()
 	ui.hide_action()
+
+# ---------------------------------------------------------------- Paying
+
+# While a card is dragged over the table, the coins its payment would spend rise with an
+# outline, the best payment first; a right click shows the next. Coins the player clicked
+# beforehand are picked: every payment spends them. As in digital card games, picking
+# is how to pay exactly the way one wants
+var _picked: Array = []
+var _payments: Array[Dictionary] = []
+var _payment_index := 0
+var _paying_card: Card
+const PICKED_COLOR := Color(0.5, 1.0, 1.0)
+const PAYING_COLOR := Color(1.0, 1.0, 1.0)
+
+func coin_clicked(coin: ResourceToken) -> bool:
+	if _decision == null or _decision.type != Decision.Type.ACTION_WINDOW:
+		return false
+	var hero := coin.get_parent().get_parent() as Card
+	if hero == null or engine.state.card(hero.card_id).controller != _decision.player:
+		return false
+	if coin in _picked:
+		_picked.erase(coin)
+	else:
+		_picked.append(coin)
+	_show_coins()
+	return true
+
+# The dragged card came over the table (`over` true) or left it, or was let go
+func drag_over_play(card: Card, over: bool):
+	_paying_card = null
+	_payments.clear()
+	_payment_index = 0
+	if over and _decision != null and _decision.type == Decision.Type.ACTION_WINDOW \
+			and {"type": "play", "card": card.card_id} in _decision.options:
+		_paying_card = card
+		_payments = engine.payment_options(_decision.player, engine.state.card(card.card_id), _picked_amounts())
+	_show_coins()
+
+func cycle_payment():
+	if _payments.size() > 1:
+		_payment_index = (_payment_index + 1) % _payments.size()
+		_show_coins()
+
+func _payment_for(card: Card) -> Dictionary:
+	if card != _paying_card or _payments.is_empty():
+		return {}
+	return _payments[_payment_index]
+
+func _picked_amounts() -> Dictionary:
+	_picked = _picked.filter(is_instance_valid)
+	var amounts := {}
+	for coin: ResourceToken in _picked:
+		var hero_id: int = (coin.get_parent().get_parent() as Card).card_id
+		amounts[hero_id] = int(amounts.get(hero_id, 0)) + 1
+	return amounts
+
+func _coins_for(payment: Dictionary) -> Array:
+	var coins := []
+	for hero_id in payment:
+		if cards.has(hero_id):
+			var holder: ResourceComponent = cards[hero_id].get_node("ResourceComponent")
+			coins.append_array(holder.tokens_to_spend(payment[hero_id], _picked.filter(func(coin): return coin.get_parent() == holder)))
+	return coins
+
+func _show_coins():
+	_picked = _picked.filter(is_instance_valid)
+	var paying := _coins_for(_payment_for(_paying_card)) if _paying_card != null else []
+	for hero in engine.state.heroes(Scenario.local_player):
+		if not cards.has(hero.id):
+			continue
+		for coin: ResourceToken in cards[hero.id].get_node("ResourceComponent").resource_tokens:
+			if coin.spending:
+				continue
+			var color := Color.TRANSPARENT
+			if coin in _picked:
+				color = PICKED_COLOR
+			elif coin in paying:
+				color = PAYING_COLOR
+			if coin.get_meta(&"mark", Color.TRANSPARENT) != color:
+				coin.set_meta(&"mark", color)
+				coin.mark(color)
+	if _decision == null:
+		return
+	if _paying_card != null and not _payments.is_empty() and not _payments[0].is_empty():
+		var hint := "Pay %s" % _describe(_payments[_payment_index])
+		if _payments.size() > 1:
+			hint += "\nRight click: another way (%d of %d)" % [_payment_index + 1, _payments.size()]
+		ui.show_hint(hint)
+	else:
+		ui.restore_prompt(_decision.prompt)
+
+func _describe(payment: Dictionary) -> String:
+	var parts := []
+	for hero_id in payment:
+		parts.append("%d from %s" % [payment[hero_id], engine.state.card(hero_id).definition.name])
+	return ", ".join(parts)
 
 # A choice of one card has nothing to confirm: only NONE, when choosing none is allowed
 static func _main_button_text(decision: Decision) -> String:
