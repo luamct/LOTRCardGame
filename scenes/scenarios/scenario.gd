@@ -113,6 +113,7 @@ func _join_network():
 	net.connection_changed.connect(func(_on: bool): view.refresh_players())
 
 func _add_players_panel():
+	GameLog.player_names = player_names() if net != null else []
 	if engine.state.players.size() > 1:
 		view.players_panel = PlayersPanel.new()
 		ui.add_child(view.players_panel)

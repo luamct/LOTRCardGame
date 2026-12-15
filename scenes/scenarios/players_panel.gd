@@ -20,9 +20,17 @@ func _init() -> void:
 	add_child(_rows)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+# Under the phases panel, at least as wide and with the same right edge, wherever
+# the layout puts that
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	position = Vector2(16, 84)
+	var phases: Control = (get_parent() as ScenarioUI).phases_panel
+	phases.item_rect_changed.connect(_follow.bind(phases))
+	resized.connect(_follow.bind(phases))
+	_follow.call_deferred(phases)
+
+func _follow(phases: Control) -> void:
+	custom_minimum_size.x = phases.size.x
+	global_position = phases.global_position + Vector2(phases.size.x - size.x, phases.size.y + 10)
 
 # `connected[i]` false for a player whose machine is not connected
 func refresh(state: GameState, names: Array, deciding: int, connected: Array) -> void:
@@ -31,8 +39,8 @@ func refresh(state: GameState, names: Array, deciding: int, connected: Array) ->
 		label.bbcode_enabled = true
 		label.fit_content = true
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		label.custom_minimum_size = Vector2(230, 0)
-		label.add_theme_font_size_override("normal_font_size", 14)
+		label.add_theme_font_size_override("normal_font_size", 13)
+		label.add_theme_font_size_override("bold_font_size", 15)
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_rows.add_child(label)
 		_labels.append(label)
@@ -43,11 +51,11 @@ func refresh(state: GameState, names: Array, deciding: int, connected: Array) ->
 		var marker := "★ " if i == state.first_player else "   "
 		var status := ""
 		if player.eliminated:
-			status = "  out"
+			status = "  (out)"
 		elif gone:
-			status = "  offline"
+			status = "  (offline)"
 		elif i == deciding:
 			status = "  ◀"
-		_labels[i].text = "[color=#%s]%s[b]%s[/b]  threat %d  hand %d  deck %d%s[/color]" % [
-			color.to_html(false), marker, names[i] if i < names.size() else "Player %d" % (i + 1), player.threat,
-			state.zone(GameState.Zone.HAND, i).size(), state.zone(GameState.Zone.DECK, i).size(), status]
+		_labels[i].text = "[color=#%s]%s[b]%s[/b]%s\n     threat %d · hand %d · deck %d[/color]" % [
+			color.to_html(false), marker, names[i] if i < names.size() else "Player %d" % (i + 1), status,
+			player.threat, state.zone(GameState.Zone.HAND, i).size(), state.zone(GameState.Zone.DECK, i).size()]

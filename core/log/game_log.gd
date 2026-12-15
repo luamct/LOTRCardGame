@@ -3,10 +3,16 @@ extends RefCounted
 
 # Turns engine events into lines of text, for the in-game log and for reading
 # headless games. Events that are not worth a line give "".
+#
+# `viewer` is the player reading the log: a card drawn by someone else is not named.
+# -1 reads everything (bot transcripts).
 
 const PHASE_NAMES := ["Setup", "Resource", "Planning", "Quest", "Travel", "Encounter", "Combat", "Refresh"]
 
-static func describe(state: GameState, event: Dictionary) -> String:
+# The players' names, when the table has them (a network game); else "Player N"
+static var player_names: Array = []
+
+static func describe(state: GameState, event: Dictionary, viewer: int = -1) -> String:
 	match event["type"]:
 		&"round_started":
 			return "—— Round %d ——" % event["round"]
@@ -68,8 +74,10 @@ static func describe(state: GameState, event: Dictionary) -> String:
 			return "Top of the encounter deck: %s" % _name(state, event["card"])
 		&"draw_prevented":
 			return "%s cannot draw cards" % _player(event["player"])
+		&"first_player_changed":
+			return "%s is now the first player" % _player(event["player"])
 		&"card_moved":
-			return _describe_move(state, event)
+			return _describe_move(state, event, viewer)
 		&"log":
 			return event["text"]
 		&"game_over":
@@ -77,11 +85,13 @@ static func describe(state: GameState, event: Dictionary) -> String:
 			return "%s! %s. Score: %d" % [result, event["reason"], event["score"]]
 	return ""
 
-static func _describe_move(state: GameState, event: Dictionary) -> String:
+static func _describe_move(state: GameState, event: Dictionary, viewer: int) -> String:
 	var from: GameState.Zone = event["from"]
 	var to: GameState.Zone = event["to"]
 	var card_name := _name(state, event["card"])
 	if from == GameState.Zone.DECK and to == GameState.Zone.HAND and state.phase != GameState.Phase.SETUP:
+		if viewer >= 0 and event["controller"] != viewer:
+			return "%s draws a card" % _player(event["owner"])
 		return "%s draws %s" % [_player(event["owner"]), card_name]
 	if from == GameState.Zone.HAND and to == GameState.Zone.DISCARD:
 		return "%s discards %s" % [_player(event["owner"]), card_name]
@@ -101,4 +111,6 @@ static func _name(state: GameState, card_id: int) -> String:
 	return state.card(card_id).definition.name
 
 static func _player(index: int) -> String:
+	if index < player_names.size():
+		return str(player_names[index])
 	return "Player %d" % (index + 1)

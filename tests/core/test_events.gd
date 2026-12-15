@@ -9,7 +9,6 @@ const IGNORED := {
 	"setup_finished": "the first round_started follows right away",
 	"round_ended": "round_started of the next round is shown",
 	"phase_ended": "phase_started of the next phase is shown",
-	"first_player_changed": "solo only for now: the first player never changes hands",
 	"shadow_dealt": "the card_moved into SHADOW already puts the card under its enemy",
 }
 

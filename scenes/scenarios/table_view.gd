@@ -9,8 +9,8 @@ extends Node
 # and the audit all go through it, so a new zone or visual is added once.
 #
 # With more than one player, the others' heroes, allies and engaged enemies are shown
-# smaller, in a strip at the far edge of the table (PartnerArea); their hands, decks
-# and discard piles only as counts, in the players panel.
+# smaller, in the far left corner of the table, which the local player's rows leave
+# free; their hands, decks and discard piles only as counts, in the players panel.
 
 const PHASE_PAUSE := 0.4
 const REVEAL_PAUSE := 0.6
@@ -21,13 +21,14 @@ const RESOLVE_HOLD := 1.5
 const RESOLVE_SCALE := 1.6
 # On screen, between the centered prompt panel (a response to the card shows there) and the phases panel
 const RESOLVE_SPOT := Vector3(17, 3, 9.5)
-# The strip for the other players' cards: from the left edge of the table to the
-# quest card, above the staging area, at this scale
-const PARTNER_STRIP_FROM := Vector3(-43, 0, -11.2)
-const PARTNER_STRIP_WIDTH := 50.0
-const PARTNER_SCALE := 0.55
-# Of each player's share of the strip, the part that holds characters (the rest, engaged enemies)
-const PARTNER_CHARACTERS_SHARE := 0.62
+# The corner for the other players' cards: from the left edge of the table to the
+# active location, above the engaged enemies, shared side by side. Each player gets
+# a row of characters and, under it, a row of engaged enemies, at this scale
+const PARTNER_CORNER_FROM := Vector3(-44, 0, -14)
+const PARTNER_CORNER_WIDTH := 34.0
+const PARTNER_SCALE := 0.9
+const PARTNER_ROW_DEPTH := 7.0
+const PARTNER_ROW_GAP := 0.6
 
 enum Spot { DECK, HAND, ROW, ATTACHMENT, SHADOW, PILE, QUEST, RESOLVE, HIDDEN }
 
@@ -205,7 +206,7 @@ func _take_away(card: Card):
 # Shows one engine event. Returns how long to wait before the next one.
 # Handlers read the event, not the state: the state is already ahead of the table.
 func _apply_event(event: Dictionary) -> float:
-	var line := GameLog.describe(engine.state, event)
+	var line := GameLog.describe(engine.state, event, Scenario.local_player)
 	if line != "":
 		ui.add_log(line)
 	var wait := _show_event(event)
@@ -376,25 +377,25 @@ func _deck_for(zone: GameState.Zone, owner: int) -> Deck:
 func partner_rows(index: int) -> Array:
 	if not _partner_rows.has(index):
 		var others := engine.state.players.size() - 1
-		var share := PARTNER_STRIP_WIDTH / maxi(others, 1)
+		var share := PARTNER_CORNER_WIDTH / maxi(others, 1)
 		var slot := index if index < Scenario.local_player else index - 1
-		var strip := Node3D.new()
-		strip.name = "Partner%d" % (index + 1)
-		scenario.add_child(strip)
-		strip.position = PARTNER_STRIP_FROM + Vector3(share * slot, 0, 0)
-		strip.scale = Vector3.ONE * PARTNER_SCALE
+		var corner := Node3D.new()
+		corner.name = "Partner%d" % (index + 1)
+		scenario.add_child(corner)
+		corner.position = PARTNER_CORNER_FROM + Vector3(share * slot, 0, 0)
+		corner.scale = Vector3.ONE * PARTNER_SCALE
 		var width := share / PARTNER_SCALE
-		var characters := _partner_row(strip, "Characters", 0.0, width * PARTNER_CHARACTERS_SHARE)
-		var engaged := _partner_row(strip, "Engaged", width * PARTNER_CHARACTERS_SHARE, width * (1.0 - PARTNER_CHARACTERS_SHARE))
+		var characters := _partner_row(corner, "Characters", 0.0, width)
+		var engaged := _partner_row(corner, "Engaged", PARTNER_ROW_DEPTH + PARTNER_ROW_GAP, width)
 		_partner_rows[index] = [characters, engaged]
 	return _partner_rows[index]
 
-func _partner_row(strip: Node3D, row_name: String, x: float, width: float) -> PlayArea:
+func _partner_row(corner: Node3D, row_name: String, z: float, width: float) -> PlayArea:
 	var row := PlayArea.new()
 	row.name = row_name
-	row.size = Vector2(width, 7)
-	strip.add_child(row)
-	row.position = Vector3(x, 0, 0)
+	row.size = Vector2(width, PARTNER_ROW_DEPTH)
+	corner.add_child(row)
+	row.position = Vector3(0, 0, z)
 	return row
 
 func _move_card_node(card: Card, event: Dictionary) -> float:
