@@ -86,14 +86,13 @@ func _initialize() -> void:
 			if role == "host" and _clients_connected(net):
 				continue
 			break
-		var decision = engine.pending
-		if decision == null or decision.player != net.seat or sent == [engine, engine.history.size()]:
+		var decision = engine.pending_for(net.seat)
+		if decision == null or sent == [engine, decision.id, decision.version]:
 			continue
 		if bot == null or bot.engine != engine:
 			bot = bot_script.new(engine, net.seat, 0.2, 77 + net.seat)
-		var at: int = engine.history.size()
 		if net.submit(net.seat, bot.answer(decision)) == "":
-			sent = [engine, at]
+			sent = [engine, decision.id, decision.version]
 
 	var engine = net.engine
 	var desyncs: int = net.client.desyncs if net.client != null else 0

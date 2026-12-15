@@ -55,6 +55,14 @@ for deck in assets/resources/decks/*.tres; do
 		echo "bot $name: $(echo "$out" | grep "Games:")"
 	fi
 done
+out=$("$GODOT" --headless --path . -s tools/bot_games.gd -- 20 1 0.3 players=3 interleave 2>&1)
+if [ $? -ne 0 ]; then
+	failed=1
+	echo "BOT FAIL (3 players, answers in any order):"
+	echo "$out" | grep -E "PROBLEM|Games:"
+else
+	echo "bot 3 players, answers in any order: $(echo "$out" | grep "Games:")"
+fi
 wait
 for log in "$audits"/*.log; do
 	name=$(basename "$log" .log)

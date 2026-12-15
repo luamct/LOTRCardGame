@@ -6,6 +6,10 @@ signal action_pressed
 signal undo_requested
 signal redo_requested
 signal new_game_requested
+# Ctrl or Cmd pressed and let go alone
+signal full_control_toggled
+# Shift+Space: pass every chance to act until the phase ends
+signal pass_phase_requested
 
 # 2D overlay of the scenario: phase list, the action banner (with the questing totals),
 # the game log, and the panels for decisions that are not answered by clicking
@@ -52,6 +56,8 @@ var action_panel: PanelContainer
 var action_tag: Label
 var action_label: Label
 var action_button: Button
+var full_control_label: Label
+var _modifier_alone := false
 # Quest power against the threat in the staging area, in the banner during the quest phase
 var quest_totals: RichTextLabel
 var quest_power := 0
@@ -180,6 +186,9 @@ func show_hint(text: String):
 func restore_prompt(prompt: String):
 	action_label.text = prompt
 	action_label.add_theme_color_override("font_color", Color.WHITE)
+
+func show_full_control(on: bool):
+	full_control_label.visible = on
 
 func hide_action():
 	action_panel.visible = false
@@ -349,6 +358,17 @@ func _build_action_banner():
 	column.offset_bottom = phases_panel.offset_bottom
 	column.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	move_child(column, phases_panel.get_index())
+	full_control_label = Label.new()
+	full_control_label.text = "FULL CONTROL (Ctrl/Cmd)"
+	full_control_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	full_control_label.add_theme_font_override("font", ACTION_FONT)
+	full_control_label.add_theme_font_size_override("font_size", 14)
+	full_control_label.add_theme_color_override("font_color", Color(1.0, 0.75, 0.3))
+	full_control_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	full_control_label.add_theme_constant_override("outline_size", 4)
+	full_control_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	full_control_label.visible = false
+	column.add_child(full_control_label)
 	action_panel = _panel(Control.PRESET_CENTER_RIGHT)
 	action_panel.reparent(column)
 	phases_panel.reparent(column)
@@ -428,12 +448,22 @@ static func _style_button(button: Button, accent: Color):
 	for color in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		button.add_theme_color_override(color, Color(0.08, 0.06, 0.04))
 
-# Ctrl/Cmd+Z: undo, with Shift: redo. L: log. A: table regions. Space/Enter: confirm the picker, start a new game, or the main button (PASS/CONFIRM).
-# 1-9: the nth option button, or toggle the nth card in the picker.
+# Ctrl/Cmd alone: full control on or off. Ctrl/Cmd+Z: undo, with Shift: redo. L: log.
+# A: table regions. Space/Enter: confirm the picker, start a new game, or the main button
+# (PASS/CONFIRM); Shift+Space: pass until the phase ends. 1-9: the nth option button, or
+# toggle the nth card in the picker.
 func _unhandled_key_input(event: InputEvent):
 	var key := event as InputEventKey
+	if key.keycode in [KEY_CTRL, KEY_META]:
+		if key.pressed and not key.echo:
+			_modifier_alone = true
+		elif not key.pressed and _modifier_alone:
+			_modifier_alone = false
+			full_control_toggled.emit()
+		return
 	if not key.pressed or key.echo:
 		return
+	_modifier_alone = false
 	# Undo and New game reload the scene, which takes this node out of the tree
 	var viewport := get_viewport()
 	var number := _number_of(key.keycode)
@@ -451,6 +481,8 @@ func _unhandled_key_input(event: InputEvent):
 		toggle_log()
 	elif key.keycode == KEY_A:
 		PlayArea.regions_visible = not PlayArea.regions_visible
+	elif key.keycode == KEY_SPACE and key.shift_pressed and not game_over_panel.visible and not picker_panel.visible:
+		pass_phase_requested.emit()
 	elif key.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 		if game_over_panel.visible:
 			new_game_requested.emit()

@@ -69,13 +69,13 @@ func test_two_sessions_play_a_game_over_enet_and_reconnect() -> void:
 			assert_true(await _wait(func(): return client.connected and client.engine.history.size() == host.engine.history.size()),
 				"the client reconnects by itself and gets the game back")
 			continue
-		var decision := engine.pending
-		if decision.player == 0:
+		var decision := engine.pending_for(0)
+		if decision != null:
 			assert_eq(host.submit(0, _bot(bots, 0, engine).answer(decision)), "")
-		elif client.engine.history.size() == engine.history.size() and client.engine.pending != null:
-			if not bots.has("sent") or bots["sent"] != engine.history.size():
-				bots["sent"] = engine.history.size()
-				assert_eq(client.submit(1, _bot(bots, 1, client.engine).answer(client.engine.pending)), "")
+		var theirs := client.engine.pending_for(1) if client.connected else null
+		if theirs != null and bots.get("sent") != [client.engine, theirs.id, theirs.version]:
+			bots["sent"] = [client.engine, theirs.id, theirs.version]
+			assert_eq(client.submit(1, _bot(bots, 1, client.engine).answer(theirs)), "")
 		await tree.process_frame
 
 	assert_true(host.engine.state.game_over, "the game ends")

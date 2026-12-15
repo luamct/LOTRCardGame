@@ -44,6 +44,7 @@ var ui: ScenarioUI:
 
 var _events: Array[Dictionary] = []
 var _clock: float = 0.0
+var _answered := false
 var _busy_until: float = 0.0
 # Cards still held up at the resolve spot after the engine moved them on
 var _holding := 0
@@ -76,6 +77,8 @@ func _process(delta):
 		var wait := _apply_event(_events.pop_front())
 		if wait > 0:
 			_busy_until = _clock + wait
+	if _answered and _events.is_empty():
+		show_current_decision()
 
 # Nothing left to animate: events applied, pauses over, no card held up, no card in flight
 func is_settled() -> bool:
@@ -307,16 +310,22 @@ func _show_event(event: Dictionary) -> float:
 # plays earlier events: the decision is shown with the last of them
 func show_current_decision():
 	if _events.is_empty():
-		scenario.controller.show_decision(engine.pending)
+		_answered = false
+		scenario.controller.show_current()
+
+# Another player's answer may close or change what this table shows, with no event
+# to say so: look again once the table has caught up
+func on_answered(_player: int):
+	_answered = true
 
 # The players panel follows the state, which is ahead of the table by the events
 # still queued: close enough for counts and threat
 func refresh_players():
 	if players_panel != null:
-		players_panel.refresh(engine.state, scenario.player_names(), _deciding_player(), scenario.connected_players())
+		players_panel.refresh(engine.state, scenario.player_names(), _deciding_players(), scenario.connected_players())
 
-func _deciding_player() -> int:
-	return engine.pending.player if engine.pending != null else -1
+func _deciding_players() -> Array:
+	return engine.pendings().map(func(decision: Decision): return decision.player)
 
 func show_phase(phase: GameState.Phase):
 	_quest_resolved = false

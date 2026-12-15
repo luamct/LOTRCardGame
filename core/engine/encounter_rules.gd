@@ -18,16 +18,16 @@ func staging_enemies() -> Array[CardState]:
 	result.assign(state.zone_cards(GameState.Zone.STAGING_AREA).filter(func(c: CardState): return c.is_type("Enemy")))
 	return result
 
+# Everyone at once: an enemy someone engages leaves the others' choices
 func optional_engagement() -> void:
-	for player in state.turn_order():
-		engine.later(_ask_optional_engagement.bind(player))
+	engine.in_parallel(_ask_optional_engagement)
 
 func _ask_optional_engagement(player: int) -> void:
 	var e := engine
 	e.select_cards(player, &"optional_engage", "You may engage 1 enemy in the staging area", staging_enemies(), 0, 1, func(chosen: Array):
-		if not chosen.is_empty():
+		if not chosen.is_empty() and chosen[0].zone == GameState.Zone.STAGING_AREA:
 			engage(chosen[0], player)
-	)
+	, {}, staging_enemies)
 
 # Each player in turn engages the enemy with the highest engagement cost at or
 # below their threat, choosing among ties; repeats until a full pass engages nothing.

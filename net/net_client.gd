@@ -55,11 +55,12 @@ func set_ready(on: bool) -> void:
 # Sends an answer to the host. It reaches this copy of the game only when the host
 # sends it back to everyone
 func submit(player: int, answer: Variant, auto: bool = false) -> String:
-	if not in_game or engine.pending == null:
-		return "no decision is pending"
-	if player != seat or engine.pending.player != seat:
-		return "decision belongs to player %d" % engine.pending.player
-	send.call({"t": "answer", "answer": answer, "auto": auto, "at": engine.history.size()})
+	if not in_game:
+		return "no game"
+	var open := engine.pending_for(player)
+	if player != seat or open == null:
+		return "no decision of player %d is open" % player
+	send.call({"t": "answer", "answer": answer, "auto": auto, "decision": open.id})
 	return ""
 
 func request_undo(what: String) -> void:

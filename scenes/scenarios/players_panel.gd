@@ -33,7 +33,7 @@ func _follow(phases: Control) -> void:
 	global_position = phases.global_position + Vector2(phases.size.x - size.x, phases.size.y + 10)
 
 # `connected[i]` false for a player whose machine is not connected
-func refresh(state: GameState, names: Array, deciding: int, connected: Array) -> void:
+func refresh(state: GameState, names: Array, deciding: Array, connected: Array) -> void:
 	while _labels.size() < state.players.size():
 		var label := RichTextLabel.new()
 		label.bbcode_enabled = true
@@ -47,14 +47,14 @@ func refresh(state: GameState, names: Array, deciding: int, connected: Array) ->
 	for player: PlayerState in state.players:
 		var i := player.index
 		var gone: bool = player.eliminated or (i < connected.size() and not connected[i])
-		var color := GONE_COLOR if gone else (WAITING_COLOR if i == deciding else IDLE_COLOR)
+		var color := GONE_COLOR if gone else (WAITING_COLOR if i in deciding else IDLE_COLOR)
 		var marker := "★ " if i == state.first_player else "   "
 		var status := ""
 		if player.eliminated:
 			status = "  (out)"
 		elif gone:
 			status = "  (offline)"
-		elif i == deciding:
+		elif i in deciding:
 			status = "  ◀"
 		_labels[i].text = "[color=#%s]%s[b]%s[/b]%s\n     threat %d · hand %d · deck %d[/color]" % [
 			color.to_html(false), marker, names[i] if i < names.size() else "Player %d" % (i + 1), status,

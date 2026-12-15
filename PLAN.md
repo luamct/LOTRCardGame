@@ -317,6 +317,16 @@ A alternativa, *lockstep* (todos rodam o engine e trocam só comandos), usa meno
 - [x] Testes: dois engines conectados localmente, jogados por bots — em memória (`tests/net/test_net_game.gd`), por ENet no mesmo processo (`tests/net/test_enet.gd`), a mesa de um cliente auditada (`table_audit.gd net=client`) e dois processos com o cliente caindo e voltando (`tools/net_games.gd`), tudo no `./tools/test.sh`
 - [ ] **Jogar uma partida em duas máquinas de verdade**, com o mouse, até vitória ou derrota (Tailscale/ZeroTier ou porta redirecionada)
 
+### Menos espera
+
+Com mais de um jogador, a ordem estrita das regras faz todo mundo esperar por janelas em que ninguém quer agir: medido com bots, ~35 decisões por rodada em 2 jogadores, 21 delas janelas de ação fora do Planning, uma pessoa de cada vez. Simplificamos as regras onde isso não muda o jogo:
+
+- [x] **Escolhas ao mesmo tempo** (`GameEngine.in_parallel`): mulligan, Planning, comprometer na missão, engajamento opcional, ataques inimigos (cada um resolve os que estão engajados com ele), ataques dos jogadores e todas as janelas de ação. Cada jogador tem uma fila de tarefas própria (`Track`) que para nas decisões dele; as respostas entram na ordem em que chegam, e o histórico guarda essa ordem, então o replay é a mesma partida
+- [x] **Conflitos**: o que outro jogador fez atualiza as opções abertas (`Decision.refresh`; quem chega primeiro leva o inimigo, e uma escolha que fica sem opção fecha sozinha). Uma escolha pedida a outro jogador no meio da vez de alguém (uma resposta, como Hasty Stroke contra a sombra do ataque no parceiro) segura os outros até ser respondida
+- [x] **Menos paradas**: a mesa passa sozinha nas janelas de ação, menos em três momentos: Planning, depois do staging (antes de resolver a missão) e com as sombras na mesa (antes dos ataques). **Ctrl/Cmd** liga e desliga o controle total (para em toda janela, como no MTG Arena); **Shift+Espaço** passa tudo até o fim da fase
+- [x] **Desfazer só o meu**: tira a última resposta de quem pediu e mantém as dos outros dadas no mesmo passo simultâneo; as que não cabem mais caem. Respostas de passos seguintes caem como antes. Refazer devolve a partida de antes do desfazer enquanto ninguém escolheu nada desde então (`UndoStack`)
+- [x] Rede: a resposta diz qual decisão responde (`Decision.id`), e não mais o tamanho do histórico, pra que respostas simultâneas não se recusem
+
 ### Como ficou
 
 - **Clientes por replay, não por eventos.** O cliente guarda uma cópia da partida, montada do save do host e levada adiante repetindo cada resposta aceita; o hash que vem com cada resposta prova que a cópia é a mesma partida. Não passa evento pela rede: a mesa de cada máquina escuta o próprio engine, então tudo o que a mesa solo faz vale em rede sem código novo. A alternativa (o host filtra e manda eventos, o cliente sem engine) pediria uma segunda forma de montar o estado e de calcular atributos na mesa do cliente
@@ -330,6 +340,7 @@ A alternativa, *lockstep* (todos rodam o engine e trocam só comandos), usa meno
 - Sem chat; sem confirmação dos outros pra desfazer (qualquer um desfaz, e o log diz quem)
 - O host que sai encerra a partida: os clientes ficam tentando reconectar. Não há troca de host
 - Conexão que cai sem aviso só é notada quando o ENet desiste (dezenas de segundos), a não ser que o jogador volte antes
+- Regras simplificadas pela [espera menor](#menos-espera): numa janela de ação, quem passou não ganha outra chance se outro agir depois; os ataques inimigos de jogadores diferentes se resolvem na ordem em que cada um responde, não na ordem de turno
 
 ### Por que rede antes do M3
 

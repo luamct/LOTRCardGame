@@ -13,6 +13,9 @@ var bots: Array[BotPlayer] = []
 var decisions := 0
 # Empty while the game went fine, otherwise what went wrong
 var problem := ""
+# When set, the open decision answered next is drawn from it, as players choosing at
+# the same time answer in any order; otherwise the first in turn order
+var interleave: RandomNumberGenerator
 
 func _init(seed: int, randomness: float = 0.0, player_count: int = 1, decklist_path: String = DECKLIST) -> void:
 	var decklists: Array[DeckList] = []
@@ -29,7 +32,10 @@ func play(errors: Callable = func(): return 0) -> void:
 		if errors.call() > errors_before:
 			problem = "engine error"
 			return
-		var decision := engine.pending
+		var open := engine.pendings()
+		var decision: Decision = null
+		if not open.is_empty():
+			decision = open[interleave.randi() % open.size()] if interleave != null else open[0]
 		if decision == null:
 			problem = "stuck with no decision in round %d" % engine.state.round_number
 			return

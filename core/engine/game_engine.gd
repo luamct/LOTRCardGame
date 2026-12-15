@@ -5,6 +5,13 @@ extends RefCounted
 # order until one of them asks a player for a decision; submit() resumes it.
 # Tasks scheduled with later() while a task (or an answer callback) runs go right
 # after it, in the order they were scheduled, before anything queued earlier.
+#
+# Some steps are played by everyone at once (in_parallel: mulligan, planning,
+# commit, engagement, attacks, action windows). Each player then gets a queue of
+# their own, a Track, that stops at that player's decisions, so several decisions
+# are open together and answers come in any order. The history keeps the order they
+# came in, so a replay is the same game. A track that asks someone else (a response
+# to what the player did) holds the others until that is answered.
 # The engine never waits on time or animation: the presentation listens to
 # `event_emitted` and plays it back at its own pace.
 #
@@ -13,6 +20,8 @@ extends RefCounted
 # actions card scripts use, setup, the round structure and playing cards.
 
 signal event_emitted(event: Dictionary)
+# A player's answer was accepted (the UI shows the decisions open after it)
+signal answered(player: int)
 
 const STARTING_HAND_SIZE := 6
 const MAX_THREAT := 50
@@ -20,9 +29,14 @@ const MAX_TASKS_PER_RUN := 100000
 
 var state: GameState
 var setup: GameSetup
-var pending: Decision
-# Every accepted answer, in order: [{"player": int, "answer": Variant}], plus
-# "auto": true for answers the table gave by itself (a window with nothing but pass)
+# The first decision open, in turn order; null when the engine waits on no one
+var pending: Decision:
+	get:
+		var open := pendings()
+		return open[0] if not open.is_empty() else null
+# Every accepted answer, in order: {"player": int, "answer": Variant, "kind": the
+# decision's kind}, plus "auto": true for answers the table gave by itself (a window
+# the player let pass) and "block": the parallel step it was given in, if any
 var history: Array = []
 # Where each phase began, as {"at": history index, "round": int, "phase": Phase}.
 # Recorded while the game runs, so a replay rebuilds them too
@@ -37,8 +51,26 @@ var quest: QuestRules
 var encounter: EncounterRules
 var combat: CombatRules
 
-var _tasks: Array[Callable] = []
-var _insert_at: int = 0
+# A queue of tasks and the decision it waits on: the game's own (owner -1), or one
+# player's during a parallel step
+class Track:
+	var owner: int
+	var block: int
+	var tasks: Array[Callable] = []
+	var insert_at: int = 0
+	var pending: Decision
+
+	func _init(track_owner: int, track_block: int) -> void:
+		owner = track_owner
+		block = track_block
+
+var _main := Track.new(-1, -1)
+# The players' tracks of the parallel step under way, in turn order; empty otherwise
+var _tracks: Array[Track] = []
+# Where later() puts tasks: the track running now
+var _current := _main
+var _decisions_opened := 0
+var _blocks := 0
 var _end_of_phase: Array[Callable] = []
 var _end_of_round: Array[Callable] = []
 var _sources: Array[CardState] = []
@@ -60,54 +92,164 @@ func start(game_setup: GameSetup) -> void:
 	later(_setup_game)
 	run()
 
-# Answers the pending decision. Returns "" on success or the reason it was refused.
-# `auto` marks an answer the player did not choose (undo skips those)
+# Answers the player's open decision. Returns "" on success or the reason it was
+# refused. `auto` marks an answer the player did not choose (undo skips those)
 func submit(player: int, answer: Variant, auto: bool = false) -> String:
-	if pending == null:
-		return "no decision is pending"
-	if player != pending.player:
-		return "decision belongs to player %d" % pending.player
-	var normalized: Variant = pending.normalize(answer)
+	var decision := pending_for(player)
+	if decision == null:
+		var open := pendings()
+		if open.is_empty():
+			return "no decision is pending"
+		return "decision belongs to player %d" % open[0].player
+	var normalized: Variant = decision.normalize(answer)
 	if normalized == null:
-		return "invalid answer %s for %s" % [var_to_str(answer), pending]
-	var error := _validate_extra(pending, normalized)
+		return "invalid answer %s for %s" % [var_to_str(answer), decision]
+	var error := _validate_extra(decision, normalized)
 	if error != "":
 		return error
 
-	var decision := pending
-	pending = null
-	var entry := {"player": player, "answer": normalized}
+	var track := _track_of(decision)
+	var entry := {"player": player, "answer": normalized, "kind": decision.kind}
 	if auto:
 		entry["auto"] = true
+	if track.block >= 0:
+		entry["block"] = track.block
 	history.append(entry)
-	_insert_at = 0
-	decision.on_answer.call(normalized)
-	run()
+	_answer(track, normalized)
+	answered.emit(player)
 	return ""
+
+# The decisions that can be answered now, in turn order
+func pendings() -> Array[Decision]:
+	var open: Array[Decision] = []
+	if _tracks.is_empty():
+		if _main.pending != null:
+			open.append(_main.pending)
+		return open
+	for track in _tracks:
+		if track.pending != null and track.pending.player != track.owner:
+			open.append(track.pending)
+			return open
+	for track in _tracks:
+		if track.pending != null:
+			open.append(track.pending)
+	return open
+
+func pending_for(player: int) -> Decision:
+	for decision in pendings():
+		if decision.player == player:
+			return decision
+	return null
+
+# Whether the game waits on this player's decision now
+func is_deciding(player: int) -> bool:
+	return pending_for(player) != null
 
 func run() -> void:
 	var count := 0
-	while pending == null and not _tasks.is_empty() and not state.game_over:
-		var task: Callable = _tasks.pop_front()
-		_insert_at = 0
+	while not state.game_over:
+		var track := _next_track()
+		if track == null:
+			break
+		_current = track
+		track.insert_at = 0
+		var task: Callable = track.tasks.pop_front()
 		task.call()
 		count += 1
 		if count > MAX_TASKS_PER_RUN:
 			push_error("GameEngine: too many tasks without a decision, stopping")
 			break
 	# Tasks scheduled from outside a task (tests, tools) go to the front of the queue
-	_insert_at = 0
+	_current = _main
+	_main.insert_at = 0
+
+# The track whose next task runs now: the main one, or during a parallel step the
+# first player's track with work and no question open, unless a track waits on
+# someone else's answer. Ends the parallel step when every track is done
+func _next_track() -> Track:
+	if _tracks.is_empty():
+		return _main if _main.pending == null and not _main.tasks.is_empty() else null
+	for track in _tracks:
+		if track.pending != null and track.pending.player != track.owner:
+			return null
+	for track in _tracks:
+		if track.pending == null and not track.tasks.is_empty():
+			return track
+	for track in _tracks:
+		if track.pending != null:
+			return null
+	_tracks.clear()
+	return _next_track()
+
+func _answer(track: Track, answer: Variant) -> void:
+	var decision := track.pending
+	track.pending = null
+	_current = track
+	track.insert_at = 0
+	decision.on_answer.call(answer)
+	run()
+	_refresh_open_decisions()
+
+func _track_of(decision: Decision) -> Track:
+	for track in _tracks:
+		if track.pending == decision:
+			return track
+	return _main
+
+# What another player did may change what the others can choose: their open
+# decisions get their options again. One left with nothing to choose but "none" is
+# answered here, the same way on every replay, so it needs no entry in the history
+func _refresh_open_decisions() -> void:
+	for track: Track in _tracks.duplicate():
+		var decision := track.pending
+		if decision == null or not decision.refresh.is_valid() or state.game_over:
+			continue
+		var options: Array = decision.refresh.call()
+		if options == decision.options:
+			continue
+		decision.options = options
+		decision.version += 1
+		if decision.type == Decision.Type.SELECT_CARDS:
+			decision.max_count = mini(decision.max_count, options.size())
+			if options.is_empty() and decision.min_count == 0:
+				_answer(track, [])
+				return
+		emit(&"decision_requested", {"player": decision.player, "type": decision.type, "kind": decision.kind})
+
+# Runs `task` for every player still in the game at once, each in a track of their
+# own; the game goes on when all of them are done. Inside a player's track (a
+# trigger during planning, say) there is no step to split: they run one after the other
+func in_parallel(task: Callable) -> void:
+	if _current != _main:
+		for player in state.turn_order():
+			later(func(): task.call(player))
+		return
+	later(_start_parallel.bind(task))
+
+func _start_parallel(task: Callable) -> void:
+	_blocks += 1
+	for player in state.turn_order():
+		var track := Track.new(player, _blocks)
+		track.tasks.append(func(): task.call(player))
+		_tracks.append(track)
 
 func to_save() -> Dictionary:
 	return {"setup": setup.to_dict(), "history": history.duplicate(true)}
 
-# Rebuilds a game by starting it again and replaying every answer
-static func from_save(data: Dictionary) -> GameEngine:
+# Rebuilds a game by starting it again and replaying every answer. A `tolerant`
+# replay (undoing one player's answer while the others' stay) skips answers that no
+# longer fit: the player has no decision of that kind open, or it no longer allows them
+static func from_save(data: Dictionary, tolerant: bool = false) -> GameEngine:
 	var engine := GameEngine.new()
 	engine.start(GameSetup.from_dict(data["setup"]))
 	for entry: Dictionary in data["history"]:
-		var error := engine.submit(int(entry["player"]), entry["answer"], entry.get("auto", false))
-		if error != "":
+		var player := int(entry["player"])
+		if tolerant:
+			var open := engine.pending_for(player)
+			if open == null or (entry.has("kind") and String(open.kind) != String(entry["kind"])):
+				continue
+		var error := engine.submit(player, entry["answer"], entry.get("auto", false))
+		if error != "" and not tolerant:
 			push_error("Replay diverged: " + error)
 			break
 	return engine
@@ -122,6 +264,28 @@ func save_until(count: int) -> Dictionary:
 
 func rewound(count: int) -> GameEngine:
 	return GameEngine.from_save(save_until(count))
+
+# Undo for one player: their last answer that was not automatic goes, and so does
+# everything after it, except the other players' answers given in the same parallel
+# step (they were choosing at the same time, so they stay). Returns the save to
+# rebuild tolerantly (from_save), or an empty one when there is nothing to undo
+func undo_save(player: int) -> Dictionary:
+	var at := undo_point(player)
+	if at < 0:
+		return {}
+	var block: int = history[at].get("block", -1)
+	var kept := history.slice(0, at)
+	for i in range(at + 1, history.size()):
+		var entry: Dictionary = history[i]
+		if block < 0 or entry.get("block", -1) != block:
+			break
+		if int(entry["player"]) != player:
+			kept.append(entry)
+	return {"setup": setup.to_dict(), "history": kept.duplicate(true)}
+
+func undone(player: int) -> GameEngine:
+	var save := undo_save(player)
+	return GameEngine.from_save(save, true) if not save.is_empty() else null
 
 # How many answers to keep so `player` is back at their last decision that was not
 # answered automatically; -1 when there is nothing to undo
@@ -148,9 +312,9 @@ static func _is_choice_of(entry: Dictionary, player: int) -> bool:
 
 # Runs `task` after the current task and whatever it scheduled before
 func later(task: Callable) -> void:
-	_insert_at = mini(_insert_at, _tasks.size())
-	_tasks.insert(_insert_at, task)
-	_insert_at += 1
+	_current.insert_at = mini(_current.insert_at, _current.tasks.size())
+	_current.tasks.insert(_current.insert_at, task)
+	_current.insert_at += 1
 
 func at_end_of_phase(task: Callable) -> void:
 	_end_of_phase.append(task)
@@ -165,7 +329,9 @@ func ask(decision: Decision) -> void:
 # Asks `player` to pick between min_count and max_count of `cards`; `callback` gets
 # the chosen CardStates. Skips the question when there is only one possible answer,
 # and skips the callback too when a choice was required but there is nothing to choose.
-func select_cards(player: int, kind: StringName, prompt: String, cards: Array, min_count: int, max_count: int, callback: Callable, context: Dictionary = {}) -> void:
+# `source`, when given, lists the cards again after other players' answers (see
+# Decision.refresh): for choices among cards anyone may take
+func select_cards(player: int, kind: StringName, prompt: String, cards: Array, min_count: int, max_count: int, callback: Callable, context: Dictionary = {}, source: Callable = Callable()) -> void:
 	if cards.is_empty() and min_count > 0:
 		return
 	min_count = mini(min_count, cards.size())
@@ -181,6 +347,9 @@ func select_cards(player: int, kind: StringName, prompt: String, cards: Array, m
 	decision.max_count = max_count
 	decision.kind = kind
 	decision.context = context
+	if source.is_valid():
+		decision.refresh = func() -> Array:
+			return source.call().map(func(card: CardState): return card.id)
 	ask(decision)
 
 # Asks `player` to pick one of the strings in `options`; skipped when there is only one
@@ -214,7 +383,12 @@ func log(text: String) -> void:
 	emit(&"log", {"text": text})
 
 func _open(decision: Decision) -> void:
-	pending = decision
+	if _current.owner >= 0 and state.players[_current.owner].eliminated:
+		_current.tasks.clear()
+		return
+	decision.id = _decisions_opened
+	_decisions_opened += 1
+	_current.pending = decision
 	emit(&"decision_requested", {"player": decision.player, "type": decision.type, "kind": decision.kind})
 
 # ---------------------------------------------------------------- Queries
@@ -577,6 +751,10 @@ func eliminate(player: int, reason: String) -> void:
 	if player_state.eliminated:
 		return
 	player_state.eliminated = true
+	for track in _tracks:
+		if track.owner == player:
+			track.tasks.clear()
+			track.pending = null
 	emit(&"player_eliminated", {"player": player, "reason": reason})
 	for enemy in state.engaged(player):
 		move_card(enemy, GameState.Zone.STAGING_AREA)
@@ -592,9 +770,10 @@ func end_game(result: GameState.Result, reason: String) -> void:
 		return
 	state.result = result
 	state.end_reason = reason
-	_tasks.clear()
-	_insert_at = 0
-	pending = null
+	_main.tasks.clear()
+	_main.insert_at = 0
+	_main.pending = null
+	_tracks.clear()
 	emit(&"game_over", {"result": result, "reason": reason, "score": score()})
 
 # Official scoring: lower is better
@@ -637,8 +816,7 @@ func _setup_game() -> void:
 
 	for player in state.players:
 		draw(player.index, STARTING_HAND_SIZE)
-	for player in state.turn_order():
-		later(_offer_mulligan.bind(player))
+	in_parallel(_offer_mulligan)
 	later(quest.reveal_first_stage)
 	later(_finish_setup)
 
@@ -688,21 +866,21 @@ func _begin_phase(phase: GameState.Phase) -> void:
 	var steps: Array[Callable] = []
 	match phase:
 		GameState.Phase.RESOURCE:
-			steps = [_resource_gain, _action_windows]
+			steps = [_resource_gain, _action_windows.bind(&"resource")]
 		GameState.Phase.PLANNING:
-			steps = [_action_windows]
+			steps = [_action_windows.bind(&"planning")]
 		GameState.Phase.QUEST:
-			steps = [quest.commit_characters, _action_windows, quest.staging,
-				_action_windows, quest.resolve, _action_windows]
+			steps = [quest.commit_characters, _action_windows.bind(&"after_commit"), quest.staging,
+				_action_windows.bind(&"after_staging"), quest.resolve, _action_windows.bind(&"after_quest")]
 		GameState.Phase.TRAVEL:
-			steps = [quest.travel, _action_windows]
+			steps = [quest.travel, _action_windows.bind(&"travel")]
 		GameState.Phase.ENCOUNTER:
-			steps = [encounter.optional_engagement, encounter.engagement_checks, _action_windows]
+			steps = [encounter.optional_engagement, encounter.engagement_checks, _action_windows.bind(&"encounter")]
 		GameState.Phase.COMBAT:
-			steps = [combat.deal_shadows, _action_windows, combat.enemy_attacks,
-				_action_windows, combat.player_attacks, _action_windows]
+			steps = [combat.deal_shadows, _action_windows.bind(&"after_shadows"), combat.enemy_attacks,
+				_action_windows.bind(&"after_enemy_attacks"), combat.player_attacks, _action_windows.bind(&"after_player_attacks")]
 		GameState.Phase.REFRESH:
-			steps = [_refresh, _action_windows]
+			steps = [_refresh, _action_windows.bind(&"refresh")]
 	for step in steps:
 		later(step)
 	later(_end_phase.bind(phase))
@@ -744,21 +922,24 @@ func _finish_round() -> void:
 	emit(&"round_ended", {"round": state.round_number})
 	_begin_round()
 
-# Each player in turn gets a window and keeps acting until they pass
-func _action_windows() -> void:
-	for player in state.turn_order():
-		later(_action_window.bind(player))
+# Every player gets a window at once and keeps acting until they pass. `step` names
+# the moment (&"planning", &"after_staging"...), in the decision's context, so a table
+# can stop only where its player usually wants to act
+func _action_windows(step: StringName) -> void:
+	in_parallel(_action_window.bind(step))
 
-func _action_window(player: int) -> void:
+func _action_window(player: int, step: StringName = &"") -> void:
 	if state.players[player].eliminated:
 		return
 	var prompt := "Planning: play cards or pass" if state.phase == GameState.Phase.PLANNING else "Take an action or pass"
 	var decision := Decision.new(Decision.Type.ACTION_WINDOW, player, prompt, legal_actions(player),
-		func(answer: Dictionary): _resolve_action(player, answer))
+		func(answer: Dictionary): _resolve_action(player, answer, step))
 	decision.kind = &"action_window"
+	decision.context = {"step": step}
+	decision.refresh = legal_actions.bind(player)
 	ask(decision)
 
-func _resolve_action(player: int, answer: Dictionary) -> void:
+func _resolve_action(player: int, answer: Dictionary, step: StringName) -> void:
 	match answer["type"]:
 		"pass":
 			return
@@ -768,7 +949,7 @@ func _resolve_action(player: int, answer: Dictionary) -> void:
 			var card := state.card(answer["card"])
 			emit(&"card_activated", {"card": card.id, "action": answer["action"]})
 			script_of(card).activate(self, card, answer["action"])
-	later(_action_window.bind(player))
+	later(_action_window.bind(player, step))
 
 func _validate_extra(decision: Decision, answer: Variant) -> String:
 	if decision.type == Decision.Type.ACTION_WINDOW and answer["type"] == "play" and answer.has("payment"):

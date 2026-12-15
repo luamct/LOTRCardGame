@@ -67,8 +67,7 @@ func discard_shadows() -> void:
 
 func enemy_attacks() -> void:
 	step = &"enemy_attacks"
-	for player in state.turn_order():
-		engine.later(_next_enemy_attack.bind(player))
+	engine.in_parallel(_next_enemy_attack)
 
 func _next_enemy_attack(player: int) -> void:
 	if state.players[player].eliminated:
@@ -161,8 +160,7 @@ func _deal_attack_damage(attack: Dictionary) -> void:
 
 func player_attacks() -> void:
 	step = &"player_attacks"
-	for player in state.turn_order():
-		engine.later(_next_player_attack.bind(player))
+	engine.in_parallel(_next_player_attack)
 	engine.later(func(): step = &"done")
 
 func _next_player_attack(player: int) -> void:

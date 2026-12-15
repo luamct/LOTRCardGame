@@ -51,6 +51,9 @@ func _ready():
 	ui.undo_requested.connect(undo)
 	ui.redo_requested.connect(redo)
 	ui.new_game_requested.connect(new_game)
+	ui.full_control_toggled.connect(controller.toggle_full_control)
+	ui.pass_phase_requested.connect(controller.pass_phase)
+	ui.show_full_control(LocalController.full_control)
 
 	if Net.in_game:
 		_join_network()
@@ -80,6 +83,7 @@ func _ready():
 	print("Seed: %d" % seed)
 
 	engine.event_emitted.connect(view.enqueue)
+	engine.answered.connect(view.on_answered)
 	var decklists: Array[DeckList] = []
 	for i in player_count:
 		decklists.append(player.decklist)
@@ -97,7 +101,8 @@ func _restore(save: Dictionary):
 	_add_players_panel()
 	view.rebuild()
 	engine.event_emitted.connect(view.enqueue)
-	controller.show_decision(engine.pending)
+	engine.answered.connect(view.on_answered)
+	controller.show_current()
 
 # The game is the network's: show it, and follow what the network says
 func _join_network():
@@ -111,7 +116,8 @@ func _join_network():
 	_add_players_panel()
 	view.rebuild()
 	engine.event_emitted.connect(view.enqueue)
-	controller.show_decision(engine.pending)
+	engine.answered.connect(view.on_answered)
+	controller.show_current()
 	net.game_ready.connect(func(label: String): UndoHistory.reload_for_network(self, label))
 	net.note.connect(func(text: String): ui.add_log("[color=#8cf]%s[/color]" % text))
 	net.refused.connect(func(reason: String):
@@ -237,8 +243,8 @@ func submit(player_index: int, value: Variant, auto: bool = false) -> String:
 		undo_history.forget_future_if_diverged(engine)
 	return error
 
-func answer(value: Variant, auto: bool = false) -> bool:
-	return controller.answer(value, auto)
+func answer(value: Variant, auto: bool = false, player_index: int = local_player) -> bool:
+	return controller.answer(value, auto, player_index)
 
 func is_settled() -> bool:
 	return view.is_settled()

@@ -116,13 +116,13 @@ func test_stale_answer_is_refused() -> void:
 	table.start(2)
 	# Wait for a decision of Bia's
 	for i in 200:
-		if table.host.engine.pending.player == 1:
+		if table.host.engine.pending_for(1) != null:
 			break
 		table.step()
 	var client := table.client_at(1)
 	var refused: Array = []
 	client.refused.connect(func(reason: String, _fatal: bool): refused.append(reason))
-	var answer: Variant = ScriptedPlayer.new().answer(client.engine.pending)
+	var answer: Variant = ScriptedPlayer.new().answer(client.engine.pending_for(1))
 	client.submit(1, answer)
 	client.submit(1, answer)
 	var before := table.host.engine.history.size()
@@ -144,17 +144,16 @@ func test_undo_and_redo_go_back_for_everyone() -> void:
 	assert_true(point >= 0, "Bia has answered something by now")
 	client.request_undo("undo")
 	table.pump()
-	assert_eq(table.host.engine.history.size(), point)
-	assert_eq(client.engine.history.size(), point)
-	assert_eq(table.host.engine.pending.player, 1, "Bia's decision is open again")
+	assert_true(table.host.engine.history.size() < size_before)
+	assert_eq(client.engine.history.size(), table.host.engine.history.size())
+	assert_true(table.host.engine.pending_for(1) != null, "Bia's decision is open again")
 	assert_true(_all_equal(table.hashes()))
 	assert_eq(labels, ["Undo by Bia"], "every table hears who undid")
 	assert_true(table.host.can_redo())
 	assert_true(client.can_redo, "the client knows there is something to redo")
 	client.request_undo("redo")
 	table.pump()
-	assert_true(table.host.engine.history.size() > point)
-	assert_true(table.host.engine.history.size() <= size_before)
+	assert_eq(table.host.engine.history.size(), size_before, "redo brings the game back as it was")
 	assert_true(_all_equal(table.hashes()))
 
 func test_new_game_after_the_end() -> void:
@@ -167,3 +166,25 @@ func test_new_game_after_the_end() -> void:
 	assert_false(table.host.engine.state.game_over)
 	assert_eq(table.host.engine.state.players.size(), 2)
 	assert_true(_all_equal(table.hashes()))
+
+# Players choosing at the same time: answers cross on the way to the host, each one
+# says which decision it answers, and every machine ends in the host's state
+func test_answers_sent_at_the_same_time() -> void:
+	var table := NetTable.new()
+	table.join("Bia")
+	table.join("Caio")
+	table.start(6)
+	var together := 0
+	for i in 3000:
+		if table.host.engine.state.game_over:
+			break
+		var accepted := table.step_together()
+		if accepted > 1:
+			together += 1
+		if accepted == 0:
+			assert_eq(table.step(), "")
+		assert_true(_all_equal(table.hashes()), "same state after round %d" % table.host.engine.state.round_number)
+	assert_true(table.host.engine.state.game_over, "the game ends")
+	assert_true(together > 10, "several answers were accepted in one exchange %d times" % together)
+	for client: NetClient in table.clients.values():
+		assert_eq(client.desyncs, 0)

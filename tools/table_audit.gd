@@ -88,10 +88,8 @@ func _initialize() -> void:
 			sent = [engine, -1]
 			scenario.new_game()
 			continue
-		var decision = engine.pending
-		if decision == null or sent == [engine, engine.history.size()]:
-			continue
-		if other != null and decision.player != scenario.local_player:
+		var decision = engine.pending_for(scenario.local_player) if other != null else engine.pending
+		if decision == null or sent == [engine, decision.id, decision.version]:
 			continue
 		var local: bool = decision.player == scenario.local_player
 		if local and scenario.can_redo() and rng.randf() < 0.5:
@@ -113,8 +111,8 @@ func _initialize() -> void:
 			bots[decision.player] = bot
 		scenario.ui.hide_options()
 		scenario.ui.hide_picker()
-		sent = [engine, engine.history.size()]
-		scenario.answer(bot.answer(decision))
+		sent = [engine, decision.id, decision.version]
+		scenario.answer(bot.answer(decision), false, decision.player)
 		decisions += 1
 
 	print("Table audit: %d decisions, %d audits, %d games, %d undos, %d phase undos, %d redos" % [
@@ -170,17 +168,17 @@ func _start_network(role: String, game_seed: int):
 # The other machine's bot answers its own decisions, once per answer
 func _answer_for_other(other, bots: Dictionary, bot_script: GDScript, randomness: float, sent: Array) -> Array:
 	var engine = other.engine
-	if engine == null or engine.state.game_over or engine.pending == null or engine.pending.player != other.seat:
+	if engine == null or engine.state.game_over:
 		return sent
-	if sent == [engine, engine.history.size()]:
+	var decision = engine.pending_for(other.seat)
+	if decision == null or sent == [engine, decision.id, decision.version]:
 		return sent
 	var bot = bots.get("other")
 	if bot == null or bot.engine != engine:
 		bot = bot_script.new(engine, other.seat, randomness, 99)
 		bots["other"] = bot
-	var at: int = engine.history.size()
-	var error: String = other.submit(other.seat, bot.answer(engine.pending))
+	var error: String = other.submit(other.seat, bot.answer(decision))
 	if error != "":
 		print("other machine's answer refused: %s" % error)
 		return sent
-	return [engine, at]
+	return [engine, decision.id, decision.version]

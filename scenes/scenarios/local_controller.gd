@@ -14,23 +14,53 @@ var ui: ScenarioUI:
 var cards: Dictionary:
 	get: return scenario.view.cards
 
+# The moments a table stops for its player to act: planning, after the staging step
+# (before the quest resolves) and once shadows are dealt (before the enemies attack).
+# Every other chance to act is passed by the table, unless full control is on
+const STOPS: Array[StringName] = [&"planning", &"after_staging", &"after_shadows"]
+
+# Kept through scene reloads (undo, network games), like a setting
+static var full_control := false
+
 var _decision: Decision
+var _shown_version := -1
 var _selected: Array[int] = []
 var _selectable: Array[int] = []
+# Shift+Space: the table passes everything until this phase of this round ends
+var _passing_until: Array = []
 
 func _init(owner: Scenario) -> void:
 	scenario = owner
+
+# Shows what the game waits on: the local player's own decision, or who it waits
+# for. Several players decide at once in parallel steps, so this is called after
+# every answer; a decision already shown stays as it is, with the cards picked so far
+func show_current():
+	if engine.state.game_over:
+		return
+	var mine := engine.pending_for(Scenario.local_player)
+	if mine != null:
+		if mine != _decision or mine.version != _shown_version:
+			show_decision(mine)
+		return
+	var open := engine.pendings()
+	if not open.is_empty():
+		_show_waiting(open)
 
 func show_decision(decision: Decision):
 	if decision == null or engine.state.game_over:
 		return
 	if decision.player != Scenario.local_player:
-		_show_waiting(decision)
+		_show_waiting([decision])
 		return
+	# The same decision again, with options another player's answer changed: the cards
+	# picked so far stay picked if they still can be
+	var kept: Array = _selected.filter(func(card_id: int): return card_id in decision.options) if decision == _decision else []
+	clear_prompt()
 	match decision.type:
 		Decision.Type.ACTION_WINDOW:
-			# Nothing to do but pass: answer right away
-			if decision.options.size() == 1:
+			# Nothing to do but pass, or a moment the player lets pass: answer right away
+			if decision.options.size() == 1 or _lets_pass(decision):
 				answer({"type": "pass"}, true)
 				return
 			_ask_on_table(decision, "PASS")
@@ -39,15 +69,38 @@ func show_decision(decision: Decision):
 			# for those that are not shown (deck, discard pile, encounter deck)
 			if decision.options.all(_is_shown):
 				_ask_on_table(decision, _main_button_text(decision))
+				for card_id: int in kept:
+					_selected.append(card_id)
+					cards[card_id].set_selected(true)
 				if decision.kind == &"commit":
 					ui.set_questing_threat(engine.staging_threat())
 					ui.set_willpower(engine.committed_willpower())
 			else:
+				_decision = decision
 				_show_picker(decision)
 		Decision.Type.CHOOSE_OPTION:
+			_decision = decision
 			ui.show_options(decision.prompt, decision.options, func(option: String): answer(option), decision.kind)
 		Decision.Type.CHOOSE_PLAYER:
 			answer(decision.options[0], true)
+	_shown_version = decision.version
+
+func _lets_pass(decision: Decision) -> bool:
+	if _passing_until == [engine.state.round_number, engine.state.phase]:
+		return true
+	return not full_control and decision.context.get("step", &"") not in STOPS
+
+func toggle_full_control():
+	full_control = not full_control
+	ui.show_full_control(full_control)
+	ui.add_log("[color=#fc6]Full control %s[/color]" % ("on: the table stops at every chance to act" if full_control
+		else "off: the table stops only in planning, before the quest resolves and before enemies attack"))
+
+# Shift+Space: passes this window and every other until the phase ends
+func pass_phase():
+	_passing_until = [engine.state.round_number, engine.state.phase]
+	if _decision != null and _decision.type == Decision.Type.ACTION_WINDOW:
+		answer({"type": "pass"})
 
 # The main button (PASS / CONFIRM / NONE), or its shortcut
 func press_main_button(from_shortcut: bool = false):
@@ -123,27 +176,29 @@ func card_dropped_to_play(card: Card) -> bool:
 	return false
 
 # `auto` marks an answer the table gave by itself, which undo skips
-func answer(value: Variant, auto: bool = false) -> bool:
-	var decision := engine.pending
+# `player` answers for another seat at this table (tools/table_audit.gd)
+func answer(value: Variant, auto: bool = false, player: int = Scenario.local_player) -> bool:
 	# Answers the table gives by itself don't count: the player hasn't acted yet
 	if not auto:
 		scenario.view.release_peek()
 	clear_prompt()
-	var error := scenario.submit(decision.player, value, auto)
+	var error := scenario.submit(player, value, auto)
 	if error != "":
 		push_warning(error)
 		ui.add_log("[color=#e66]%s[/color]" % error)
-		show_decision(engine.pending)
+		show_current()
 		return false
 	scenario.save_game()
 	return true
 
-# Another player is deciding: say who and what, with no button
-func _show_waiting(decision: Decision):
+# Other players are deciding: say who and what, with no button
+func _show_waiting(open: Array):
 	clear_prompt()
 	var names := scenario.player_names()
-	var who: String = names[decision.player] if decision.player < names.size() else "Player %d" % (decision.player + 1)
-	ui.show_action("Waiting for %s: %s" % [who, decision.prompt], decision.kind, "")
+	var who: Array = open.map(func(decision: Decision):
+		return names[decision.player] if decision.player < names.size() else "Player %d" % (decision.player + 1))
+	var text := "Waiting for %s: %s" % [who[0], open[0].prompt] if open.size() == 1 else "Waiting for %s" % " and ".join(who)
+	ui.show_action(text, open[0].kind, "")
 	ui.action_tag.text = "WAITING"
 
 # The outline only ever shows the decision being answered, so it all goes with it
@@ -156,6 +211,9 @@ func clear_prompt():
 			cards[card_id].set_selected(false)
 	_selected.clear()
 	_decision = null
+	_shown_version = -1
+	ui.hide_options()
+	ui.hide_picker()
 	_picked.clear()
 	_payments.clear()
 	_paying_card = null

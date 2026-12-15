@@ -15,6 +15,11 @@ extends RefCounted
 # `kind` names the question ("commit", "defend", "mulligan"...) so bots and the UI
 # can treat it specially; `context` carries ids the UI may want to show (for
 # example the attacking enemy).
+#
+# In a parallel step (GameEngine.in_parallel) several players have a decision open at
+# once. Then another player's answer can change what this one may choose: `refresh`,
+# when set, gives the options again, and the engine calls it after every answer
+# (`version` counts the changes, for the UI to show them).
 
 enum Type { ACTION_WINDOW, SELECT_CARDS, CHOOSE_PLAYER, CHOOSE_OPTION }
 
@@ -27,6 +32,11 @@ var max_count: int = 0
 var kind: StringName = &""
 var context: Dictionary = {}
 var on_answer: Callable
+# Counts the decisions opened in a game, so an answer sent over the network says which
+# one it answers (GameEngine._open)
+var id: int = -1
+var refresh: Callable
+var version: int = 0
 
 func _init(decision_type: Type, decision_player: int, decision_prompt: String, decision_options: Array, callback: Callable) -> void:
 	type = decision_type

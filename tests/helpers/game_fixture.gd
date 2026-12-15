@@ -133,10 +133,11 @@ func current_quest_named(card_name: String) -> CardState:
 # Replaces the pending action window with a new one, so its options include cards
 # the test has just set up
 func reopen_action_window() -> void:
-	assert(engine.pending.type == Decision.Type.ACTION_WINDOW)
-	var player := engine.pending.player
-	engine.pending = null
-	engine.later(engine._action_window.bind(player))
+	var decision := engine.pending
+	assert(decision.type == Decision.Type.ACTION_WINDOW)
+	var track = engine._track_of(decision)
+	track.pending = null
+	track.tasks.push_front(engine._action_window.bind(decision.player, decision.context.get("step", &"")))
 	engine.run()
 
 # Leaves only locations in the encounter deck and discard, and nothing in the

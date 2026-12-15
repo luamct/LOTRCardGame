@@ -121,7 +121,8 @@ func test_card_scripts_keep_no_state_of_their_own() -> void:
 # Every random choice goes through state.rng, which the save's seed recreates
 func test_rules_use_no_randomness_or_clock_outside_state_rng() -> void:
 	var forbidden := RegEx.create_from_string("(?<!rng\\.)\\brand[if](_range)?\\(|\\brandomize\\(|\\bTime\\.|OS\\.get_(ticks|unix)|\\.shuffle\\(\\)|pick_random\\(|RandomNumberGenerator\\.new")
-	var allowed := ["res://core/state/game_state.gd", "res://core/decisions/bot_player.gd"]
+	# The bot and the bot match choose like players, outside the game: not rules
+	var allowed := ["res://core/state/game_state.gd", "res://core/decisions/bot_player.gd", "res://core/decisions/bot_match.gd"]
 	for root in ["res://core", "res://cards"]:
 		for path in _scripts(root):
 			if path in allowed:
@@ -148,7 +149,8 @@ func _scripts(root: String) -> Array[String]:
 func test_engine_keeps_no_game_facts_outside_the_state() -> void:
 	var allowed := {
 		"res://core/engine/game_engine.gd": ["state", "setup", "pending", "history", "phase_marks", "record_events",
-			"events", "excluded_cards", "quest", "encounter", "combat", "_tasks", "_insert_at", "_end_of_phase",
+			"events", "excluded_cards", "quest", "encounter", "combat", "_main", "_tracks", "_current",
+			"_decisions_opened", "_blocks", "_end_of_phase",
 			"_end_of_round", "_sources", "_sources_dirty"],
 		"res://core/engine/combat_rules.gd": ["engine", "state", "step", "_engine"],
 		"res://core/engine/quest_rules.gd": ["engine", "state", "_engine"],

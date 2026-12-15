@@ -22,7 +22,7 @@ signal game_ready(label: String)
 # A line for the game log (who joined, who left, who undid)
 signal note(text: String)
 
-const PROTOCOL := 1
+const PROTOCOL := 2
 # The host's own peer id, as ENet numbers the server
 const LOCAL := 1
 const MAX_SEATS := 4
@@ -35,8 +35,7 @@ var drop: Callable
 # One per player, in seat order: {"name", "deck", "ready", "peer"}; peer 0 = disconnected
 var seats: Array[Dictionary] = []
 var engine: GameEngine
-# Answers undone, kept for redo while play repeats them
-var _future: Array = []
+var _redo := UndoStack.new()
 
 func _init(host_name: String, deck: String) -> void:
 	seats.append({"name": host_name, "deck": deck, "ready": true, "peer": LOCAL})
@@ -64,7 +63,7 @@ func start_game(seed: int) -> void:
 		decklists.append(load(seat["deck"]))
 	engine = GameEngine.new()
 	engine.start(GameSetup.new(seed, load(SCENARIO), decklists))
-	_future.clear()
+	_redo.clear()
 	_replace_engine(engine, "Game started: %s" % ", ".join(seats.map(func(s: Dictionary): return s["name"])))
 
 # A fresh game for the same seats and decks
@@ -87,7 +86,8 @@ func receive(peer: int, message: Dictionary) -> void:
 		"answer":
 			if seat < 0 or not in_game:
 				return
-			if int(message["at"]) != engine.history.size():
+			var open := engine.pending_for(seat)
+			if open == null or open.id != int(message["decision"]):
 				send.call(peer, {"t": "refused", "reason": "the game moved on before that answer arrived"})
 				return
 			var error := _submit(seat, message["answer"], bool(message.get("auto", false)))
@@ -171,7 +171,7 @@ func _submit(player: int, answer: Variant, auto: bool) -> String:
 	if error != "":
 		return error
 	var index := engine.history.size() - 1
-	_forget_future_if_diverged()
+	_redo.forget_if_diverged(engine.history)
 	_broadcast({"t": "answer", "index": index, "entry": engine.history[index], "hash": engine.state.snapshot_hash(),
 		"redo": can_redo()})
 	return ""
@@ -181,40 +181,30 @@ func _submit(player: int, answer: Variant, auto: bool) -> String:
 # rebuilds the game with fewer answers and sends the save to every table
 
 func request_undo(what: String, player: int) -> void:
-	var count := -1
+	var name: String = seats[player]["name"]
 	match what:
 		"undo":
-			count = engine.undo_point(player)
+			var save := engine.undo_save(player)
+			if save.is_empty():
+				return
+			_rewind(GameEngine.from_save(save, true), "Undo by %s" % name)
 		"phase":
-			count = engine.phase_start_point(player)
+			var count := engine.phase_start_point(player)
+			if count < 0:
+				return
+			_rewind(engine.rewound(count), "%s went back to the start of the phase" % name)
 		"redo":
-			_redo(player)
-			return
-	if count < 0:
-		return
-	if not can_redo():
-		_future = engine.history.duplicate(true)
-	var label := "Undo by %s" % seats[player]["name"] if what == "undo" else "%s went back to the start of the phase" % seats[player]["name"]
-	_replace_engine(engine.rewound(count), label)
+			var history := _redo.pop(engine.history)
+			if history.is_empty():
+				return
+			_replace_engine(GameEngine.from_save({"setup": engine.setup.to_dict(), "history": history}), "Redo by %s" % name)
 
 func can_redo() -> bool:
-	return in_game and _future.size() > engine.history.size()
+	return in_game and _redo.can_redo(engine.history)
 
-func _redo(player: int) -> void:
-	if not can_redo():
-		return
-	var target := _future.size()
-	for i in range(engine.history.size() + 1, _future.size()):
-		if GameEngine._is_choice_of(_future[i], player):
-			target = i
-			break
-	var save := {"setup": engine.setup.to_dict(), "history": _future.slice(0, target).duplicate(true)}
-	_replace_engine(GameEngine.from_save(save), "Redo by %s" % seats[player]["name"])
-
-func _forget_future_if_diverged() -> void:
-	var last := engine.history.size() - 1
-	if last < 0 or last >= _future.size() or var_to_str(_future[last]) != var_to_str(engine.history[last]):
-		_future.clear()
+func _rewind(rebuilt: GameEngine, label: String) -> void:
+	_redo.push(engine.history, rebuilt.history)
+	_replace_engine(rebuilt, label)
 
 # ---------------------------------------------------------------- Sending
 

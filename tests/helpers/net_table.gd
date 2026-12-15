@@ -73,7 +73,7 @@ func step() -> String:
 		return "no decision pending"
 	var seat := decision.player
 	var engine := engine_of(seat)
-	var answer: Variant = _bot(seat, engine).answer(engine.pending)
+	var answer: Variant = _bot(seat, engine).answer(engine.pending_for(seat))
 	var error := ""
 	if seat == 0:
 		error = host.submit(0, answer)
@@ -81,6 +81,27 @@ func step() -> String:
 		error = client_at(seat).submit(seat, answer)
 	pump()
 	return error
+
+# Every machine whose player has a decision open answers it before any message
+# arrives, as when players choose at the same time. Answers to a decision that
+# changed meanwhile are refused, which is fine; returns how many were accepted
+func step_together() -> int:
+	var before := host.engine.history.size()
+	for seat in seats_count():
+		var engine := engine_of(seat)
+		var open := engine.pending_for(seat)
+		if open == null:
+			continue
+		var answer: Variant = _bot(seat, engine).answer(open)
+		if seat == 0:
+			host.submit(0, answer)
+		else:
+			client_at(seat).submit(seat, answer)
+	pump()
+	return host.engine.history.size() - before
+
+func seats_count() -> int:
+	return host.seats.size()
 
 func play(max_answers: int) -> String:
 	for i in max_answers:

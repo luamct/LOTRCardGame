@@ -61,8 +61,7 @@ func _reveal_stage(card: CardState) -> void:
 # ---------------------------------------------------------------- Commit
 
 func commit_characters() -> void:
-	for player in state.turn_order():
-		engine.later(_ask_commit.bind(player))
+	engine.in_parallel(_ask_commit)
 
 func _ask_commit(player: int) -> void:
 	var e := engine
