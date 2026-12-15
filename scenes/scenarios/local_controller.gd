@@ -121,6 +121,7 @@ func answer(value: Variant, auto: bool = false) -> bool:
 		show_decision(engine.pending)
 		return false
 	scenario.undo_history.forget_future_if_diverged(engine)
+	scenario.save_game()
 	return true
 
 # The outline only ever shows the decision being answered, so it all goes with it

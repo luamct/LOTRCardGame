@@ -49,6 +49,13 @@ func _ready():
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("seed="):
 			seed = int(arg.trim_prefix("seed="))
+		# `-- load` reopens the last game where it stopped, from the replay saved on disk;
+		# `-- load=<path>` opens another saved replay
+		elif arg == "load" or arg.begins_with("load="):
+			var saved := _load_game(arg.trim_prefix("load=") if arg.begins_with("load=") else SAVE_PATH)
+			if not saved.is_empty():
+				_restore(saved)
+				return
 	if seed == 0:
 		seed = randi()
 	print("Seed: %d" % seed)
@@ -78,6 +85,20 @@ func _input(event):
 
 func on_pile_clicked(card: Card):
 	view.show_pile_of(card)
+
+func _load_game(path: String) -> Dictionary:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		push_warning("No saved game at %s" % path)
+		return {}
+	var saved = str_to_var(file.get_as_text())
+	return saved if saved is Dictionary else {}
+
+# Written after every answer too, so a game still open can be replayed elsewhere. Not
+# headless: the tests and the table audit play this scene and would overwrite the save
+func save_game():
+	if DisplayServer.get_name() != "headless":
+		_save_game()
 
 func _save_game():
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
