@@ -157,7 +157,9 @@ func request_undo(what: String) -> void:
 		client.request_undo(what)
 
 func can_redo() -> bool:
-	return host != null and host.can_redo()
+	if host != null:
+		return host.can_redo()
+	return client != null and client.can_redo
 
 func request_new_game() -> void:
 	if host != null:

@@ -7,6 +7,10 @@ extends Node
 #
 # Where a card is shown is decided in one place, spot(): event playback, the rebuild
 # and the audit all go through it, so a new zone or visual is added once.
+#
+# With more than one player, the others' heroes, allies and engaged enemies are shown
+# smaller, in a strip at the far edge of the table (PartnerArea); their hands, decks
+# and discard piles only as counts, in the players panel.
 
 const PHASE_PAUSE := 0.4
 const REVEAL_PAUSE := 0.6
@@ -17,6 +21,13 @@ const RESOLVE_HOLD := 1.5
 const RESOLVE_SCALE := 1.6
 # On screen, between the centered prompt panel (a response to the card shows there) and the phases panel
 const RESOLVE_SPOT := Vector3(17, 3, 9.5)
+# The strip for the other players' cards: from the left edge of the table to the
+# quest card, above the staging area, at this scale
+const PARTNER_STRIP_FROM := Vector3(-43, 0, -11.2)
+const PARTNER_STRIP_WIDTH := 50.0
+const PARTNER_SCALE := 0.55
+# Of each player's share of the strip, the part that holds characters (the rest, engaged enemies)
+const PARTNER_CHARACTERS_SHARE := 0.62
 
 enum Spot { DECK, HAND, ROW, ATTACHMENT, SHADOW, PILE, QUEST, RESOLVE, HIDDEN }
 
@@ -42,6 +53,9 @@ var _offstage: Node3D
 # The quest panel follows the committed willpower until the quest resolves, then
 # keeps the resolved numbers until the phase ends
 var _quest_resolved := false
+# Player index -> [characters row, engaged row], for players other than the local one
+var _partner_rows: Dictionary = {}
+var players_panel: PlayersPanel
 
 func _init(owner: Scenario) -> void:
 	scenario = owner
@@ -76,7 +90,14 @@ func is_settled() -> bool:
 # Where the table shows a card that is in `zone`: the kind of spot and its node
 # (the deck, the row, the host card, the pile), or null when the kind needs none
 func spot(card: Card, zone: GameState.Zone, controller: int, attached_to: int) -> Array:
-	if zone in GameState.PLAYER_ZONES and controller != Scenario.LOCAL_PLAYER:
+	if zone in GameState.PLAYER_ZONES and controller != Scenario.local_player:
+		match zone:
+			GameState.Zone.DECK:
+				return [Spot.DECK, null]
+			GameState.Zone.PLAY_AREA:
+				return [Spot.ROW, partner_rows(controller)[0]]
+			GameState.Zone.ENGAGED:
+				return [Spot.ROW, partner_rows(controller)[1]]
 		return [Spot.HIDDEN, null]
 	match zone:
 		GameState.Zone.DECK:
@@ -116,10 +137,16 @@ func place(card: Card, zone: GameState.Zone, controller: int, attached_to: int, 
 	match at[0]:
 		Spot.DECK:
 			cards.erase(card.card_id)
-			node.put(card)
+			if node != null:
+				node.put(card)
+			else:
+				# Another player's deck has no pile on the table
+				card.stop_motion()
+				card.queue_free()
 		Spot.HAND:
 			return player.add_to_hand(card)
 		Spot.ROW:
+			card.compact = node.get_parent().scale.x < 1.0
 			node.add_card(card)
 		Spot.ATTACHMENT:
 			node.add_attachment(card)
@@ -182,6 +209,7 @@ func _apply_event(event: Dictionary) -> float:
 	if line != "":
 		ui.add_log(line)
 	var wait := _show_event(event)
+	refresh_players()
 	if event["type"] != &"decision_requested":
 		# A stat changes with modifiers and with constant abilities of other cards
 		# entering or leaving play, which no single event announces: recount them all
@@ -211,12 +239,18 @@ func _show_event(event: Dictionary) -> float:
 		&"card_created":
 			_create_card_node(event)
 		&"card_moved":
-			var from_deck := _deck_for(event["from"])
-			if from_deck != null and from_deck == _deck_for(event["to"]):
+			var from_deck := _deck_for(event["from"], event["owner"])
+			if _in_deck(event["from"]) and _in_deck(event["to"]):
+				var to_deck := _deck_for(event["to"], event["controller"])
+				if from_deck != to_deck:
+					if from_deck != null:
+						from_deck.set_count(from_deck.count - 1)
+					if to_deck != null:
+						to_deck.set_count(to_deck.count + 1)
 				return 0.0
 			return _move_card_node(_card_node(event, from_deck), event)
 		&"zone_shuffled":
-			var deck := _deck_for(event["zone"])
+			var deck := _deck_for(event["zone"], event["owner"])
 			if deck != null:
 				deck.shuffle()
 				return SHORT_PAUSE
@@ -230,7 +264,7 @@ func _show_event(event: Dictionary) -> float:
 		&"progress_changed":
 			cards[event["card"]].set_progress(event["progress"])
 		&"threat_changed":
-			if event["player"] == Scenario.LOCAL_PLAYER:
+			if event["player"] == Scenario.local_player:
 				player.set_threat(event["threat"])
 		&"committed_changed":
 			cards[event["card"]].set_committed(event["committed"])
@@ -261,8 +295,24 @@ func _show_event(event: Dictionary) -> float:
 			ui.hide_picker()
 			ui.show_game_over(event["result"] == GameState.Result.VICTORY, event["reason"], event["score"], engine.state.round_number)
 		&"decision_requested":
-			scenario.controller.show_decision(engine.pending)
+			show_current_decision()
 	return 0.0
+
+# Shows the decision the engine waits on, once the table has caught up with it. In a
+# network game the other players' answers move the engine on while the table still
+# plays earlier events: the decision is shown with the last of them
+func show_current_decision():
+	if _events.is_empty():
+		scenario.controller.show_decision(engine.pending)
+
+# The players panel follows the state, which is ahead of the table by the events
+# still queued: close enough for counts and threat
+func refresh_players():
+	if players_panel != null:
+		players_panel.refresh(engine.state, scenario.player_names(), _deciding_player(), scenario.connected_players())
+
+func _deciding_player() -> int:
+	return engine.pending.player if engine.pending != null else -1
 
 func show_phase(phase: GameState.Phase):
 	_quest_resolved = false
@@ -283,9 +333,10 @@ func _committed_willpower() -> int:
 	return total
 
 func _create_card_node(event: Dictionary):
-	var deck := _deck_for(event["zone"])
-	if deck != null:
-		deck.set_count(deck.count + 1)
+	if _in_deck(event["zone"]):
+		var deck := _deck_for(event["zone"], event["owner"])
+		if deck != null:
+			deck.set_count(deck.count + 1)
 		return
 	var card := new_card_node(event["card"])
 	var card_state := engine.state.card(event["card"])
@@ -293,26 +344,58 @@ func _create_card_node(event: Dictionary):
 
 func new_card_node(card_id: int) -> Card:
 	var card_state := engine.state.card(card_id)
-	var owner_view: Player = player if card_state.owner == Scenario.LOCAL_PLAYER else null
+	var owner_view: Player = player if card_state.owner == Scenario.local_player else null
 	var card := Card.create(card_state.id, card_state.definition, owner_view)
 	cards[card_state.id] = card
 	return card
 
 # Cards in a deck are only data: their node is made when they leave it
 func _card_node(event: Dictionary, from_deck: Deck) -> Card:
-	if from_deck == null:
+	if not _in_deck(event["from"]):
 		return cards[event["card"]]
 	var card := new_card_node(event["card"])
-	from_deck.take(card)
+	if from_deck != null:
+		from_deck.take(card)
+	else:
+		_offstage.add_child(card)
 	return card
 
-func _deck_for(zone: GameState.Zone) -> Deck:
+static func _in_deck(zone: GameState.Zone) -> bool:
+	return zone == GameState.Zone.DECK or zone == GameState.Zone.ENCOUNTER_DECK
+
+# The pile on the table for a deck zone: none for another player's deck
+func _deck_for(zone: GameState.Zone, owner: int) -> Deck:
 	match zone:
 		GameState.Zone.DECK:
-			return player.deck
+			return player.deck if owner == Scenario.local_player else null
 		GameState.Zone.ENCOUNTER_DECK:
 			return scenario.encounter_deck
 	return null
+
+# Another player's rows, made the first time they are needed: [characters, engaged enemies]
+func partner_rows(index: int) -> Array:
+	if not _partner_rows.has(index):
+		var others := engine.state.players.size() - 1
+		var share := PARTNER_STRIP_WIDTH / maxi(others, 1)
+		var slot := index if index < Scenario.local_player else index - 1
+		var strip := Node3D.new()
+		strip.name = "Partner%d" % (index + 1)
+		scenario.add_child(strip)
+		strip.position = PARTNER_STRIP_FROM + Vector3(share * slot, 0, 0)
+		strip.scale = Vector3.ONE * PARTNER_SCALE
+		var width := share / PARTNER_SCALE
+		var characters := _partner_row(strip, "Characters", 0.0, width * PARTNER_CHARACTERS_SHARE)
+		var engaged := _partner_row(strip, "Engaged", width * PARTNER_CHARACTERS_SHARE, width * (1.0 - PARTNER_CHARACTERS_SHARE))
+		_partner_rows[index] = [characters, engaged]
+	return _partner_rows[index]
+
+func _partner_row(strip: Node3D, row_name: String, x: float, width: float) -> PlayArea:
+	var row := PlayArea.new()
+	row.name = row_name
+	row.size = Vector2(width, 7)
+	strip.add_child(row)
+	row.position = Vector3(x, 0, 0)
+	return row
 
 func _move_card_node(card: Card, event: Dictionary) -> float:
 	var from: GameState.Zone = event["from"]
@@ -369,9 +452,9 @@ func _pile(pile_name: String, at: Vector3) -> Node3D:
 func rebuild():
 	var s := engine.state
 	Card.instant_moves = true
-	player.deck.set_count(s.zone(GameState.Zone.DECK, Scenario.LOCAL_PLAYER).size())
+	player.deck.set_count(s.zone(GameState.Zone.DECK, Scenario.local_player).size())
 	scenario.encounter_deck.set_count(s.zone(GameState.Zone.ENCOUNTER_DECK).size())
-	player.set_threat(s.players[Scenario.LOCAL_PLAYER].threat)
+	player.set_threat(s.players[Scenario.local_player].threat)
 	if s.round_number > 0:
 		ui.set_round(s.round_number)
 	var on_table: Array[CardState] = []
@@ -398,6 +481,7 @@ func rebuild():
 		card.set_progress(card_state.progress)
 		card.set_resources(card_state.resources)
 	_show_stats()
+	refresh_players()
 	if s.phase != GameState.Phase.SETUP:
 		show_phase(s.phase)
 	Card.instant_moves = false
@@ -423,7 +507,7 @@ func _zone_index(card_state: CardState) -> int:
 func audit() -> Array[String]:
 	var problems: Array[String] = []
 	var s := engine.state
-	var local := Scenario.LOCAL_PLAYER
+	var local := Scenario.local_player
 	if player.deck.count != s.zone(GameState.Zone.DECK, local).size():
 		problems.append("player deck shows %d, state has %d" % [player.deck.count, s.zone(GameState.Zone.DECK, local).size()])
 	if scenario.encounter_deck.count != s.zone(GameState.Zone.ENCOUNTER_DECK).size():

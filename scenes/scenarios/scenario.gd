@@ -6,9 +6,16 @@ extends Node3D
 #   TableView       replays the engine's events on the table, rebuilds and audits it
 #   LocalController turns the local player's decisions into UI and input into answers
 #   UndoHistory     undo and redo, by replaying fewer answers and reloading the scene
+#
+# In a network game (the autoload `Net` is in a game) the engine is the network's:
+# the host's own, or a client's copy of it. Answers and undo go through `Net`, and
+# when the network replaces the engine (undo, reconnect, new game) the scene reloads
+# and the table is rebuilt from it, as after a solo undo.
 
 const SAVE_PATH := "user://last_game.save"
-const LOCAL_PLAYER := 0
+
+# The player this table belongs to: 0 alone, the seat in a network game
+static var local_player := 0
 
 @export var scenario_data: ScenarioData
 # 0 picks a random seed; set one to replay a specific game. `-- seed=<n>` on the
@@ -28,6 +35,8 @@ var engine := GameEngine.new()
 var view: TableView
 var controller: LocalController
 var undo_history := UndoHistory.new()
+# Set in a network game
+var net: NetSession
 
 var cards: Dictionary:
 	get: return view.cards
@@ -41,21 +50,34 @@ func _ready():
 	ui.primary_shortcut.connect(controller.press_main_button.bind(true))
 	ui.undo_requested.connect(undo)
 	ui.redo_requested.connect(redo)
+	ui.new_game_requested.connect(new_game)
 
+	if Net.in_game:
+		_join_network()
+		return
+	local_player = 0
 	var resume := UndoHistory.take_resume()
 	if not resume.is_empty():
 		_restore(resume)
 		return
+	# `-- players=<n>` seats more players at this table; only player 1 is answered here
+	# (tools/table_audit.gd answers the others)
+	var player_count := 1
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("seed="):
 			seed = int(arg.trim_prefix("seed="))
+		if arg.begins_with("players="):
+			player_count = clampi(int(arg.trim_prefix("players=")), 1, NetHost.MAX_SEATS)
 	if seed == 0:
 		seed = randi()
 	print("Seed: %d" % seed)
 
 	engine.event_emitted.connect(view.enqueue)
-	var decklists: Array[DeckList] = [player.decklist]
+	var decklists: Array[DeckList] = []
+	for i in player_count:
+		decklists.append(player.decklist)
 	engine.start(GameSetup.new(seed, scenario_data, decklists))
+	_add_players_panel()
 	for card_name in engine.excluded_cards:
 		ui.add_log("[color=#888]Left out (not implemented): %s[/color]" % card_name)
 
@@ -65,9 +87,47 @@ func _restore(save: Dictionary):
 	seed = engine.setup.seed
 	for line in UndoHistory.restored_log(engine):
 		ui.add_log(line)
+	_add_players_panel()
 	view.rebuild()
 	engine.event_emitted.connect(view.enqueue)
 	controller.show_decision(engine.pending)
+
+# The game is the network's: show it, and follow what the network says
+func _join_network():
+	net = Net
+	local_player = net.seat
+	engine = net.engine
+	seed = engine.setup.seed
+	for line in UndoHistory.restored_network_log(engine):
+		ui.add_log(line)
+	_add_players_panel()
+	view.rebuild()
+	engine.event_emitted.connect(view.enqueue)
+	controller.show_decision(engine.pending)
+	net.game_ready.connect(func(label: String): UndoHistory.reload_for_network(self, label))
+	net.note.connect(func(text: String): ui.add_log("[color=#8cf]%s[/color]" % text))
+	net.refused.connect(func(reason: String):
+		ui.add_log("[color=#e66]%s[/color]" % reason)
+		view.show_current_decision())
+	net.seats_changed.connect(view.refresh_players)
+	net.connection_changed.connect(func(_on: bool): view.refresh_players())
+
+func _add_players_panel():
+	if engine.state.players.size() > 1:
+		view.players_panel = PlayersPanel.new()
+		ui.add_child(view.players_panel)
+		player.ui_threat.get_parent().get_parent().get_parent().visible = false
+
+func player_names() -> Array:
+	if net != null:
+		return net.seats.map(func(seat: Dictionary): return seat["name"])
+	return range(engine.state.players.size()).map(func(i: int): return "Player %d" % (i + 1))
+
+# Whether each player's machine is connected (always, at a single table)
+func connected_players() -> Array:
+	if net != null:
+		return net.seats.map(func(seat: Dictionary): return seat["connected"])
+	return []
 
 func _input(_event):
 	if Input.is_key_pressed(KEY_ESCAPE):
@@ -93,16 +153,43 @@ func on_card_dropped_to_play(card: Card) -> bool:
 	return controller.card_dropped_to_play(card)
 
 func undo():
-	undo_history.undo(self)
+	if net != null:
+		net.request_undo("undo")
+	else:
+		undo_history.undo(self)
 
 func undo_phase():
-	undo_history.undo_phase(self)
+	if net != null:
+		net.request_undo("phase")
+	else:
+		undo_history.undo_phase(self)
 
 func redo():
-	undo_history.redo(self)
+	if net != null:
+		net.request_undo("redo")
+	else:
+		undo_history.redo(self)
 
 func can_redo() -> bool:
+	if net != null:
+		return net.can_redo()
 	return undo_history.can_redo(engine)
+
+func new_game():
+	if net != null:
+		net.request_new_game()
+	else:
+		get_tree().reload_current_scene()
+
+# Sends an answer to the engine, or to the host in a network game. "" when accepted
+# (or sent), else why not
+func submit(player_index: int, value: Variant, auto: bool = false) -> String:
+	if net != null:
+		return net.submit(player_index, value, auto)
+	var error := engine.submit(player_index, value, auto)
+	if error == "":
+		undo_history.forget_future_if_diverged(engine)
+	return error
 
 func answer(value: Variant, auto: bool = false) -> bool:
 	return controller.answer(value, auto)

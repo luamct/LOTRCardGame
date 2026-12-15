@@ -5,6 +5,7 @@ signal primary_shortcut
 signal action_pressed
 signal undo_requested
 signal redo_requested
+signal new_game_requested
 
 # 2D overlay of the scenario: phase list, the action banner (with the questing totals),
 # the game log, and the panels for decisions that are not answered by clicking
@@ -436,7 +437,7 @@ func _unhandled_key_input(event: InputEvent):
 		PlayArea.regions_visible = not PlayArea.regions_visible
 	elif key.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 		if game_over_panel.visible:
-			get_tree().reload_current_scene()
+			new_game_requested.emit()
 		elif picker_panel.visible:
 			if not picker_confirm.disabled:
 				_on_picker_confirm()
@@ -531,6 +532,6 @@ func _build_game_over():
 	again.text = "New game"
 	again.custom_minimum_size = Vector2(200, 44)
 	again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	again.pressed.connect(func(): get_tree().reload_current_scene())
+	again.pressed.connect(func(): new_game_requested.emit())
 	box.add_child(again)
 	game_over_panel.visible = false

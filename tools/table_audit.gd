@@ -3,8 +3,12 @@ extends SceneTree
 # Plays on the real table, headless, checking that it shows the state: after every
 # batch of events, and after undo, phase undo and redo thrown in at random. The
 # BotPlayer answers through the scenario's own `_answer`, like the mouse does.
-# Usage: Godot --headless --path . --fixed-fps 30 -s tools/table_audit.gd -- [decisions] [randomness] [seed=<n>]
+# Usage: Godot --headless --path . --fixed-fps 30 -s tools/table_audit.gd -- [decisions] [randomness] [seed=<n>] [players=<n>] [net=host|client]
 # The game's seed is printed; pass it back as seed=<n> to replay a failure.
+# players=<n> seats more players at the table; bots answer for all of them.
+# net=host or net=client plays a network game of two over ENet on localhost: the
+# table is this machine's (the autoload Net), the other machine is a NetSession in
+# this process, answered by its own bot.
 # Exits with 1 if the table ever disagreed with the state or the engine logged an error.
 #
 # Game classes are loaded only after the first frame: scripts given to -s compile
@@ -25,6 +29,13 @@ func _initialize() -> void:
 	args.assign(OS.get_cmdline_user_args())
 	var max_decisions := int(args[0]) if args.size() > 0 else 300
 	var randomness := float(args[1]) if args.size() > 1 else 0.3
+	var net_role := ""
+	var game_seed := 0
+	for arg in args:
+		if arg.begins_with("net="):
+			net_role = arg.trim_prefix("net=")
+		if arg.begins_with("seed="):
+			game_seed = int(arg.trim_prefix("seed="))
 
 	await process_frame
 	var logger := ErrorCounter.new()
@@ -32,17 +43,29 @@ func _initialize() -> void:
 	var bot_script: GDScript = load("res://core/decisions/bot_player.gd")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
+	var other = null
+	if net_role != "":
+		other = await _start_network(net_role, game_seed if game_seed != 0 else 7)
+		if other == null:
+			print("Table audit: could not start the network game")
+			quit(1)
+			return
 	change_scene_to_file("res://scenes/scenarios/scenario.tscn")
 
 	var decisions := 0
 	var audits := 0
 	var counts := {"undo": 0, "phase": 0, "redo": 0, "games": 1}
 	var problems: Array[String] = []
-	var bot = null
-	var bot_engine = null
+	var bots := {}
 	var idle_frames := 0
+	# The answer sent last, as [engine, answers so far]: in a network game it counts
+	# only when the host sends it back
+	var sent := []
+	var other_sent := []
 	while decisions < max_decisions and problems.is_empty() and logger.errors.is_empty():
 		await process_frame
+		if other != null:
+			other_sent = _answer_for_other(other, bots, bot_script, randomness, other_sent)
 		var scenario = current_scene
 		if scenario == null or not scenario.has_method("audit_table") or not scenario.is_settled():
 			idle_frames = 0
@@ -59,30 +82,38 @@ func _initialize() -> void:
 			break
 		var engine = scenario.engine
 		if engine.state.game_over:
+			if sent == [engine, -1]:
+				continue
 			counts["games"] += 1
-			reload_current_scene()
+			sent = [engine, -1]
+			scenario.new_game()
 			continue
 		var decision = engine.pending
-		if decision == null or decision.player != 0:
+		if decision == null or sent == [engine, engine.history.size()]:
 			continue
-		if scenario.can_redo() and rng.randf() < 0.5:
+		if other != null and decision.player != scenario.local_player:
+			continue
+		var local: bool = decision.player == scenario.local_player
+		if local and scenario.can_redo() and rng.randf() < 0.5:
 			counts["redo"] += 1
 			scenario.redo()
 			continue
 		var roll := rng.randf()
-		if decisions > 5 and roll < 0.08:
+		if local and decisions > 5 and roll < 0.08:
 			counts["undo"] += 1
 			scenario.undo()
 			continue
-		if decisions > 5 and roll < 0.11:
+		if local and decisions > 5 and roll < 0.11:
 			counts["phase"] += 1
 			scenario.undo_phase()
 			continue
-		if bot_engine != engine:
-			bot = bot_script.new(engine, 0, randomness, rng.randi())
-			bot_engine = engine
+		var bot = bots.get(decision.player)
+		if bot == null or bot.engine != engine:
+			bot = bot_script.new(engine, decision.player, randomness, rng.randi())
+			bots[decision.player] = bot
 		scenario.ui.hide_options()
 		scenario.ui.hide_picker()
+		sent = [engine, engine.history.size()]
 		scenario.answer(bot.answer(decision))
 		decisions += 1
 
@@ -92,4 +123,64 @@ func _initialize() -> void:
 		print("  TABLE: " + problem)
 	for error in logger.errors:
 		print("  ERROR: " + error)
+	if other != null:
+		var net = root.get_node("Net")
+		var desyncs: int = net.client.desyncs if net.client != null else other.client.desyncs
+		print("Network: %d desyncs" % desyncs)
+		if desyncs > 0:
+			problems.append("desync")
 	quit(1 if not problems.is_empty() or not logger.errors.is_empty() else 0)
+
+# Seats two over ENet on localhost: this machine (the autoload Net) as `role`, the
+# other one under its own node with its own MultiplayerAPI. Returns the other session
+func _start_network(role: String, game_seed: int):
+	var net = root.get_node("Net")
+	var side := Node.new()
+	side.name = "OtherMachine"
+	root.add_child(side)
+	set_multiplayer(SceneMultiplayer.new(), side.get_path())
+	var other = load("res://net/net_session.gd").new()
+	other.name = "Net"
+	side.add_child(other)
+	var deck := "res://assets/resources/decks/decklist_1.tres"
+	var port := 17000 + randi() % 2000
+	var host = net if role == "host" else other
+	var client = other if role == "host" else net
+	if host.host_game("Ana", deck, port) != OK or client.join_game("Bia", deck, "127.0.0.1", port) != OK:
+		return null
+	for i in 600:
+		await process_frame
+		if host.seats.size() == 2:
+			break
+	client.set_ready(true)
+	for i in 600:
+		await process_frame
+		if host.host.can_start():
+			break
+	host.start_game(game_seed)
+	for i in 600:
+		await process_frame
+		if client.in_game:
+			break
+	if not client.in_game:
+		return null
+	print("Network game as %s, seed %d" % [role, game_seed])
+	return other
+
+# The other machine's bot answers its own decisions, once per answer
+func _answer_for_other(other, bots: Dictionary, bot_script: GDScript, randomness: float, sent: Array) -> Array:
+	var engine = other.engine
+	if engine == null or engine.state.game_over or engine.pending == null or engine.pending.player != other.seat:
+		return sent
+	if sent == [engine, engine.history.size()]:
+		return sent
+	var bot = bots.get("other")
+	if bot == null or bot.engine != engine:
+		bot = bot_script.new(engine, other.seat, randomness, 99)
+		bots["other"] = bot
+	var at: int = engine.history.size()
+	var error: String = other.submit(other.seat, bot.answer(engine.pending))
+	if error != "":
+		print("other machine's answer refused: %s" % error)
+		return sent
+	return [engine, at]

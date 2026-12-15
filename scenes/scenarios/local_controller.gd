@@ -22,7 +22,10 @@ func _init(owner: Scenario) -> void:
 	scenario = owner
 
 func show_decision(decision: Decision):
-	if decision == null or decision.player != Scenario.LOCAL_PLAYER or engine.state.game_over:
+	if decision == null or engine.state.game_over:
+		return
+	if decision.player != Scenario.local_player:
+		_show_waiting(decision)
 		return
 	match decision.type:
 		Decision.Type.ACTION_WINDOW:
@@ -111,14 +114,21 @@ func card_dropped_to_play(card: Card) -> bool:
 func answer(value: Variant, auto: bool = false) -> bool:
 	var decision := engine.pending
 	clear_prompt()
-	var error := engine.submit(decision.player, value, auto)
+	var error := scenario.submit(decision.player, value, auto)
 	if error != "":
 		push_warning(error)
 		ui.add_log("[color=#e66]%s[/color]" % error)
 		show_decision(engine.pending)
 		return false
-	scenario.undo_history.forget_future_if_diverged(engine)
 	return true
+
+# Another player is deciding: say who and what, with no button
+func _show_waiting(decision: Decision):
+	clear_prompt()
+	var names := scenario.player_names()
+	var who: String = names[decision.player] if decision.player < names.size() else "Player %d" % (decision.player + 1)
+	ui.show_action("Waiting for %s: %s" % [who, decision.prompt], decision.kind, "")
+	ui.action_tag.text = "WAITING"
 
 # The outline only ever shows the decision being answered, so it all goes with it
 func clear_prompt():
@@ -161,7 +171,7 @@ func _mark_selectable(card_ids: Array, color: Color):
 
 func _is_shown(card_id: int) -> bool:
 	var card_state := engine.state.card(card_id)
-	return _is_on_table(card_id) or (card_state.zone == GameState.Zone.HAND and card_state.controller == Scenario.LOCAL_PLAYER)
+	return _is_on_table(card_id) or (card_state.zone == GameState.Zone.HAND and card_state.controller == Scenario.local_player)
 
 func _is_on_table(card_id: int) -> bool:
 	var zone := engine.state.card(card_id).zone

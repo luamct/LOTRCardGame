@@ -132,6 +132,7 @@ func test_undo_and_redo_go_back_for_everyone() -> void:
 	assert_true(_all_equal(table.hashes()))
 	assert_eq(labels, ["Undo by Bia"], "every table hears who undid")
 	assert_true(table.host.can_redo())
+	assert_true(client.can_redo, "the client knows there is something to redo")
 	client.request_undo("redo")
 	table.pump()
 	assert_true(table.host.engine.history.size() > point)

@@ -165,7 +165,8 @@ func _submit(player: int, answer: Variant, auto: bool) -> String:
 		return error
 	var index := engine.history.size() - 1
 	_forget_future_if_diverged()
-	_broadcast({"t": "answer", "index": index, "entry": engine.history[index], "hash": engine.state.snapshot_hash()})
+	_broadcast({"t": "answer", "index": index, "entry": engine.history[index], "hash": engine.state.snapshot_hash(),
+		"redo": can_redo()})
 	return ""
 
 # ---------------------------------------------------------------- Undo
@@ -217,7 +218,7 @@ func _replace_engine(new_engine: GameEngine, label: String) -> void:
 
 func _game_message(label: String) -> Dictionary:
 	return {"t": "game", "save": engine.to_save(), "hash": engine.state.snapshot_hash(), "label": label,
-		"seats": _public_seats()}
+		"seats": _public_seats(), "redo": can_redo()}
 
 func _broadcast(message: Dictionary, except_peer: int = -1) -> void:
 	for seat in seats:

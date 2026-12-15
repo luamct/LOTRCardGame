@@ -27,6 +27,8 @@ var seats: Array = []
 var engine: GameEngine
 # How many times the copy drifted from the host's game (tests read it)
 var desyncs := 0
+# Whether the host has undone answers to bring back
+var can_redo := false
 var _resyncing := false
 
 func _init(client_name: String, client_deck: String) -> void:
@@ -88,6 +90,7 @@ func _rebuild(message: Dictionary) -> void:
 		if str(seats[i]["name"]).to_lower() == player_name.to_lower():
 			seat = i
 	engine = GameEngine.from_save(message["save"])
+	can_redo = bool(message.get("redo", false))
 	var label := str(message["label"])
 	var here := engine.state.snapshot_hash()
 	if here != int(message["hash"]):
@@ -105,6 +108,7 @@ func _apply(message: Dictionary) -> void:
 		_resync("answer %d arrived when this game has %d" % [index, engine.history.size()])
 		return
 	var entry: Dictionary = message["entry"]
+	can_redo = bool(message.get("redo", false))
 	var error := engine.submit(int(entry["player"]), entry["answer"], bool(entry.get("auto", false)))
 	if error != "":
 		_resync("the host's answer %d was refused here: %s" % [index, error])

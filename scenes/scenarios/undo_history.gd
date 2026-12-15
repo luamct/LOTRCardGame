@@ -30,11 +30,33 @@ static func restored_log(engine: GameEngine) -> Array[String]:
 		engine.state.round_number, GameState.Phase.keys()[engine.state.phase].capitalize()])
 	return lines
 
+# A network game replaced its engine (undo by anyone, reconnect, new game): reload
+# the scene, keeping the log, and say what happened
+static func reload_for_network(scenario: Scenario, label: String):
+	_resume_log = scenario.ui.log_lines.duplicate()
+	_resume_label = label
+	scenario.get_tree().reload_current_scene.call_deferred()
+
+static func restored_network_log(engine: GameEngine) -> Array[String]:
+	var lines := _resume_log.duplicate()
+	if _resume_label != "":
+		var now_at := engine.pending.prompt if engine.pending != null else "the end of the game"
+		lines.append("[color=#8cf]%s — now at \"%s\" (round %d, %s)[/color]" % [_resume_label, now_at,
+			engine.state.round_number, GameState.Phase.keys()[engine.state.phase].capitalize()])
+	_resume_log.clear()
+	_resume_label = ""
+	return lines
+
+# The label for the first table of a network game, set before switching to the scene
+static func set_network_label(label: String):
+	_resume_log.clear()
+	_resume_label = label
+
 func undo(scenario: Scenario):
-	_rewind(scenario, scenario.engine.undo_point(Scenario.LOCAL_PLAYER), "Undo")
+	_rewind(scenario, scenario.engine.undo_point(Scenario.local_player), "Undo")
 
 func undo_phase(scenario: Scenario):
-	_rewind(scenario, scenario.engine.phase_start_point(Scenario.LOCAL_PLAYER), "Back to the start of the phase")
+	_rewind(scenario, scenario.engine.phase_start_point(Scenario.local_player), "Back to the start of the phase")
 
 # Forward to the next decision of the local player that was undone
 func redo(scenario: Scenario):
@@ -43,7 +65,7 @@ func redo(scenario: Scenario):
 		return
 	var target := _future.size()
 	for i in range(engine.history.size() + 1, _future.size()):
-		if GameEngine._is_choice_of(_future[i], Scenario.LOCAL_PLAYER):
+		if GameEngine._is_choice_of(_future[i], Scenario.local_player):
 			target = i
 			break
 	_reload(scenario, {"setup": engine.setup.to_dict(), "history": _future.slice(0, target).duplicate(true)}, "Redo")

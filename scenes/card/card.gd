@@ -388,8 +388,22 @@ func stop_motion():
 	_spin = Vector3.ZERO
 	_grow = 0.0
 
+# Shown smaller, in another player's strip: resources as a counter, since the coins
+# are physical bodies of a fixed size
+var compact := false:
+	set(on):
+		if on == compact:
+			return
+		var amount := resource_count()
+		set_resources(0)
+		compact = on
+		set_resources(amount)
+
 func set_resources(amount: int):
-	$ResourceComponent.set_resources(amount)
+	if compact:
+		_set_token(&"resources", amount)
+	else:
+		$ResourceComponent.set_resources(amount)
 
 func set_exhausted(on: bool):
 	exhausted = on
@@ -479,10 +493,12 @@ func show_side_b(instant: bool = false):
 const TOKEN_COLORS := {
 	&"damage": Color(0.75, 0.1, 0.08),
 	&"progress": Color(0.85, 0.65, 0.15),
+	&"resources": Color(0.3, 0.5, 0.8),
 }
 const TOKEN_POSITIONS := {
 	&"damage": Vector3(-1.3, 0.12, -0.6),
 	&"progress": Vector3(1.3, 0.12, -0.6),
+	&"resources": Vector3(0, 0.12, 1.6),
 }
 
 func set_damage(amount: int):
@@ -497,6 +513,8 @@ func token_value(kind: StringName) -> int:
 	return int(token.get_node("Label").text) if token != null and token.visible else 0
 
 func resource_count() -> int:
+	if compact:
+		return token_value(&"resources")
 	return $ResourceComponent.resource_tokens.size()
 
 # ---------------------------------------------------------------- Modified stats
