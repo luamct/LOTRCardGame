@@ -75,6 +75,24 @@ func test_reconnect_rebuilds_the_game_in_progress() -> void:
 	assert_true(table.host.engine.state.game_over)
 	assert_true(_all_equal(table.hashes()))
 
+func test_restarted_client_takes_its_seat_before_the_old_connection_times_out() -> void:
+	var table := NetTable.new()
+	var old_peer := table.join("Bia")
+	table.start(4)
+	assert_eq(table.play(40), "")
+	# The old connection still counts as connected: the host has not noticed yet
+	table.clients.erase(old_peer)
+	var dropped: Array = []
+	table.host.drop = func(peer: int): dropped.append(peer)
+	var peer := table.join("Bia")
+	assert_eq(dropped, [old_peer], "the stale connection is dropped")
+	assert_eq(table.host.seats[1]["peer"], peer)
+	assert_eq(table.client_at(1).engine.history.size(), table.host.engine.history.size())
+	table.host.peer_left(old_peer)
+	assert_eq(table.host.seats[1]["peer"], peer, "the old connection closing later changes nothing")
+	assert_eq(table.play(5000), "")
+	assert_true(_all_equal(table.hashes()))
+
 func test_desync_is_detected_and_healed() -> void:
 	var table := NetTable.new()
 	table.join("Bia")

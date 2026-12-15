@@ -3,7 +3,8 @@
 # Without a filter it also plays bot games with every deck and audits the table
 # (the real scene, headless) while undoing and redoing: the parts unit tests miss.
 # The table is audited alone, with two players, and as the client of a network
-# game over ENet on localhost; the audits run in the background meanwhile.
+# game over ENet on localhost; the audits run in the background meanwhile. And two
+# processes play a network game, the client crashing midway and coming back.
 GODOT="${GODOT:-$HOME/GameDev/GodotEngine/current/Contents/MacOS/Godot}"
 cd "$(dirname "$0")/.." || exit 1
 # Registers new class_name scripts before running
@@ -22,6 +23,26 @@ audit() {
 audit 200 0.3 seed=7 solo &
 audit 120 0.3 seed=3 players=2 &
 audit 120 0.3 seed=5 net=client &
+net_processes() {
+	port=$((20000 + $$ % 9000))
+	"$GODOT" --headless --path . -s tools/net_games.gd -- host "port=$port" seed=4 > "$audits/net-host.out" 2>&1 &
+	host_pid=$!
+	sleep 1
+	"$GODOT" --headless --path . -s tools/net_games.gd -- "join=127.0.0.1:$port" crash_at=80 > "$audits/net-crash.out" 2>&1
+	"$GODOT" --headless --path . -s tools/net_games.gd -- "join=127.0.0.1:$port" > "$audits/net-client.out" 2>&1
+	client_status=$?
+	wait $host_pid
+	host_status=$?
+	host_end=$(grep "Game over" "$audits/net-host.out")
+	client_end=$(grep "Game over" "$audits/net-client.out")
+	if [ $host_status -ne 0 ] || [ $client_status -ne 0 ] || [ -z "$host_end" ] || [ "$host_end" != "$client_end" ]; then
+		echo "NETWORK FAIL (two processes):" > "$audits/net.result"
+		cat "$audits/net-host.out" "$audits/net-client.out" | grep -vE "^Godot|^Loading|^$" >> "$audits/net.result"
+	else
+		echo "network, two processes, client crashed and came back: $host_end" > "$audits/net.result"
+	fi
+}
+net_processes &
 for deck in assets/resources/decks/*.tres; do
 	name=$(basename "$deck" .tres)
 	out=$("$GODOT" --headless --path . -s tools/bot_games.gd -- 30 1 0.2 "deck=$name" 2>&1)
@@ -44,5 +65,7 @@ for log in "$audits"/*.log; do
 		echo "audit ${name#*-}: $(grep "Table audit" "$log")"
 	fi
 done
+cat "$audits/net.result"
+grep -q "NETWORK FAIL" "$audits/net.result" && failed=1
 rm -rf "$audits"
 exit "$failed"

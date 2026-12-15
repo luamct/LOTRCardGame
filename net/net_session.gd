@@ -53,6 +53,9 @@ var seats: Array:
 		return client.seats if client != null else []
 
 func _ready() -> void:
+	# Clients talk only to the host
+	if multiplayer is SceneMultiplayer:
+		multiplayer.server_relay = false
 	multiplayer.peer_connected.connect(func(_id: int): pass)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected)
@@ -78,6 +81,8 @@ func host_game(player_name: String, deck: String, listen_port: int = DEFAULT_POR
 	port = listen_port
 	host = NetHost.new(player_name, deck)
 	host.send = func(peer_id: int, message: Dictionary): _to_client.rpc_id(peer_id, message)
+	# A connection replaced by a new one from the same player is dead: drop it at once
+	host.drop = func(peer_id: int): multiplayer.multiplayer_peer.disconnect_peer(peer_id, true)
 	_relay(host)
 	connected = true
 	return OK

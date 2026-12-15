@@ -30,6 +30,8 @@ const SCENARIO := "res://assets/resources/scenarios/Passage Through Mirkwood.tre
 
 # (peer: int, message: Dictionary)
 var send: Callable
+# (peer: int): drops a connection; optional
+var drop: Callable
 # One per player, in seat order: {"name", "deck", "ready", "peer"}; peer 0 = disconnected
 var seats: Array[Dictionary] = []
 var engine: GameEngine
@@ -127,9 +129,14 @@ func _hello(peer: int, message: Dictionary) -> void:
 		if seat < 0:
 			_turn_away(peer, "the game has started without %s" % player_name)
 			return
-		if seats[seat]["peer"] != 0:
-			_turn_away(peer, "%s is already playing" % player_name)
+		# Still seated: the old connection is dead but has not timed out yet (the game
+		# crashed or was closed and opened again). The new one takes the seat
+		var old_peer: int = seats[seat]["peer"]
+		if old_peer == LOCAL:
+			_turn_away(peer, "%s is the host's name" % player_name)
 			return
+		if old_peer != 0 and drop.is_valid():
+			drop.call(old_peer)
 		seats[seat]["peer"] = peer
 		_seats_changed()
 		note.emit("%s reconnected" % player_name)

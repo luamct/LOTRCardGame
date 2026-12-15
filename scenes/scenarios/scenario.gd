@@ -98,6 +98,7 @@ func _join_network():
 	local_player = net.seat
 	engine = net.engine
 	seed = engine.setup.seed
+	print("Network game: seat %d, seed %d, %d answers so far" % [local_player, seed, engine.history.size()])
 	for line in UndoHistory.restored_network_log(engine):
 		ui.add_log(line)
 	_add_players_panel()
