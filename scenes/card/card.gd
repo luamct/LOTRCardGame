@@ -343,6 +343,8 @@ func _input(event: InputEvent):
 func _notification(what):
 	if what == NOTIFICATION_WM_MOUSE_EXIT and state == State.DRAGGING:
 		leave_dragging()
+	elif what == NOTIFICATION_TRANSFORM_CHANGED:
+		_sync_under_root()
 
 var _motion: Tween
 # Set while the table is rebuilt from the state (undo): every move lands at once
@@ -400,14 +402,7 @@ func set_resources(amount: int):
 
 func set_exhausted(on: bool):
 	exhausted = on
-	create_tween().tween_property(self, "rotation_degrees:y", rest_rotation_y() - _host_rotation_y(), TWEEN_DURATION)
-	if not attachments.is_empty() or not shadows.is_empty():
-		_layout_under(TWEEN_DURATION)
-
-# Attachments and shadows hang under their host node, so their rotation is relative to
-# it. They keep their own exhaust, whatever the host does: undo the host's turn
-func _host_rotation_y() -> float:
-	return host.rest_rotation_y() if host != null else 0.0
+	create_tween().tween_property(self, "rotation_degrees:y", rest_rotation_y(), TWEEN_DURATION)
 
 func set_committed(on: bool):
 	committed = on
@@ -784,23 +779,42 @@ func remove_from_host():
 	host = null
 
 func _tuck(card: Card):
+	var root := _under()
 	if card.get_parent():
-		card.reparent(self, true)
+		card.reparent(root, true)
 	else:
-		add_child(card)
+		root.add_child(card)
 	card.zone = Zone.BATTLEFIELD
 	card.state = State.REST
 
-# Offsets are kept in the table's frame, not the host's, so an exhausted host turns
-# alone while what is under it stays upright and in place
+# Attachments and shadows hang from a node that follows the host's position and size but
+# not its turn: an exhausted host turns alone, and what is under it, which has its own
+# exhaust, stays upright and in place, with nothing to undo while the host turns
+var _under_root: Node3D
+
+func _under() -> Node3D:
+	if _under_root == null:
+		_under_root = Node3D.new()
+		_under_root.name = "Under"
+		_under_root.top_level = true
+		add_child(_under_root)
+		set_notify_transform(true)
+		_sync_under_root()
+	return _under_root
+
+func _sync_under_root():
+	if _under_root == null or not is_inside_tree():
+		return
+	var parent := get_parent() as Node3D
+	var frame := parent.global_basis if parent != null else Basis.IDENTITY
+	_under_root.global_transform = Transform3D(frame * Basis.from_scale(scale), global_position)
+
 func _layout_under(duration: float = 0.3):
-	var turn := rest_rotation_y()
-	var to_host := Basis(Vector3.UP, deg_to_rad(-turn))
 	for i in attachments.size():
 		var card := attachments[i]
 		var offset := ATTACHMENT_OFFSET * (i + 1) + Vector3(0, -UNDER_DEPTH * (i + 1), 0)
-		card.move_to(to_host * offset, Vector3(0, card.rest_rotation_y() - turn, 0), duration)
+		card.move_to(offset, Vector3(0, card.rest_rotation_y(), 0), duration)
 	for i in shadows.size():
 		var card := shadows[i]
 		var offset := SHADOW_OFFSET + SHADOW_STAGGER * i + Vector3(0, -UNDER_DEPTH * (i + 1), 0)
-		card.move_to(to_host * offset, Vector3(0, 90 - turn, 180 if card.face_down else 0), duration)
+		card.move_to(offset, Vector3(0, 90, 180 if card.face_down else 0), duration)
