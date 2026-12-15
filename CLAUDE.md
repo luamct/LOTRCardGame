@@ -1,8 +1,8 @@
 # LOTRCardGame
 
-Implementação digital de **The Lord of the Rings: The Card Game** (LCG cooperativo da Fantasy Flight) em **Godot 4.8**, Forward Plus. A engine fica em `~/GameDev/GodotEngine/current` (symlink para a versão em uso). Jogo em 3D com cartas arrastáveis pelo mouse. O núcleo de regras suporta N jogadores; a mesa ainda mostra só um (solo).
+Implementação digital de **The Lord of the Rings: The Card Game** (LCG cooperativo da Fantasy Flight) em **Godot 4.8**, Forward Plus. A engine fica em `~/GameDev/GodotEngine/current` (symlink para a versão em uso). Jogo em 3D com cartas arrastáveis pelo mouse. O núcleo de regras suporta N jogadores; a mesa mostra os outros jogadores menores, num canto, e joga em rede (ENet).
 
-Cena principal: `res://scenes/scenarios/scenario.tscn`.
+Cena principal: `res://scenes/scenarios/scenario.tscn` (solo). Partida em rede: `res://scenes/lobby/lobby.tscn` (`Godot --path . res://scenes/lobby/lobby.tscn`).
 
 **Plano de desenvolvimento em [PLAN.md](PLAN.md)**: milestones, critérios de pronto, princípios de arquitetura e bugs conhecidos. Consulte antes de começar um trabalho e marque os checkboxes ao concluir.
 
@@ -18,6 +18,7 @@ Versões em HTML em `docs/`:
 | `Debug` | `scenes/global/debug.tscn` | `draw_line` / `draw_sphere` via `ImmediateMesh`; liga a tela cheia, a menos que o jogo rode com `-- windowed` |
 | `Enums` | `scenes/global/enums.gd` | `Enums.TurnPhase` |
 | `CardDatabase` | `scenes/global/card_database.tscn` | Carrega todos os `.tres` de `assets/resources/cards/` no boot; busca por `card_by_name()` |
+| `Net` | `net/net_session.gd` | A partida em rede desta máquina (`NetSession`); sobrevive aos recarregamentos da cena. Fora de uma partida em rede, parado |
 
 ## Arquitetura
 
@@ -25,6 +26,7 @@ Duas camadas, com fronteira rígida:
 
 - **`core/` + `cards/`** — o núcleo de regras, testado, sem nós de cena. **Toda regra mora aqui**
 - **`scenes/`** — a apresentação: escuta os eventos do núcleo e anima; transforma clique e arraste em respostas a decisões. Não decide regra nenhuma
+- **`net/`** — a rede: leva respostas e saves entre máquinas. Também não decide regra
 
 ### Núcleo de regras: `core/` e `cards/`
 
@@ -39,6 +41,16 @@ Duas camadas, com fronteira rígida:
 - **Desfazer = replay com menos respostas** — `engine.undo_point(player)` e `phase_start_point(player)` dizem quantas respostas manter (pulando as que a mesa deu sozinha, `submit(..., auto = true)`); `engine.rewound(count)` reconstrói. `GameState.snapshot()` é o estado inteiro como dado canônico (`snapshot_hash()`). Scripts de carta são instâncias únicas compartilhadas por todas as partidas, então **não podem ter `var`**: memória de carta vai pro `CardState`/`GameState`. Os testes de `tests/core/test_undo.gd` quebram se uma carta violar isso ou sortear fora do `state.rng`
 - **Texto de carta** — um script por carta em `cards/scripts/<nome>.gd` (`CardScripts.file_name("Don't Leave the Path!")` → `dont_leave_the_path.gd`), estendendo `CardScript` e sobrescrevendo só os ganchos usados. Ganchos de carta de jogador (`can_play`, `play`, `attach_targets`, `get_actions`, `activate`, `responds_to`/`respond`, `after_enter_play`), de encontro e missão (`setup`, `when_revealed`, `shadow`, `can_travel`, `after_travel`, `after_engaged`, `when_attacks`, `after_attacks`, `on_defeated`) e de qualquer carta em jogo (`modify_stat`, `prevents`, `on_trigger`, `end_of_round`, `before_refresh`, `after_card_left_play`). Os ganchos `after_*` são do texto da própria carta. Pra reagir ao que acontece com outras, use **`engine.trigger(nome, contexto)`**: roda as reações obrigatórias (`on_trigger`) das cartas em jogo e depois oferece respostas (`responds_to`/`respond`) da mão e das cartas em jogo de cada jogador. Gatilhos: `damaged`, `defender_declared`, `destroyed`, `left_play`, `traveled`, `shadow_dealt`, `revealed`, `when_revealed`, `shadow` (lista e contexto em `GameEngine.trigger`). Se nenhuma carta responde, nada é perguntado. Toda carta do deck montado e do cenário tem script. Ajudantes compartilhados em `cards/attachments.gd` e `cards/encounter.gd`
 
+### Rede: `net/`
+
+Host autoritativo, clientes por replay. Só o engine do host decide: ele aceita cada resposta (da própria mesa ou de um cliente) e a manda a todos com o `snapshot_hash()` do estado. O cliente guarda uma **cópia** da partida, montada do save do host e levada adiante repetindo as respostas aceitas; o hash de cada resposta detecta dessincronização (log "Desync (rodada, fase): …") e o cliente pede o save de novo. Não passa evento pela rede: a mesa de cada máquina escuta o próprio engine.
+
+- **`NetHost`** / **`NetClient`** — o protocolo, sem sockets (mensagens saem por um `Callable` `send` e entram por `receive`), testado em memória por `tests/helpers/net_table.gd`. Mensagens: `hello`, `deck`, `ready`, `answer` (com `at`, o tamanho do histórico visto, pra recusar resposta atrasada), `undo` (`undo`/`phase`/`redo`), `resync`, `new_game`; o host manda `seats`, `game` (save + hash + rótulo), `answer`, `refused`, `note`
+- **Um save pra tudo**: começar, entrar atrasado, reconectar, desfazer/refazer (feitos no host, que reconstrói e manda a todos; o log diz quem), ressincronizar e jogo novo são a mesma mensagem `game`
+- **Assento é do nome**: quem cai tenta de novo sozinho a cada `retry_seconds`; quem reinicia o jogo e entra com o mesmo nome toma o assento, mesmo antes de a conexão velha expirar
+- **`NetSession`** (autoload `Net`) — o ENet (`ENetMultiplayerPeer`, porta padrão 7777) e duas RPCs (`_to_host`, `_to_client`). Nos testes, duas sessões vivem no mesmo processo, cada uma sob um nó com seu próprio `SceneMultiplayer` (`tree.set_multiplayer(api, caminho)`)
+- **Esconder** é da apresentação: mão e deck dos outros e cartas viradas não aparecem na mesa nem no log (`GameLog.describe(state, evento, viewer)`). A cópia do cliente tem a seed, então um cliente modificado poderia ver tudo; num jogo cooperativo entre amigos, aceito
+
 ### Dados: `scripts/resources/`
 
 Resources tipados, todos editáveis no inspetor:
@@ -50,13 +62,15 @@ Resources tipados, todos editáveis no inspetor:
 
 ### Cenas: `scenes/`
 
-**`scenarios/scenario.gd`** — raiz fina da apresentação: guarda o `GameEngine` (seed aleatória impressa no console, fixa pelo export `seed` ou por `-- seed=<n>`), os nós da cena e liga três ajudantes. Os pontos de entrada que cartas e ferramentas chamam (`on_card_clicked`, `answer`, `undo`, `redo`, `is_settled`, `audit_table`) só repassam.
+**`scenarios/scenario.gd`** — raiz fina da apresentação: guarda o `GameEngine` (seed aleatória impressa no console, fixa pelo export `seed` ou por `-- seed=<n>`; `-- players=<n>` senta mais jogadores, respondidos por quem chamar `answer`), os nós da cena e liga três ajudantes. Os pontos de entrada que cartas e ferramentas chamam (`on_card_clicked`, `answer`, `submit`, `undo`, `redo`, `new_game`, `is_settled`, `audit_table`) só repassam. `Scenario.local_player` (estático) é o jogador desta mesa: 0 sozinho, o assento numa partida em rede. Numa partida em rede (`Net.in_game`) o engine é o do `Net`: respostas, desfazer e jogo novo vão pelo `Net`, e quando ele troca o engine (`game_ready`) a cena recarrega e se monta do estado, como no desfazer.
 
 **`scenarios/table_view.gd`** (`TableView`) — enfileira os eventos e os aplica em `_process` no ritmo da animação: cada handler devolve quanto esperar antes do próximo (compra 0.2s, início de fase 0.4s, revelação 0.5s). O ritmo usa o `delta` acumulado, não o relógio, para funcionar com `--write-movie`. Onde cada carta aparece é decidido num lugar só, `spot()`, usado ao reproduzir eventos (`place`), ao remontar a mesa (`rebuild`) e ao auditar (`audit`). Zona ou visual novo entra ali, uma vez.
 
-**`scenarios/local_controller.gd`** (`LocalController`) — o **controlador local**: ao chegar em `decision_requested`, mostra o prompt e o botão (PASS/CONFIRM/NONE) na caixa de ação acima das fases (`ui.show_action`). `SELECT_CARDS` com todas as opções na mesa ou na mão se responde clicando nelas onde estão (`on_card_clicked`; na mão, `takes_click` faz o clique numa opção escolher em vez de arrastar); com opções que a mesa não mostra (deck, descarte, baralho de encontro) abre o picker de imagens. Escolha de uma carta só (`max_count` 1) é respondida no próprio clique, na mesa e no picker, sem CONFIRM (o botão só aparece como NONE, se não escolher nada for permitido): com o desfazer, a regra é pedir confirmação só quando a escolha é de várias cartas. `CHOOSE_OPTION` vira botões. Clicar numa carta com mais de uma ação pergunta qual. Soltar carta da mão na mesa (`on_card_dropped_to_play`) só envia a jogada se ela estiver nas opções legais. Janelas de ação sem nada além de passar são respondidas sozinhas. Cartas que respondem à decisão atual (na mesa, ou jogáveis da mão) ganham contorno na cor da decisão (`Card.set_selectable`); as escolhidas, ciano (`set_selected`). O contorno é só da decisão em curso e some com ela (`clear_prompt`). Estado permanente nunca usa contorno: carta comprometida na missão avança na fileira (`Card.set_committed`, `PlayArea.COMMIT_ADVANCE`), pra que uma escolha entre comprometidas (Théodred) ainda mostre o clique. Resposta recusada pelo engine aparece no log. ESC (no `Scenario`) salva o replay em `user://last_game.save` antes de sair.
+**`scenarios/local_controller.gd`** (`LocalController`) — o **controlador local**: decisão de outro jogador vira "Waiting for <nome>: …" na caixa de ação, sem botão. Ao chegar em `decision_requested` (só quando a mesa alcançou o engine, `TableView.show_current_decision`: em rede as respostas dos outros adiantam o engine enquanto a mesa ainda anima), mostra o prompt e o botão (PASS/CONFIRM/NONE) na caixa de ação acima das fases (`ui.show_action`). `SELECT_CARDS` com todas as opções na mesa ou na mão se responde clicando nelas onde estão (`on_card_clicked`; na mão, `takes_click` faz o clique numa opção escolher em vez de arrastar); com opções que a mesa não mostra (deck, descarte, baralho de encontro) abre o picker de imagens. Escolha de uma carta só (`max_count` 1) é respondida no próprio clique, na mesa e no picker, sem CONFIRM (o botão só aparece como NONE, se não escolher nada for permitido): com o desfazer, a regra é pedir confirmação só quando a escolha é de várias cartas. `CHOOSE_OPTION` vira botões. Clicar numa carta com mais de uma ação pergunta qual. Soltar carta da mão na mesa (`on_card_dropped_to_play`) só envia a jogada se ela estiver nas opções legais. Janelas de ação sem nada além de passar são respondidas sozinhas. Cartas que respondem à decisão atual (na mesa, ou jogáveis da mão) ganham contorno na cor da decisão (`Card.set_selectable`); as escolhidas, ciano (`set_selected`). O contorno é só da decisão em curso e some com ela (`clear_prompt`). Estado permanente nunca usa contorno: carta comprometida na missão avança na fileira (`Card.set_committed`, `PlayArea.COMMIT_ADVANCE`), pra que uma escolha entre comprometidas (Théodred) ainda mostre o clique. Resposta recusada pelo engine aparece no log. ESC (no `Scenario`) salva o replay em `user://last_game.save` antes de sair.
 
 **`scenarios/undo_history.gd`** (`UndoHistory`) — **desfazer/refazer** (`undo`, `undo_phase`, `redo`) guardam o save cortado em variáveis estáticas e recarregam a cena; a cena nova reconstrói o engine e a `TableView` monta a mesa direto do estado, sem animação (`rebuild`, com `Card.instant_moves`). Tudo o que a mesa mostra precisa passar pelo `spot()` e entrar no `audit()`, que compara os nós com o estado.
+
+Com mais de um jogador, heróis, aliados e inimigos engajados dos outros aparecem a `PARTNER_SCALE` no canto de cima à esquerda (`partner_rows`: fileira de personagens e, embaixo, a de engajados; recursos viram uma ficha com número, `Card.compact`, porque as moedas são corpos físicos de tamanho fixo); mão, deck e descarte deles só como contagem no `PlayersPanel` (sob as fases: nome, ameaça, mão, deck, estrela do primeiro jogador, quem decide, offline).
 
 Mapa de zonas do núcleo para nós: `DECK` → `Player/Deck`, `HAND` → leque, `PLAY_AREA` → `HeroesArea`/`AlliesArea` pelo tipo, `STAGING_AREA` → `StagingArea`, `ENGAGED` → `EngagedArea`, `ACTIVE_LOCATION` → `ActiveLocationArea`, `ATTACHED` → debaixo do hospedeiro, cada um aparecendo na diagonal, tanto acima quanto à direita do anterior, só o alto do título e uma fresta da borda (`Card.add_attachment`, `ATTACHMENT_OFFSET`); anexo e sombra são filhos do nó do hospedeiro, mas `_layout_under` desfaz o giro dele, então quando o hospedeiro exaure eles ficam em pé e no lugar, com a própria exaustão, `SHADOW` → debaixo do inimigo, deitada e aparecendo à direita, virada (`Card.add_shadow`), `QUEST` → `QuestsArea`, `ENCOUNTER_DECK` → `EncounterDeck`, descartes → pilhas criadas em código ao lado dos decks. Deck de missão, separadas, removidas e vitória ficam escondidas, com uma exceção: traição revelada e evento jogado ficam em `SET_ASIDE` enquanto resolvem, e a mesa os mostra ampliados (`RESOLVE_SCALE`) no `_resolve_spot`, à direita do painel central de prompt, segurando `RESOLVE_HOLD` antes de mandar pro descarte. Assim o jogador vê a carta enquanto decide uma resposta (A Test of Will). Passar o mouse numa pilha de descarte mostra a carta do topo.
 
@@ -133,6 +147,8 @@ M1 implementado: dá pra jogar *Passage Through Mirkwood* do setup à vitória o
 | Combat | sombras, ataques inimigos com ou sem defensor, ataques dos jogadores, dano e destruição |
 | Refresh | renovar, +1 de ameaça, passar o primeiro jogador |
 
+Rede (M2, no branch `claude/m2-rede-361d91`): lobby, host autoritativo, clientes por replay com hash, reconectar, desfazer em rede e mesa para mais de um jogador. Falta testar em duas máquinas de verdade (ver PLAN.md).
+
 Fim de jogo: vitória no último estágio (ou pelo texto de Don't Leave the Path!), derrota com ameaça 50 ou todos os heróis mortos, eliminação de jogador em partidas com mais de um.
 
 ## Convenções
@@ -146,7 +162,7 @@ Fim de jogo: vitória no último estágio (ou pelo texto de Don't Leave the Path
 ## Testes
 
 ```
-./tools/test.sh            # todos, mais 30 partidas do bot por deck e a auditoria da mesa (~12 s)
+./tools/test.sh            # todos, mais 30 partidas do bot por deck, a auditoria da mesa (solo, 2 jogadores, cliente em rede) e uma partida em 2 processos (~17 s)
 ./tools/test.sh quest      # só arquivos cujo caminho contém "quest" (sem bot nem auditoria)
 ```
 
@@ -170,10 +186,22 @@ Mais helpers da fixture: `advance_to_decision(kind)`, `pending_kind()`, `answer_
 
 Sai com código 1 se alguma partida tiver erro da engine, travar ou passar do limite de decisões. Rode depois de mexer em regras ou em scripts de carta.
 
+### Rede
+
+```
+~/GameDev/GodotEngine/current/Contents/MacOS/Godot --headless --path . -s tools/net_games.gd -- host port=7777 seed=4
+~/GameDev/GodotEngine/current/Contents/MacOS/Godot --headless --path . -s tools/net_games.gd -- join=127.0.0.1:7777 crash_at=80   # cai depois de 80 respostas
+~/GameDev/GodotEngine/current/Contents/MacOS/Godot --headless --path . -s tools/net_games.gd -- join=127.0.0.1:7777               # volta e termina
+```
+
+Cada lado joga com o bot, sem mesa, e imprime o fim e o hash do estado final: as duas linhas têm que bater. Duas janelas na mesma máquina, pelo lobby: `-- windowed name=Ana host start` numa e `-- windowed name=Bia join=127.0.0.1 ready` na outra (as duas janelas dividem o `user://`, e com ele o nome salvo pelo lobby: por isso o `name=`).
+
 ### Auditoria da mesa
 
 ```
 ~/GameDev/GodotEngine/current/Contents/MacOS/Godot --headless --path . --fixed-fps 30 -s tools/table_audit.gd -- 500 0.3   # decisões, aleatoriedade do bot
+~/GameDev/GodotEngine/current/Contents/MacOS/Godot --headless --path . --fixed-fps 30 -s tools/table_audit.gd -- 200 0.3 players=2     # dois jogadores na mesma mesa
+~/GameDev/GodotEngine/current/Contents/MacOS/Godot --headless --path . --fixed-fps 30 -s tools/table_audit.gd -- 200 0.3 net=client    # a mesa é de um cliente em rede (ou net=host)
 ```
 
 Joga na cena de verdade, headless, com o bot respondendo por `scenario.answer`, e desfaz, volta a fase e refaz no meio. Depois de cada lote de eventos confere a mesa contra o estado (`scenario.audit_table()`) e sai com 1 se divergir ou se a engine der erro. Rode depois de mexer em como a mesa mostra algo.

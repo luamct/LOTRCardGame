@@ -132,18 +132,18 @@ html{scroll-padding-top:72px}
 
 <rect x="700" y="436" width="460" height="52" rx="10" fill="none" stroke="#8f7aa8" stroke-dasharray="4 4"/>
 <text x="720" y="460" fill="#fff" font-weight="600">Outros controladores</text>
-<text x="720" y="478">testes: ScriptedPlayer via GameFixture · depois: bot, rede (M2)</text>
+<text x="720" y="478">ScriptedPlayer (testes) · BotPlayer · rede: NetHost / NetClient</text>
 <path d="M700 462 C 640 462, 640 140, 692 130" fill="none" stroke="#8f7aa8" stroke-dasharray="4 4" marker-end="url(#a)"/>
 <text x="630" y="300" font-size="12" text-anchor="end" fill="#8f7aa8">também submit()</text>
 </g>
 </svg>
 </div>
-<figcaption>Os dois canais. A seta rosa é o único jeito de a mesa mudar o jogo; a branca é o único jeito de ela saber o que mudou. Testes, e no futuro o bot e o jogador remoto, usam o mesmo <code>submit()</code>.</figcaption>
+<figcaption>Os dois canais. A seta rosa é o único jeito de a mesa mudar o jogo; a branca é o único jeito de ela saber o que mudou. Testes, o bot e o jogador remoto usam o mesmo <code>submit()</code>; numa partida em rede a mesa manda a resposta pelo <code>Net</code>, e ela só entra no engine quando o host a aceita.</figcaption>
 </figure>
 </div></header>
 
 <nav class="scroll" aria-label="Seções">
-<a href="#pastas">Onde fica cada coisa</a><a href="#rodada">Uma rodada</a><a href="#jogada">Caminho de uma jogada</a><a href="#eventos">Eventos</a><a href="#decisoes">Decisões</a><a href="#zonas">Zonas na mesa</a><a href="#cartas">Texto de carta</a><a href="#dados">Dados das cartas</a><a href="#testes">Testes, replay e desfazer</a><a href="#mexer">Onde mexer</a>
+<a href="#pastas">Onde fica cada coisa</a><a href="#rodada">Uma rodada</a><a href="#jogada">Caminho de uma jogada</a><a href="#eventos">Eventos</a><a href="#decisoes">Decisões</a><a href="#zonas">Zonas na mesa</a><a href="#cartas">Texto de carta</a><a href="#dados">Dados das cartas</a><a href="#testes">Testes, replay e desfazer</a><a href="#rede">Rede</a><a href="#mexer">Onde mexer</a>
 </nav>
 
 <section class="band" id="pastas"><div class="wrap">
@@ -158,12 +158,14 @@ html{scroll-padding-top:72px}
 <tr><td><code>cards/</code></td><td>Texto de carta como código, um script por carta, mais ajudantes compartilhados</td><td><code>card_script.gd</code>, <code>card_scripts.gd</code>, <code>attachments.gd</code>, <code>encounter.gd</code>, <code>scripts/*.gd</code> (48)</td></tr>
 <tr><td><code>scenes/</code></td><td>A mesa 3D: só mostra estado e coleta input</td><td><code>scenarios/scenario.gd</code>, <code>table_view.gd</code>, <code>local_controller.gd</code>, <code>undo_history.gd</code>, <code>card/card.gd</code>, <code>player/player.gd</code>, <code>scenarios/play_area.gd</code>, <code>deck/deck.gd</code></td></tr>
 <tr><td><code>scenes/global/</code></td><td>Autoloads</td><td><code>card_database.gd</code> (carrega as cartas), <code>enums.gd</code>, <code>debug.gd</code></td></tr>
+<tr><td><code>scenes/lobby/</code></td><td>Antes da partida em rede: hospedar, entrar por IP:porta, deck, pronto</td><td><code>lobby.tscn</code>, <code>lobby.gd</code></td></tr>
+<tr><td><code>net/</code></td><td>A partida em rede: o protocolo, sem sockets, e o nó que o leva pelo ENet (autoload <code>Net</code>)</td><td><code>net_host.gd</code>, <code>net_client.gd</code>, <code>net_session.gd</code></td></tr>
 <tr><td><code>scripts/resources/</code></td><td>Tipos de dado editáveis no inspetor</td><td><code>card_data.gd</code>, <code>quest_card_data.gd</code>, <code>decklist.gd</code>, <code>scenario_data.gd</code></td></tr>
 <tr><td><code>assets/resources/</code></td><td>Os dados em si: cartas geradas, decks, cenário</td><td><code>cards/Revised Core Set/*.tres</code>, <code>decks/decklist_1.tres</code>, <code>scenarios/Passage Through Mirkwood.tres</code></td></tr>
 <tr><td><code>assets/database/</code></td><td>Fontes brutas: JSON scrapeado e extras curados</td><td><code>jsons/Revised Core Set.json</code>, <code>jsons/Revised Core Set - extras.json</code></td></tr>
 <tr><td><code>assets/cards/</code></td><td>Artes das cartas em WebP (os originais em alta ficam fora do git)</td><td><code>Revised Core Set/&lt;id&gt;.webp</code>, <code>player_back.webp</code>, <code>encounter_back.webp</code></td></tr>
-<tr><td><code>tests/</code></td><td>Runner headless e testes</td><td><code>runner.gd</code>, <code>test_case.gd</code>, <code>helpers/game_fixture.gd</code>, <code>core/</code>, <code>cards/</code>, <code>data/</code></td></tr>
-<tr><td><code>tools/</code></td><td>Scripts de linha de comando</td><td><code>test.sh</code>, <code>bot_games.gd</code>, <code>generate_cards.gd</code>, <code>build_plan_html.py</code></td></tr>
+<tr><td><code>tests/</code></td><td>Runner headless e testes</td><td><code>runner.gd</code>, <code>test_case.gd</code>, <code>helpers/game_fixture.gd</code>, <code>helpers/net_table.gd</code>, <code>core/</code>, <code>cards/</code>, <code>data/</code>, <code>net/</code></td></tr>
+<tr><td><code>tools/</code></td><td>Scripts de linha de comando</td><td><code>test.sh</code>, <code>bot_games.gd</code>, <code>table_audit.gd</code>, <code>net_games.gd</code>, <code>generate_cards.gd</code>, <code>build_plan_html.py</code></td></tr>
 <tr><td><code>rules/</code>, <code>docs/</code></td><td>Regras do jogo e estas páginas</td><td><code>RULES.md</code>, <code>LOTR Rules.pdf</code>, <code>plano.html</code>, <code>arquitetura.html</code></td></tr>
 </tbody></table></div>
 </div></section>
@@ -276,15 +278,15 @@ html{scroll-padding-top:72px}
 <div class="scroll"><table class="stack">
 <thead><tr><th>Zona (<code>GameState.Zone</code>)</th><th>Nó na cena</th></tr></thead>
 <tbody>
-<tr><td><code>DECK</code></td><td><code>Player/Deck</code>: só a contagem, sem nó por carta</td></tr>
-<tr><td><code>HAND</code></td><td>Leque em <code>Player/View/CardsContainer</code></td></tr>
-<tr><td><code>PLAY_AREA</code></td><td><code>HeroesArea</code> ou <code>AlliesArea</code>, pelo tipo</td></tr>
+<tr><td><code>DECK</code></td><td><code>Player/Deck</code>: só a contagem, sem nó por carta. O deck dos outros jogadores não tem pilha: a contagem fica no painel de jogadores</td></tr>
+<tr><td><code>HAND</code></td><td>Leque em <code>Player/View/CardsContainer</code>; a mão dos outros fica escondida (só a contagem)</td></tr>
+<tr><td><code>PLAY_AREA</code></td><td><code>HeroesArea</code> ou <code>AlliesArea</code>, pelo tipo; dos outros, a fileira de cima do canto <code>Partner&lt;n&gt;</code>, menor</td></tr>
 <tr><td><code>DISCARD</code></td><td>Pilha criada ao lado do deck</td></tr>
 <tr><td><code>ENCOUNTER_DECK</code></td><td><code>EncounterDeck</code>: só a contagem, sem nó por carta</td></tr>
 <tr><td><code>ENCOUNTER_DISCARD</code></td><td>Pilha criada ao lado do deck de encontro</td></tr>
 <tr><td><code>STAGING_AREA</code></td><td><code>StagingArea</code></td></tr>
 <tr><td><code>QUEST</code> / <code>QUEST_DECK</code></td><td><code>QuestsArea</code>, visível / escondida</td></tr>
-<tr><td><code>ENGAGED</code></td><td><code>EngagedArea</code>, só do jogador local</td></tr>
+<tr><td><code>ENGAGED</code></td><td><code>EngagedArea</code>; dos outros, a fileira de baixo do canto <code>Partner&lt;n&gt;</code></td></tr>
 <tr><td><code>ACTIVE_LOCATION</code></td><td><code>ActiveLocationArea</code>, à esquerda da staging</td></tr>
 <tr><td><code>ATTACHED</code></td><td>Debaixo do hospedeiro, aparecendo em cima</td></tr>
 <tr><td><code>SHADOW</code></td><td>Debaixo do inimigo, aparecendo embaixo, virada até ser revelada</td></tr>
@@ -365,7 +367,7 @@ func activate(engine: GameEngine, card: CardState, _action: String) -&gt; void:
 <div class="cols">
 <div>
 <h3>Rodar</h3>
-<pre><code>./tools/test.sh          # todos + bot com cada deck + auditoria da mesa
+<pre><code>./tools/test.sh          # todos + bot com cada deck + auditoria da mesa (solo, 2 jogadores, rede) + 2 processos em rede
 ./tools/test.sh quest    # filtra pelo caminho (só os testes)</code></pre>
 <p>Cada <code>tests/**/test_*.gd</code> estende <code>TestCase</code>; cada método <code>test_*</code> é um teste. Um teste falha por assert ou por qualquer erro da engine durante ele. <code>GameFixture.solo()</code> monta uma partida com seed fixa e <code>advance_to_phase()</code> / <code>advance_to_decision()</code> avançam respondendo com <code>ScriptedPlayer</code>. Para montar uma situação: <code>put_encounter()</code>, <code>stack_encounter()</code>, <code>setup_attack()</code>, <code>quiet_encounter_deck()</code>.</p>
 <h3>Bot contra o jogo</h3>
@@ -381,6 +383,33 @@ Godot --headless --path . -s tools/bot_games.gd -- 1 7 0.0 log    # transcriçã
 <p><code>engine.undo_point(player)</code> diz quantas respostas manter pra voltar à última decisão do jogador, pulando as que a mesa deu sozinha (<code>submit(..., auto = true)</code>, gravadas com <code>"auto"</code> no histórico). <code>phase_start_point(player)</code> usa <code>engine.phase_marks</code>, gravadas em cada início de fase. <code>engine.rewound(count)</code> devolve a partida reconstruída.</p>
 <p>A mesa guarda o save cortado numa variável estática e recarrega a cena; a cena nova reconstrói o engine e se monta do estado (<code>TableView.rebuild</code>), sem animação. Refazer guarda o histórico de antes de desfazer enquanto a partida repetir as mesmas respostas.</p>
 <p>Três coisas protegem isso: <code>GameState.snapshot()</code> e o teste de equivalência (cortes aleatórios em partidas do bot reconstroem o mesmo estado), os testes de guarda (script de carta sem <code>var</code>, aleatoriedade só por <code>state.rng</code>) e <code>tools/table_audit.gd</code>, que joga na mesa de verdade, desfazendo no meio, e compara os nós com o estado.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="rede"><div class="wrap">
+<h2>Rede: host autoritativo, clientes por replay</h2>
+<div class="cols">
+<div>
+<h3>Quem faz o quê</h3>
+<p>Só o host decide: o engine dele é a partida. Ele senta os jogadores no lobby, começa o jogo e aceita cada resposta, da própria mesa ou de um cliente (<code>NetHost.submit</code> / <code>receive</code>). Toda resposta aceita vai a todos os clientes com o <code>snapshot_hash()</code> do estado em que deu.</p>
+<p>O cliente guarda uma <strong>cópia</strong> da partida (<code>NetClient</code>): montada do save do host (seed, decks e respostas) quando o jogo começa, e levada adiante repetindo cada resposta que o host manda. O engine é determinístico, então a cópia é a mesma partida; o hash prova. A resposta do jogador local vai ao host e só entra na cópia quando volta.</p>
+<p>A mesa do cliente é a mesma de sempre: escuta os eventos da cópia. Por isso não passa evento nenhum pela rede, só respostas e saves.</p>
+<h3>Mensagens</h3>
+<table class="stack"><tbody>
+<tr><td>cliente → host</td><td><code>hello</code> (nome, deck), <code>deck</code>, <code>ready</code>, <code>answer</code> (com <code>at</code>, o tamanho do histórico que o cliente via), <code>undo</code> (<code>undo</code> / <code>phase</code> / <code>redo</code>), <code>resync</code>, <code>new_game</code></td></tr>
+<tr><td>host → cliente</td><td><code>seats</code>, <code>game</code> (save + hash + rótulo), <code>answer</code> (índice, resposta, hash), <code>refused</code>, <code>note</code></td></tr>
+</tbody></table>
+</div>
+<div>
+<h3>Um save serve pra tudo</h3>
+<p>Começar, entrar atrasado, reconectar, desfazer, refazer, ressincronizar e jogo novo são a mesma mensagem <code>game</code>: o cliente reconstrói o engine com <code>GameEngine.from_save()</code> e a cena recarrega e se monta do estado (<code>TableView.rebuild</code>), como no desfazer solo. O log diz quem desfez.</p>
+<h3>Reconectar</h3>
+<p>O assento é do nome. Quem cai continua vendo a mesa e tenta de novo a cada 2 s; quem reinicia o jogo e entra com o mesmo nome toma o assento, mesmo antes de a conexão velha expirar.</p>
+<h3>Dessincronização</h3>
+<p>Se o hash depois de uma resposta não bate, ou a resposta é recusada na cópia, o cliente escreve no log <em>Desync (rodada, fase): …</em> e pede o save ao host. Se nem o save reconstruído bate, são versões diferentes do jogo, e o log diz isso.</p>
+<h3>O que fica escondido</h3>
+<p>A mão e o deck dos outros, e as cartas viradas, aparecem sem identidade na mesa e no log (<code>GameLog.describe(..., viewer)</code>). A cópia do cliente tem a seed, então um cliente modificado poderia ver tudo: num jogo cooperativo entre amigos, aceito.</p>
 </div>
 </div>
 </div></section>

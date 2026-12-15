@@ -13,7 +13,7 @@ Referências: [CLAUDE.md](CLAUDE.md) (arquitetura atual e convenções) e [rules
 | **M0** ✅ | Reestruturação | O jogo faz o mesmo que hoje, mas sobre um núcleo de regras separado da apresentação e coberto por testes |
 | **M1** 🟡 | Mecânicas básicas | Dá para jogar *Passage Through Mirkwood* solo do setup até vitória ou derrota, com baralhos restritos às cartas implementadas |
 | **Desfazer** | Voltar atrás | Ctrl+Z desfaz a última decisão e "início da fase" volta a fase, com a mesa remontada do estado; nenhuma carta precisa de código próprio pra isso |
-| **M2** | Multiplayer online | Duas pessoas em máquinas diferentes terminam o cenário juntas |
+| **M2** 🟡 | Multiplayer online | Duas pessoas em máquinas diferentes terminam o cenário juntas |
 | **M3** | Feature complete | Cenário 1 e todas as cartas de jogador do core set funcionando fielmente às regras |
 | **M4** | Polimento | Jogo apresentável: UX clara, animações, som, menus, builds para distribuir |
 
@@ -23,13 +23,14 @@ Referências: [CLAUDE.md](CLAUDE.md) (arquitetura atual e convenções) e [rules
 
 ## Estado atual (dezembro de 2026)
 
-M0 concluído; M1 implementado e esperando uma partida de verdade com o mouse para fechar; [Desfazer](#desfazer) pronto; M2 (rede, com ENet) em andamento num branch próprio. O que existe:
+M0 concluído; M1 implementado e esperando uma partida de verdade com o mouse para fechar; [Desfazer](#desfazer) pronto; M2 (rede, com ENet) implementado num branch próprio e esperando uma partida em duas máquinas. O que existe:
 
 - **Núcleo de regras** em `core/`, testado headless (`./tools/test.sh`: 148 testes, 30 partidas do bot por deck e a auditoria da mesa, ~12 s): as 7 fases completas, mulligan, viagem e local ativo, engajamento, sombras, combate, dano e morte, os 3 estágios da missão (com o 3A/3B aleatório), vitória, derrota e eliminação, gatilhos e respostas genéricos (`engine.trigger`), regras para N jogadores. Replay por seed + respostas, que também é o desfazer
 - **Todas as cartas do deck montado e do cenário têm script** (48 arquivos em `cards/scripts/`). Cartas sem script ficam fora dos baralhos automaticamente
 - **Bot** (`core/decisions/bot_player.gd`) e `tools/bot_games.gd`: 1000 partidas headless sem nenhum problema, ~14 ms cada
 - **Apresentação** em `scenes/`, só consumindo eventos e dividida em `TableView` (eventos e onde cada carta aparece), `LocalController` (decisões e input) e `UndoHistory`: mesa 3D, mão em leque com foco por coluna, arrastar para jogar, inimigos engajados, local ativo, anexos e sombras debaixo das cartas, fichas físicas de recurso, dano e progresso, atributos modificados repintados na carta, caixa de ação colorida pelo tipo de decisão, escolhas feitas clicando onde as cartas estão, animações de voo, hover e virada, log e tela de fim de jogo
 - **Dados completos** para as 122 cartas, gerados por `tools/generate_cards.gd`
+- **Rede** (branch `claude/m2-rede-361d91`): lobby, host autoritativo com clientes que repetem as respostas aceitas, hash de estado a cada resposta, reconectar, desfazer em rede, e a mesa mostrando os outros jogadores num canto. Ver [M2](#m2-multiplayer-online)
 
 ### Bugs conhecidos
 
@@ -215,7 +216,7 @@ O ciclo de trabalho com LLM depende de verificar sozinho que algo funciona:
 
 - **O bot perde ~89% das partidas.** Ele guarda defensores e usa aliados como escudo, mas quem defende fica exausto e não sobra ninguém pra atacar: os inimigos se acumulam. Para caçar crash isso não importa; para medir dificuldade, sim
 - **Janelas de ação param sempre que há algo a ativar** (Beravor fica disponível em quase toda janela). Se incomodar, dá para passar sozinho fora do Planning
-- Wandering Took precisa de outro jogador: em solo a ação nunca aparece
+- Wandering Took precisa de outro jogador: em solo a ação nunca aparece (em rede, aparece)
 - O tabuleiro foi pensado para menos zonas: com muitos aliados ou inimigos as fileiras se apertam, e a mesa ainda mostra um jogador só
 
 ---
@@ -306,13 +307,29 @@ A alternativa, *lockstep* (todos rodam o engine e trocam só comandos), usa meno
 
 ### Tarefas
 
-- [ ] Transporte: `ENetMultiplayerPeer` direto (decidido, ver [decisões tomadas](#tomadas))
-- [ ] Lobby: criar partida, entrar, escolher deck, pronto
-- [ ] Controlador remoto e filtragem de eventos por jogador. Além das mãos, cartas viradas (`CardState.face_down`, hoje só as sombras) chegam ao cliente sem identidade até serem reveladas. No jogo local a mesa já esconde a frente delas: verso do tipo certo e sem ampliação no hover
-- [ ] UI multijogador: áreas de jogo dos outros, ameaça de cada um, de quem é a vez de decidir, primeiro jogador
-- [ ] Entrar e reconectar por replay: o host manda o save (seed + respostas) e o cliente reconstrói a partida e a mesa, como no [Desfazer](#desfazer). Um snapshot do `GameState` não basta: a fila de tarefas do engine (o que vem depois da decisão aberta) é código, não dado
-- [ ] Hash de estado para detectar dessincronização (`GameState.snapshot()`, do Desfazer)
-- [ ] Testes: dois engines conectados localmente, jogados por bots
+- [x] Transporte: `ENetMultiplayerPeer` direto (decidido, ver [decisões tomadas](#tomadas)) — `net/net_session.gd`, autoload `Net`
+- [x] Lobby: criar partida, entrar, escolher deck, pronto — `scenes/lobby/lobby.tscn`, com atalhos de linha de comando (`name=`, `host`, `join=`, `ready`, `start`)
+- [x] Controlador remoto e filtragem por jogador — a resposta da mesa vai ao host pelo `Net` e só entra no engine quando volta aceita. Esconder ficou na apresentação (ver "Como ficou", abaixo): a mão e o deck dos outros e as cartas viradas não aparecem na mesa nem no log
+- [x] UI multijogador: áreas de jogo dos outros (canto de cima à esquerda, menores), ameaça de cada um, de quem é a vez de decidir ("Waiting for…" e o painel de jogadores), primeiro jogador (estrela no painel e linha no log)
+- [x] Entrar e reconectar por replay: o host manda o save (seed + respostas) e o cliente reconstrói a partida e a mesa, como no [Desfazer](#desfazer). O assento é do nome: quem cai tenta de novo sozinho; quem reinicia o jogo volta ao assento
+- [x] Hash de estado para detectar dessincronização (`GameState.snapshot()`, do Desfazer): a cada resposta; o cliente que diverge diz no log e pede o save
+- [x] Desfazer em rede: pedido ao host, que reconstrói e manda a todos; o log diz quem desfez
+- [x] Testes: dois engines conectados localmente, jogados por bots — em memória (`tests/net/test_net_game.gd`), por ENet no mesmo processo (`tests/net/test_enet.gd`), a mesa de um cliente auditada (`table_audit.gd net=client`) e dois processos com o cliente caindo e voltando (`tools/net_games.gd`), tudo no `./tools/test.sh`
+- [ ] **Jogar uma partida em duas máquinas de verdade**, com o mouse, até vitória ou derrota (Tailscale/ZeroTier ou porta redirecionada)
+
+### Como ficou
+
+- **Clientes por replay, não por eventos.** O cliente guarda uma cópia da partida, montada do save do host e levada adiante repetindo cada resposta aceita; o hash que vem com cada resposta prova que a cópia é a mesma partida. Não passa evento pela rede: a mesa de cada máquina escuta o próprio engine, então tudo o que a mesa solo faz vale em rede sem código novo. A alternativa (o host filtra e manda eventos, o cliente sem engine) pediria uma segunda forma de montar o estado e de calcular atributos na mesa do cliente
+- **Consequência: esconder é da apresentação.** A cópia tem a seed, então um cliente modificado poderia ver a mão dos outros. Num jogo cooperativo entre amigos, aceito. Se um dia importar, o caminho é o host mandar estado filtrado (e trocar os ids das cartas escondidas, que hoje seguem a ordem da decklist)
+- **Um save serve pra tudo**: começar, entrar atrasado, reconectar, desfazer, refazer, ressincronizar e jogo novo são a mesma mensagem, e a cena recarrega e se monta do estado como no desfazer solo
+- **Até 4 jogadores** no protocolo e na mesa (o canto dos parceiros se divide), mas só 2 foram testados a fundo
+
+### Limitações conhecidas do M2
+
+- As cartas dos outros jogadores são pequenas: dá pra ler passando o mouse. O descarte deles não aparece na mesa
+- Sem chat; sem confirmação dos outros pra desfazer (qualquer um desfaz, e o log diz quem)
+- O host que sai encerra a partida: os clientes ficam tentando reconectar. Não há troca de host
+- Conexão que cai sem aviso só é notada quando o ENet desiste (dezenas de segundos), a não ser que o jogador volte antes
 
 ### Por que rede antes do M3
 
