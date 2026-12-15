@@ -69,10 +69,15 @@ func _restore(save: Dictionary):
 	engine.event_emitted.connect(view.enqueue)
 	controller.show_decision(engine.pending)
 
-func _input(_event):
-	if Input.is_key_pressed(KEY_ESCAPE):
+# ESC quits, saving the replay; while a pile is shown it only closes the pile (the UI does)
+func _input(event):
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and not ScenarioUI.viewing_pile:
 		_save_game()
 		get_tree().quit()
+
+func on_pile_clicked(card: Card):
+	view.show_pile_of(card)
 
 func _save_game():
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)

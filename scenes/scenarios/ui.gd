@@ -84,6 +84,7 @@ func _ready():
 	_build_action_banner()
 	_build_prompt()
 	_build_picker()
+	_build_pile_viewer()
 	_build_game_over()
 
 # The highlight follows the label, which only has its place once the containers are
@@ -425,6 +426,11 @@ func _unhandled_key_input(event: InputEvent):
 	# Undo and New game reload the scene, which takes this node out of the tree
 	var viewport := get_viewport()
 	var number := _number_of(key.keycode)
+	if pile_viewer.visible:
+		if key.keycode in [KEY_ESCAPE, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+			hide_pile()
+		viewport.set_input_as_handled()
+		return
 	if key.keycode == KEY_Z and key.is_command_or_control_pressed():
 		if key.shift_pressed:
 			redo_requested.emit()
@@ -510,6 +516,116 @@ func _build_picker():
 	picker_confirm.pressed.connect(_on_picker_confirm)
 	box.add_child(picker_confirm)
 	picker_panel.visible = false
+
+# ---------------------------------------------------------------- Pile viewer
+
+# Clicking a discard pile lays its cards out over the dimmed table, newest first, as
+# digital card games show a graveyard. A click off the cards, ESC or the X closes it.
+# While it is open the table under it takes no mouse or keys
+static var viewing_pile := false
+var pile_viewer: Control
+var _pile_title: Label
+var _pile_row: HBoxContainer
+var _pile_scroll: ScrollContainer
+const PILE_CARD_SIZE := Vector2(180, 252)
+const PILE_HOVER_SCALE := 1.12
+
+func show_pile(title: String, textures: Array) -> void:
+	for child in _pile_row.get_children():
+		_pile_row.remove_child(child)
+		child.queue_free()
+	for texture: Texture2D in textures:
+		_pile_row.add_child(_pile_card(texture))
+	_pile_title.text = "%s  (%d)" % [title, textures.size()]
+	_pile_scroll.scroll_horizontal = 0
+	pile_viewer.visible = true
+	viewing_pile = true
+
+func hide_pile() -> void:
+	pile_viewer.visible = false
+	viewing_pile = false
+
+func _pile_card(texture: Texture2D) -> TextureRect:
+	var rect := TextureRect.new()
+	rect.texture = texture
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.custom_minimum_size = PILE_CARD_SIZE
+	# Wheel events go on to the scroll; a click on a card is kept from closing the view
+	rect.mouse_filter = Control.MOUSE_FILTER_PASS
+	rect.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			rect.accept_event())
+	rect.mouse_entered.connect(func(): _lift_pile_card(rect, true))
+	rect.mouse_exited.connect(func(): _lift_pile_card(rect, false))
+	return rect
+
+func _lift_pile_card(rect: TextureRect, on: bool):
+	rect.pivot_offset = rect.size * 0.5
+	rect.z_index = 1 if on else 0
+	rect.create_tween().tween_property(rect, "scale", Vector2.ONE * (PILE_HOVER_SCALE if on else 1.0), 0.1) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+func _close_on_click(event: InputEvent):
+	var button := event as InputEventMouseButton
+	if button != null and button.pressed and button.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		hide_pile()
+
+func _build_pile_viewer():
+	# Static, so a pile left open by an undo (which reloads the scene) must not block the new one
+	viewing_pile = false
+	pile_viewer = Control.new()
+	pile_viewer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(pile_viewer)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.72)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.gui_input.connect(_close_on_click)
+	pile_viewer.add_child(dim)
+	var box := VBoxContainer.new()
+	box.set_anchors_and_offsets_preset(Control.PRESET_HCENTER_WIDE)
+	box.anchor_top = 0.5
+	box.anchor_bottom = 0.5
+	box.offset_left = 40
+	box.offset_right = -40
+	box.offset_top = -PILE_CARD_SIZE.y * 0.5 - 70
+	box.offset_bottom = PILE_CARD_SIZE.y * 0.5 + 50
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 6)
+	pile_viewer.add_child(box)
+	var header := HBoxContainer.new()
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(header)
+	_pile_title = Label.new()
+	_pile_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pile_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pile_title.add_theme_font_override("font", ACTION_FONT)
+	_pile_title.add_theme_font_size_override("font_size", 22)
+	header.add_child(_pile_title)
+	var close := Button.new()
+	close.text = "✕"
+	close.focus_mode = Control.FOCUS_NONE
+	close.custom_minimum_size = Vector2(36, 36)
+	close.pressed.connect(hide_pile)
+	header.add_child(close)
+	_pile_scroll = ScrollContainer.new()
+	_pile_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_pile_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_pile_scroll.gui_input.connect(_close_on_click)
+	box.add_child(_pile_scroll)
+	# Room around the row, so a card lifted by the hover isn't clipped
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.mouse_filter = Control.MOUSE_FILTER_PASS
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 24)
+	_pile_scroll.add_child(margin)
+	_pile_row = HBoxContainer.new()
+	_pile_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_pile_row.mouse_filter = Control.MOUSE_FILTER_PASS
+	_pile_row.add_theme_constant_override("separation", 14)
+	margin.add_child(_pile_row)
+	pile_viewer.visible = false
 
 func _build_game_over():
 	game_over_panel = _panel(Control.PRESET_CENTER)

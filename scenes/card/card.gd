@@ -308,7 +308,14 @@ func get_3d_mouse_position(screen_position: Vector2) -> Vector3:
 	return result.get("position", Vector3.ZERO)
 
 func _input(event: InputEvent):
+	if ScenarioUI.viewing_pile:
+		return
 	if not is_mouse_hovering or not (event is InputEventMouseMotion or event is InputEventMouseButton):
+		return
+
+	if zone == Zone.DISCARD:
+		if event.is_action_pressed("left_click"):
+			scenario.on_pile_clicked(self)
 		return
 
 	if zone == Zone.BATTLEFIELD:

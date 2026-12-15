@@ -355,6 +355,20 @@ func _show_peek(card_id: int) -> float:
 	scenario.encounter_deck.show_top(_peeked)
 	return _hold_up(_peeked)
 
+# The pile the clicked card lies in, laid out by the UI from the state: index 0, the top,
+# comes first
+func show_pile_of(card: Card):
+	var card_state := engine.state.card(card.card_id)
+	var title := "Encounter discard pile" if card_state.zone == GameState.Zone.ENCOUNTER_DISCARD else "Your discard pile"
+	var ids: Array = engine.state.zone(card_state.zone, card_state.controller) if card_state.zone == GameState.Zone.DISCARD else engine.state.zone(card_state.zone)
+	var textures := []
+	for card_id: int in ids:
+		textures.append(Card.get_card_art_texture(engine.state.card(card_id).definition))
+	if card.state == Card.State.HIGHLIGHT:
+		card.leave_highlight()
+		card.state = Card.State.REST
+	ui.show_pile(title, textures)
+
 func release_peek():
 	if _peeked != null and is_instance_valid(_peeked):
 		scenario.encounter_deck.hide_top(_peeked)
