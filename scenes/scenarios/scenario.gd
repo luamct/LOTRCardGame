@@ -53,6 +53,7 @@ func _ready():
 	ui.new_game_requested.connect(new_game)
 	ui.full_control_toggled.connect(controller.toggle_full_control)
 	ui.pass_phase_requested.connect(controller.pass_phase)
+	ui.seat_tab_pressed.connect(func(direction: int): view.table_camera.step(direction))
 	ui.show_full_control(LocalController.full_control)
 
 	if Net.in_game:
@@ -127,10 +128,12 @@ func _join_network():
 	net.connection_changed.connect(func(_on: bool): view.refresh_players())
 
 func _add_players_panel():
+	view.build_seats()
 	GameLog.player_names = player_names() if net != null else []
 	if engine.state.players.size() > 1:
 		view.players_panel = PlayersPanel.new()
 		ui.add_child(view.players_panel)
+		view.players_panel.player_clicked.connect(view.table_camera.go_to)
 		player.ui_threat.get_parent().get_parent().get_parent().visible = false
 
 func player_names() -> Array:

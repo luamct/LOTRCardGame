@@ -10,6 +10,8 @@ signal new_game_requested
 signal full_control_toggled
 # Shift+Space: pass every chance to act until the phase ends
 signal pass_phase_requested
+# A tab at the screen's edge: -1 the board on the left, 1 on the right
+signal seat_tab_pressed(direction: int)
 
 # 2D overlay of the scenario: phase list, the action banner (with the questing totals),
 # the game log, and the panels for decisions that are not answered by clicking
@@ -57,6 +59,8 @@ var action_tag: Label
 var action_label: Label
 var action_button: Button
 var full_control_label: Label
+var seat_tabs: Array[Button] = []
+var view_caption: Label
 var _modifier_alone := false
 # Quest power against the threat in the staging area, in the banner during the quest phase
 var quest_totals: RichTextLabel
@@ -93,6 +97,7 @@ func _ready():
 	_build_picker()
 	_build_pile_viewer()
 	_build_game_over()
+	_build_seat_tabs()
 
 # The highlight follows the label, which only has its place once the containers are
 # laid out: right after the scene loads (undo rebuilds it) it is placed again on the
@@ -186,6 +191,49 @@ func show_hint(text: String):
 func restore_prompt(prompt: String):
 	action_label.text = prompt
 	action_label.add_theme_color_override("font_color", Color.WHITE)
+
+# ---------------------------------------------------------------- Boards
+
+# One tab at each top corner of the screen for the boards beside the one in view, and
+# a line between them saying whose board is shown
+func _build_seat_tabs():
+	for direction in [-1, 1]:
+		var tab := Button.new()
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.add_theme_font_override("font", ACTION_FONT)
+		tab.add_theme_font_size_override("font_size", 15)
+		tab.pressed.connect(func(): seat_tab_pressed.emit(direction))
+		add_child(tab)
+		var preset := Control.PRESET_TOP_LEFT if direction < 0 else Control.PRESET_TOP_RIGHT
+		tab.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE, 10)
+		tab.grow_horizontal = Control.GROW_DIRECTION_END if direction < 0 else Control.GROW_DIRECTION_BEGIN
+		tab.visible = false
+		seat_tabs.append(tab)
+	view_caption = Label.new()
+	view_caption.add_theme_font_override("font", ACTION_FONT)
+	view_caption.add_theme_font_size_override("font_size", 16)
+	view_caption.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6))
+	view_caption.add_theme_color_override("font_outline_color", Color.BLACK)
+	view_caption.add_theme_constant_override("outline_size", 5)
+	view_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(view_caption)
+	view_caption.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 14)
+	view_caption.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	view_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	view_caption.visible = false
+
+# `left` and `right` name the neighbors ("" for none); `lit` says which side has cards
+# that answer the decision shown, in its `accent`
+func show_seat_tabs(left: String, right: String, lit: Array, accent: Color, caption: String):
+	var texts := ["◀  %s" % left, "%s  ▶" % right]
+	for i in 2:
+		var tab := seat_tabs[i]
+		var name_text: String = [left, right][i]
+		tab.visible = name_text != ""
+		tab.text = texts[i]
+		_style_button(tab, accent if lit[i] else Color(0.55, 0.5, 0.42))
+	view_caption.text = caption
+	view_caption.visible = caption != ""
 
 func show_full_control(on: bool):
 	full_control_label.visible = on

@@ -21,14 +21,7 @@ const RESOLVE_HOLD := 1.5
 const RESOLVE_SCALE := 1.6
 # On screen, between the centered prompt panel (a response to the card shows there) and the phases panel
 const RESOLVE_SPOT := Vector3(17, 3, 9.5)
-# The corner for the other players' cards: from the left edge of the table to the
-# active location, above the engaged enemies, shared side by side. Each player gets
-# a row of characters and, under it, a row of engaged enemies, at this scale
-const PARTNER_CORNER_FROM := Vector3(-44, 0, -14)
-const PARTNER_CORNER_WIDTH := 34.0
-const PARTNER_SCALE := 0.9
-const PARTNER_ROW_DEPTH := 7.0
-const PARTNER_ROW_GAP := 0.6
+const UNDER_TABLE_COLOR := Color(0.11, 0.085, 0.065)
 
 enum Spot { DECK, HAND, ROW, ATTACHMENT, SHADOW, PILE, QUEST, RESOLVE, HIDDEN }
 
@@ -55,8 +48,9 @@ var _offstage: Node3D
 # The quest panel follows the committed willpower until the quest resolves, then
 # keeps the resolved numbers until the phase ends
 var _quest_resolved := false
-# Player index -> [characters row, engaged row], for players other than the local one
-var _partner_rows: Dictionary = {}
+# Each player's board, by player index (SeatBoard)
+var boards: Dictionary = {}
+var table_camera: TableCamera
 var players_panel: PlayersPanel
 
 func _init(owner: Scenario) -> void:
@@ -67,6 +61,91 @@ func setup():
 	_encounter_discard = _pile("EncounterDiscard", scenario.encounter_deck.position + Vector3(-6, 0, 0))
 	_resolve_spot = _pile("ResolveSpot", RESOLVE_SPOT)
 	_offstage = _pile("Offstage", Vector3(0, -5, 0))
+	var band := Node3D.new()
+	band.name = "EncounterBand"
+	scenario.add_child(band)
+	for node: Node3D in [scenario.staging_area, scenario.active_location_area, scenario.quests_area,
+			scenario.encounter_deck, _encounter_discard, _resolve_spot]:
+		node.reparent(band)
+	_add_under_table()
+	table_camera = TableCamera.new(scenario)
+	add_child(table_camera)
+	table_camera.setup(band)
+
+# Every player's board, once the number of players is known
+func build_seats():
+	boards[Scenario.local_player] = SeatBoard.wrap(scenario)
+	for index in engine.state.players.size():
+		if index != Scenario.local_player:
+			boards[index] = SeatBoard.build(scenario, index)
+	for board: SeatBoard in boards.values():
+		board.name_plate.visible = boards.size() > 1
+	if boards.size() > 1:
+		boards[Scenario.local_player].tint_local(scenario)
+	refresh_seat_tabs()
+
+func board_of(player_index: int) -> SeatBoard:
+	return boards.get(player_index)
+
+# The player whose board shows the card, the local one for the hand, -1 for what is
+# always in view (the encounter band) or not shown
+func seat_of(card_id: int) -> int:
+	var card_state := engine.state.card(card_id)
+	match card_state.zone:
+		GameState.Zone.HAND:
+			return Scenario.local_player
+		GameState.Zone.PLAY_AREA, GameState.Zone.ENGAGED, GameState.Zone.DISCARD, GameState.Zone.DECK:
+			return card_state.controller
+		GameState.Zone.ATTACHED, GameState.Zone.SHADOW:
+			return seat_of(card_state.attached_to)
+	return -1
+
+# The tabs at the screen's edges name the boards on each side of the one in view, and
+# light up when the decision shown has cards there
+func refresh_seat_tabs():
+	if table_camera == null or ui == null:
+		return
+	var names := scenario.player_names()
+	var count := engine.state.players.size() if engine != null and engine.state != null else 1
+	var focus := table_camera.focus
+	var shown_overview := table_camera.overview or count < 2
+	var left := "" if shown_overview or focus == 0 else _board_name(names, focus - 1)
+	var right := "" if shown_overview or focus >= count - 1 else _board_name(names, focus + 1)
+	var lit := [false, false]
+	var accent := Color.WHITE
+	var decision := scenario.controller.shown_decision()
+	if decision != null and not shown_overview:
+		accent = ScenarioUI.accent_of(decision.kind)
+		for card_id in scenario.controller.selectable_cards():
+			var seat := seat_of(card_id)
+			if seat >= 0 and seat < focus:
+				lit[0] = true
+			elif seat > focus:
+				lit[1] = true
+	var caption := ""
+	if table_camera.overview:
+		caption = "Every board (click one, or ↓ for yours)"
+	elif focus != Scenario.local_player:
+		caption = "%s's board (↓ back to yours)" % _board_name(names, focus)
+	ui.show_seat_tabs(left, right, lit, accent, caption)
+
+func _board_name(names: Array, index: int) -> String:
+	if index == Scenario.local_player:
+		return "Your board"
+	return names[index] if index < names.size() else "Player %d" % (index + 1)
+
+func _add_under_table():
+	var under := MeshInstance3D.new()
+	under.name = "UnderTable"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(1200, 400)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = UNDER_TABLE_COLOR
+	material.roughness = 0.9
+	plane.material = material
+	under.mesh = plane
+	scenario.add_child(under)
+	under.position = Vector3(0, -0.03, 0)
 
 func enqueue(event: Dictionary):
 	_events.append(event)
@@ -95,13 +174,16 @@ func is_settled() -> bool:
 # (the deck, the row, the host card, the pile), or null when the kind needs none
 func spot(card: Card, zone: GameState.Zone, controller: int, attached_to: int) -> Array:
 	if zone in GameState.PLAYER_ZONES and controller != Scenario.local_player:
+		var board := board_of(controller)
 		match zone:
 			GameState.Zone.DECK:
-				return [Spot.DECK, null]
+				return [Spot.DECK, board.deck]
 			GameState.Zone.PLAY_AREA:
-				return [Spot.ROW, partner_rows(controller)[0]]
+				return [Spot.ROW, board.area_for(card)]
 			GameState.Zone.ENGAGED:
-				return [Spot.ROW, partner_rows(controller)[1]]
+				return [Spot.ROW, board.engaged_area]
+			GameState.Zone.DISCARD:
+				return [Spot.PILE, board.discard_pile]
 		return [Spot.HIDDEN, null]
 	match zone:
 		GameState.Zone.DECK:
@@ -150,7 +232,6 @@ func place(card: Card, zone: GameState.Zone, controller: int, attached_to: int, 
 		Spot.HAND:
 			return player.add_to_hand(card)
 		Spot.ROW:
-			card.compact = node.get_parent().scale.x < 1.0
 			node.add_card(card)
 		Spot.ATTACHMENT:
 			node.add_attachment(card)
@@ -321,8 +402,14 @@ func on_answered(_player: int):
 # The players panel follows the state, which is ahead of the table by the events
 # still queued: close enough for counts and threat
 func refresh_players():
+	var deciding := _deciding_players()
+	var names := scenario.player_names()
 	if players_panel != null:
-		players_panel.refresh(engine.state, scenario.player_names(), _deciding_players(), scenario.connected_players())
+		players_panel.refresh(engine.state, names, deciding, scenario.connected_players())
+	for index in boards:
+		var board: SeatBoard = boards[index]
+		var who: String = names[index] if index < names.size() else "Player %d" % (index + 1)
+		board.set_label("%s  ·  threat %d" % [who, engine.state.players[index].threat], index in deciding)
 
 func _deciding_players() -> Array:
 	return engine.pendings().map(func(decision: Decision): return decision.player)
@@ -380,35 +467,11 @@ static func _in_deck(zone: GameState.Zone) -> bool:
 func _deck_for(zone: GameState.Zone, owner: int) -> Deck:
 	match zone:
 		GameState.Zone.DECK:
-			return player.deck if owner == Scenario.local_player else null
+			var board := board_of(owner)
+			return board.deck if board != null else null
 		GameState.Zone.ENCOUNTER_DECK:
 			return scenario.encounter_deck
 	return null
-
-# Another player's rows, made the first time they are needed: [characters, engaged enemies]
-func partner_rows(index: int) -> Array:
-	if not _partner_rows.has(index):
-		var others := engine.state.players.size() - 1
-		var share := PARTNER_CORNER_WIDTH / maxi(others, 1)
-		var slot := index if index < Scenario.local_player else index - 1
-		var corner := Node3D.new()
-		corner.name = "Partner%d" % (index + 1)
-		scenario.add_child(corner)
-		corner.position = PARTNER_CORNER_FROM + Vector3(share * slot, 0, 0)
-		corner.scale = Vector3.ONE * PARTNER_SCALE
-		var width := share / PARTNER_SCALE
-		var characters := _partner_row(corner, "Characters", 0.0, width)
-		var engaged := _partner_row(corner, "Engaged", PARTNER_ROW_DEPTH + PARTNER_ROW_GAP, width)
-		_partner_rows[index] = [characters, engaged]
-	return _partner_rows[index]
-
-func _partner_row(corner: Node3D, row_name: String, z: float, width: float) -> PlayArea:
-	var row := PlayArea.new()
-	row.name = row_name
-	row.size = Vector2(width, PARTNER_ROW_DEPTH)
-	corner.add_child(row)
-	row.position = Vector3(0, 0, z)
-	return row
 
 func _move_card_node(card: Card, event: Dictionary) -> float:
 	var from: GameState.Zone = event["from"]
@@ -452,7 +515,9 @@ func _show_peek(card_id: int) -> float:
 # comes first
 func show_pile_of(card: Card):
 	var card_state := engine.state.card(card.card_id)
-	var title := "Encounter discard pile" if card_state.zone == GameState.Zone.ENCOUNTER_DISCARD else "Your discard pile"
+	var title := "Encounter discard pile"
+	if card_state.zone == GameState.Zone.DISCARD:
+		title = "Your discard pile" if card_state.controller == Scenario.local_player else "%s's discard pile" % _board_name(scenario.player_names(), card_state.controller)
 	var ids: Array = engine.state.zone(card_state.zone, card_state.controller) if card_state.zone == GameState.Zone.DISCARD else engine.state.zone(card_state.zone)
 	var textures := []
 	for card_id: int in ids:
@@ -495,7 +560,8 @@ func _pile(pile_name: String, at: Vector3) -> Node3D:
 func rebuild():
 	var s := engine.state
 	Card.instant_moves = true
-	player.deck.set_count(s.zone(GameState.Zone.DECK, Scenario.local_player).size())
+	for index in boards:
+		boards[index].deck.set_count(s.zone(GameState.Zone.DECK, index).size())
 	scenario.encounter_deck.set_count(s.zone(GameState.Zone.ENCOUNTER_DECK).size())
 	player.set_threat(s.players[Scenario.local_player].threat)
 	if s.round_number > 0:
@@ -551,8 +617,10 @@ func audit() -> Array[String]:
 	var problems: Array[String] = []
 	var s := engine.state
 	var local := Scenario.local_player
-	if player.deck.count != s.zone(GameState.Zone.DECK, local).size():
-		problems.append("player deck shows %d, state has %d" % [player.deck.count, s.zone(GameState.Zone.DECK, local).size()])
+	for index in boards:
+		var deck: Deck = boards[index].deck
+		if deck.count != s.zone(GameState.Zone.DECK, index).size():
+			problems.append("deck of player %d shows %d, state has %d" % [index + 1, deck.count, s.zone(GameState.Zone.DECK, index).size()])
 	if scenario.encounter_deck.count != s.zone(GameState.Zone.ENCOUNTER_DECK).size():
 		problems.append("encounter deck shows %d, state has %d" % [scenario.encounter_deck.count, s.zone(GameState.Zone.ENCOUNTER_DECK).size()])
 	if player.ui_threat.text != str(s.players[local].threat):

@@ -9,6 +9,9 @@ const WAITING_COLOR := Color(1.0, 0.85, 0.45)
 const IDLE_COLOR := Color(0.85, 0.82, 0.75)
 const GONE_COLOR := Color(0.5, 0.5, 0.5)
 
+# A click on a player's line: show their board
+signal player_clicked(index: int)
+
 var _rows: VBoxContainer
 var _labels: Array[RichTextLabel] = []
 
@@ -41,7 +44,13 @@ func refresh(state: GameState, names: Array, deciding: Array, connected: Array) 
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		label.add_theme_font_size_override("normal_font_size", 13)
 		label.add_theme_font_size_override("bold_font_size", 15)
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.mouse_filter = Control.MOUSE_FILTER_STOP
+		label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var index := _labels.size()
+		label.gui_input.connect(func(event: InputEvent):
+			var click := event as InputEventMouseButton
+			if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+				player_clicked.emit(index))
 		_rows.add_child(label)
 		_labels.append(label)
 	for player: PlayerState in state.players:

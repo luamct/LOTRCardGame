@@ -1,8 +1,10 @@
 class_name ReadingViewport
 extends Marker3D
 
-const MAX_BATTLEFIELD_X = 30  # In both directions: -30, 30
 const MAX_VIEWING_X = 8  # In both directions: -8, 8
+# A card two thirds of the way to the screen's edge gets the copy at the edge of where
+# copies go (the table's x of ±30, when the camera looked at x = 0)
+const SCREEN_TO_BATTLEFIELD := 1.5
 @export var x_position_curve: Curve
 
 @onready var mesh: MeshInstance3D = $CardMesh/Mesh
@@ -31,8 +33,11 @@ func sample_curve(x: float):
 	if x > 0: return x_position_curve.sample(x)
 	else: return -x_position_curve.sample(-x)
 
+# Left or right of the screen by where the card is seen, wherever the camera looks
 func show_card(card: Card):
-	var x_position: float = card.global_position.x / MAX_BATTLEFIELD_X
+	var camera := get_viewport().get_camera_3d()
+	var screen_x := camera.unproject_position(card.global_position).x / get_viewport().get_visible_rect().size.x
+	var x_position: float = clampf((screen_x * 2.0 - 1.0) * SCREEN_TO_BATTLEFIELD, -1.0, 1.0)
 	var mesh_x_position: float = sample_curve(x_position) * MAX_VIEWING_X
 	var spot := Vector3(mesh_x_position, 0, -5)
 	_show(card, spot, POP_SCALE, spot)

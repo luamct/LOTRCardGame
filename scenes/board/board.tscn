@@ -17,13 +17,15 @@ albedo_color = Color(0.61, 0.61, 0.61, 0)
 albedo_texture = ExtResource("2_ljjhv")
 roughness_texture = SubResource("CompressedTexture2D_qy3mc")
 normal_texture = SubResource("CompressedTexture2D_te0cj")
+uv1_scale = Vector3(0.75, 1, 1)
+uv1_offset = Vector3(0.125, 0, 0)
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_7kjra"]
 material = SubResource("StandardMaterial3D_c5tdh")
-size = Vector2(128, 72)
+size = Vector2(96, 72)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_vxifx"]
-size = Vector3(100, 1, 100)
+size = Vector3(1000, 1, 100)
 
 [node name="Board" type="StaticBody3D"]
 collision_mask = 4

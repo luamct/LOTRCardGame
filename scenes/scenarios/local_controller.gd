@@ -83,7 +83,17 @@ func show_decision(decision: Decision):
 			ui.show_options(decision.prompt, decision.options, func(option: String): answer(option), decision.kind)
 		Decision.Type.CHOOSE_PLAYER:
 			answer(decision.options[0], true)
+			return
 	_shown_version = decision.version
+	scenario.view.table_camera.follow_decision(decision)
+	scenario.view.refresh_seat_tabs()
+
+# The decision on screen now, if any, and the cards that answer it
+func shown_decision() -> Decision:
+	return _decision
+
+func selectable_cards() -> Array[int]:
+	return _selectable
 
 func _lets_pass(decision: Decision) -> bool:
 	if _passing_until == [engine.state.round_number, engine.state.phase]:
@@ -214,6 +224,7 @@ func clear_prompt():
 	_shown_version = -1
 	ui.hide_options()
 	ui.hide_picker()
+	scenario.view.refresh_seat_tabs()
 	_picked.clear()
 	_payments.clear()
 	_paying_card = null

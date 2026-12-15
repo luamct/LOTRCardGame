@@ -30,7 +30,7 @@ M0 concluído; M1 implementado e esperando uma partida de verdade com o mouse pa
 - **Bot** (`core/decisions/bot_player.gd`) e `tools/bot_games.gd`: 1000 partidas headless sem nenhum problema, ~14 ms cada
 - **Apresentação** em `scenes/`, só consumindo eventos e dividida em `TableView` (eventos e onde cada carta aparece), `LocalController` (decisões e input) e `UndoHistory`: mesa 3D, mão em leque com foco por coluna, arrastar para jogar, inimigos engajados, local ativo, anexos e sombras debaixo das cartas, fichas físicas de recurso, dano e progresso, atributos modificados repintados na carta, caixa de ação colorida pelo tipo de decisão, escolhas feitas clicando onde as cartas estão, animações de voo, hover e virada, log e tela de fim de jogo
 - **Dados completos** para as 122 cartas, gerados por `tools/generate_cards.gd`
-- **Rede** (branch `claude/m2-rede-361d91`): lobby, host autoritativo com clientes que repetem as respostas aceitas, hash de estado a cada resposta, reconectar, desfazer em rede, e a mesa mostrando os outros jogadores num canto. Ver [M2](#m2-multiplayer-online)
+- **Rede** (branch `claude/m2-rede-361d91`): lobby, host autoritativo com clientes que repetem as respostas aceitas, hash de estado a cada resposta, reconectar, desfazer em rede, e um board pra cada jogador, lado a lado, com navegação e visão geral. Ver [M2](#m2-multiplayer-online)
 
 ### Bugs conhecidos
 
@@ -310,7 +310,7 @@ A alternativa, *lockstep* (todos rodam o engine e trocam só comandos), usa meno
 - [x] Transporte: `ENetMultiplayerPeer` direto (decidido, ver [decisões tomadas](#tomadas)) — `net/net_session.gd`, autoload `Net`
 - [x] Lobby: criar partida, entrar, escolher deck, pronto — `scenes/lobby/lobby.tscn`, com atalhos de linha de comando (`name=`, `host`, `join=`, `ready`, `start`)
 - [x] Controlador remoto e filtragem por jogador — a resposta da mesa vai ao host pelo `Net` e só entra no engine quando volta aceita. Esconder ficou na apresentação (ver "Como ficou", abaixo): a mão e o deck dos outros e as cartas viradas não aparecem na mesa nem no log
-- [x] UI multijogador: áreas de jogo dos outros (canto de cima à esquerda, menores), ameaça de cada um, de quem é a vez de decidir ("Waiting for…" e o painel de jogadores), primeiro jogador (estrela no painel e linha no log)
+- [x] UI multijogador: um board inteiro pra cada jogador, lado a lado, com a faixa de encontro sempre na frente da câmera; ←/→ (ou as abas nos cantos, ou o nome no painel) passam de um board a outro, ↑/Tab mostram todos de cima e ↓ volta pro seu; ameaça de cada um, de quem é a vez de decidir ("Waiting for…" e o painel de jogadores), primeiro jogador (estrela no painel e linha no log)
 - [x] Entrar e reconectar por replay: o host manda o save (seed + respostas) e o cliente reconstrói a partida e a mesa, como no [Desfazer](#desfazer). O assento é do nome: quem cai tenta de novo sozinho; quem reinicia o jogo volta ao assento
 - [x] Hash de estado para detectar dessincronização (`GameState.snapshot()`, do Desfazer): a cada resposta; o cliente que diverge diz no log e pede o save
 - [x] Desfazer em rede: pedido ao host, que reconstrói e manda a todos; o log diz quem desfez
@@ -332,11 +332,11 @@ Com mais de um jogador, a ordem estrita das regras faz todo mundo esperar por ja
 - **Clientes por replay, não por eventos.** O cliente guarda uma cópia da partida, montada do save do host e levada adiante repetindo cada resposta aceita; o hash que vem com cada resposta prova que a cópia é a mesma partida. Não passa evento pela rede: a mesa de cada máquina escuta o próprio engine, então tudo o que a mesa solo faz vale em rede sem código novo. A alternativa (o host filtra e manda eventos, o cliente sem engine) pediria uma segunda forma de montar o estado e de calcular atributos na mesa do cliente
 - **Consequência: esconder é da apresentação.** A cópia tem a seed, então um cliente modificado poderia ver a mão dos outros. Num jogo cooperativo entre amigos, aceito. Se um dia importar, o caminho é o host mandar estado filtrado (e trocar os ids das cartas escondidas, que hoje seguem a ordem da decklist)
 - **Um save serve pra tudo**: começar, entrar atrasado, reconectar, desfazer, refazer, ressincronizar e jogo novo são a mesma mensagem, e a cena recarrega e se monta do estado como no desfazer solo
-- **Até 4 jogadores** no protocolo e na mesa (o canto dos parceiros se divide), mas só 2 foram testados a fundo
+- **Até 4 jogadores** no protocolo e na mesa (um board por jogador), mas só 2 foram testados a fundo
 
 ### Limitações conhecidas do M2
 
-- As cartas dos outros jogadores são pequenas: dá pra ler passando o mouse. O descarte deles não aparece na mesa
+- Na visão geral, com 3 ou 4 jogadores, as cartas ficam bem pequenas: serve pra ver onde está cada coisa, a leitura é no board do jogador ou passando o mouse
 - Sem chat; sem confirmação dos outros pra desfazer (qualquer um desfaz, e o log diz quem)
 - O host que sai encerra a partida: os clientes ficam tentando reconectar. Não há troca de host
 - Conexão que cai sem aviso só é notada quando o ENet desiste (dezenas de segundos), a não ser que o jogador volte antes

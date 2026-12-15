@@ -279,15 +279,15 @@ html{scroll-padding-top:72px}
 <div class="scroll"><table class="stack">
 <thead><tr><th>Zona (<code>GameState.Zone</code>)</th><th>Nó na cena</th></tr></thead>
 <tbody>
-<tr><td><code>DECK</code></td><td><code>Player/Deck</code>: só a contagem, sem nó por carta. O deck dos outros jogadores não tem pilha: a contagem fica no painel de jogadores</td></tr>
+<tr><td><code>DECK</code></td><td><code>Player/Deck</code>: só a contagem, sem nó por carta. Dos outros, a pilha no board deles (<code>SeatBoard</code>)</td></tr>
 <tr><td><code>HAND</code></td><td>Leque em <code>Player/View/CardsContainer</code>; a mão dos outros fica escondida (só a contagem)</td></tr>
-<tr><td><code>PLAY_AREA</code></td><td><code>HeroesArea</code> ou <code>AlliesArea</code>, pelo tipo; dos outros, a fileira de cima do canto <code>Partner&lt;n&gt;</code>, menor</td></tr>
-<tr><td><code>DISCARD</code></td><td>Pilha criada ao lado do deck</td></tr>
+<tr><td><code>PLAY_AREA</code></td><td><code>HeroesArea</code> ou <code>AlliesArea</code>, pelo tipo; dos outros, as mesmas áreas no board deles (<code>Seat&lt;n&gt;</code>, ao lado, a 100 por assento)</td></tr>
+<tr><td><code>DISCARD</code></td><td>Pilha criada ao lado do deck, no board de cada jogador</td></tr>
 <tr><td><code>ENCOUNTER_DECK</code></td><td><code>EncounterDeck</code>: só a contagem, sem nó por carta</td></tr>
 <tr><td><code>ENCOUNTER_DISCARD</code></td><td>Pilha criada ao lado do deck de encontro</td></tr>
-<tr><td><code>STAGING_AREA</code></td><td><code>StagingArea</code></td></tr>
+<tr><td><code>STAGING_AREA</code></td><td><code>StagingArea</code>, na <code>EncounterBand</code>, que segue a câmera de lado (com o local ativo, a missão e o baralho e descarte de encontro)</td></tr>
 <tr><td><code>QUEST</code> / <code>QUEST_DECK</code></td><td><code>QuestsArea</code>, visível / escondida</td></tr>
-<tr><td><code>ENGAGED</code></td><td><code>EngagedArea</code>; dos outros, a fileira de baixo do canto <code>Partner&lt;n&gt;</code></td></tr>
+<tr><td><code>ENGAGED</code></td><td><code>EngagedArea</code>; dos outros, a do board deles</td></tr>
 <tr><td><code>ACTIVE_LOCATION</code></td><td><code>ActiveLocationArea</code>, à esquerda da staging</td></tr>
 <tr><td><code>ATTACHED</code></td><td>Debaixo do hospedeiro, aparecendo em cima</td></tr>
 <tr><td><code>SHADOW</code></td><td>Debaixo do inimigo, aparecendo embaixo, virada até ser revelada</td></tr>
