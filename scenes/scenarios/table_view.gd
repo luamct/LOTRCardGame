@@ -234,6 +234,9 @@ func _show_event(event: Dictionary) -> float:
 				player.set_threat(event["threat"])
 		&"committed_changed":
 			cards[event["card"]].set_committed(event["committed"])
+		&"encounter_peeked":
+			if event["player"] == Scenario.LOCAL_PLAYER:
+				return _show_peek(event["card"])
 		&"round_started":
 			ui.set_round(event["round"])
 		&"phase_started":
@@ -340,6 +343,22 @@ func _leave_resolve_spot(card: Card, to: GameState.Zone, event: Dictionary) -> f
 		if card.get_parent() == _resolve_spot:
 			place(card, to, event["controller"], event["attached_to"], event["face_down"]))
 	return RESOLVE_HOLD + 0.3
+
+# A card looked at stays held up, face up, while the player decides what to do with
+# what they saw, and goes back onto the deck with their next answer. Its node is only a
+# view: the card is still in the deck, so it is not one of `cards`
+var _peeked: Card
+
+func _show_peek(card_id: int) -> float:
+	release_peek()
+	_peeked = Card.create(card_id, engine.state.card(card_id).definition, null)
+	scenario.encounter_deck.show_top(_peeked)
+	return _hold_up(_peeked)
+
+func release_peek():
+	if _peeked != null and is_instance_valid(_peeked):
+		scenario.encounter_deck.hide_top(_peeked)
+	_peeked = null
 
 func _hide(card: Card) -> float:
 	card.stop_motion()

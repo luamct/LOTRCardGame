@@ -110,6 +110,9 @@ func card_dropped_to_play(card: Card) -> bool:
 # `auto` marks an answer the table gave by itself, which undo skips
 func answer(value: Variant, auto: bool = false) -> bool:
 	var decision := engine.pending
+	# Answers the table gives by itself don't count: the player hasn't acted yet
+	if not auto:
+		scenario.view.release_peek()
 	clear_prompt()
 	var error := engine.submit(decision.player, value, auto)
 	if error != "":
