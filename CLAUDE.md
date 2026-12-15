@@ -104,7 +104,7 @@ Os `.tres` de `assets/resources/cards/` são **gerados, não editados à mão**:
 
 Fontes: `jsons/Revised Core Set.json` (scrapeado) mais `jsons/Revised Core Set - extras.json` (curado à mão: pontos de vitória, que o scraper não pega, e as 4 cartas de missão, que não estão no JSON). Dado faltando ou errado se corrige no extras, nunca no `.tres`. O gerador preserva os UIDs e é idempotente: rodar duas vezes não muda nada.
 
-Decks em `assets/resources/decks/`: `decklist_1.tres` (o padrão da cena e do bot), `mirkwood_equilibrado`, `mirkwood_missao_rapida` e `mirkwood_muralha` (Beravor/Éowyn/Théodred, 50 cartas, só cartas implementadas) e `leadership.tres` (Aragorn/Théodred/Glóin, ainda sem script pros heróis). Cenário montado: `Passage Through Mirkwood`.
+Decks em `assets/resources/decks/`: `decklist_1.tres` (o padrão do bot), `mirkwood_equilibrado` (o padrão da cena), `mirkwood_missao_rapida` e `mirkwood_muralha` (estes três com Beravor/Éowyn/Théodred, 50 cartas, só cartas implementadas) e `leadership.tres` (Aragorn/Théodred/Glóin, ainda sem script pros heróis). Cenário montado: `Passage Through Mirkwood`.
 
 ## Artes das cartas: `assets/cards/`
 
