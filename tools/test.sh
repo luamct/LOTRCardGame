@@ -28,7 +28,8 @@ net_processes() {
 	"$GODOT" --headless --path . -s tools/net_games.gd -- host "port=$port" seed=4 > "$audits/net-host.out" 2>&1 &
 	host_pid=$!
 	sleep 1
-	"$GODOT" --headless --path . -s tools/net_games.gd -- "join=127.0.0.1:$port" crash_at=80 > "$audits/net-crash.out" 2>&1
+	# Kills itself on purpose; the subshell keeps the shell's "Killed" line out of the output
+	("$GODOT" --headless --path . -s tools/net_games.gd -- "join=127.0.0.1:$port" crash_at=80 > "$audits/net-crash.out" 2>&1; true) 2>/dev/null
 	"$GODOT" --headless --path . -s tools/net_games.gd -- "join=127.0.0.1:$port" > "$audits/net-client.out" 2>&1
 	client_status=$?
 	wait $host_pid

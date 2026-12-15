@@ -96,7 +96,6 @@ func _rebuild(message: Dictionary) -> void:
 	if here != int(message["hash"]):
 		desyncs += 1
 		label += " — but the rebuilt game differs from the host's (hash %d here, %d on the host): different game versions?" % [here, int(message["hash"])]
-		print("NetClient: " + label)
 	seats_changed.emit()
 	game_ready.emit(label)
 
@@ -123,6 +122,5 @@ func _resync(why: String) -> void:
 	_resyncing = true
 	var text := "Desync (round %d, %s): %s. Asking the host for the game" % [engine.state.round_number,
 		GameState.Phase.keys()[engine.state.phase].capitalize(), why]
-	print("NetClient: " + text)
 	note.emit(text)
 	send.call({"t": "resync"})
