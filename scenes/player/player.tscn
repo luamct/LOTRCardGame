@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scenes/player/player.gd" id="1_6bwgh"]
 [ext_resource type="PackedScene" uid="uid://cmdoownwjkp03" path="res://scenes/deck/deck.tscn" id="2_hnw1f"]
-[ext_resource type="Resource" uid="uid://olro2fbnu8mk" path="res://assets/resources/decks/decklist_1.tres" id="2_k17n6"]
+[ext_resource type="Resource" uid="uid://537100rz8w467" path="res://assets/resources/decks/mirkwood_equilibrado.tres" id="2_k17n6"]
 [ext_resource type="PackedScene" uid="uid://dj0pfdqf121ee" path="res://scenes/card/card_mesh.tscn" id="4_wbqve"]
 [ext_resource type="Script" path="res://scenes/player/reading_viewport.gd" id="5_4yhna"]
 [ext_resource type="PackedScene" uid="uid://bwde682jx4cod" path="res://scenes/scenarios/play_area.tscn" id="6_hwhe8"]
