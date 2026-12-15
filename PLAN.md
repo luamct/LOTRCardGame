@@ -23,12 +23,12 @@ Referências: [CLAUDE.md](CLAUDE.md) (arquitetura atual e convenções) e [rules
 
 ## Estado atual (dezembro de 2026)
 
-M0 concluído; M1 implementado e esperando uma partida de verdade com o mouse para fechar. O que existe:
+M0 concluído; M1 implementado e esperando uma partida de verdade com o mouse para fechar; [Desfazer](#desfazer) pronto; M2 (rede, com ENet) em andamento num branch próprio. O que existe:
 
-- **Núcleo de regras** em `core/`, testado headless (`./tools/test.sh`, 99 testes): as 7 fases completas, mulligan, viagem e local ativo, engajamento, sombras, combate, dano e morte, os 3 estágios da missão (com o 3A/3B aleatório), vitória, derrota e eliminação, gatilhos e respostas, regras para N jogadores. Replay por seed + respostas
+- **Núcleo de regras** em `core/`, testado headless (`./tools/test.sh`: 148 testes, 30 partidas do bot por deck e a auditoria da mesa, ~12 s): as 7 fases completas, mulligan, viagem e local ativo, engajamento, sombras, combate, dano e morte, os 3 estágios da missão (com o 3A/3B aleatório), vitória, derrota e eliminação, gatilhos e respostas genéricos (`engine.trigger`), regras para N jogadores. Replay por seed + respostas, que também é o desfazer
 - **Todas as cartas do deck montado e do cenário têm script** (48 arquivos em `cards/scripts/`). Cartas sem script ficam fora dos baralhos automaticamente
 - **Bot** (`core/decisions/bot_player.gd`) e `tools/bot_games.gd`: 1000 partidas headless sem nenhum problema, ~14 ms cada
-- **Apresentação** em `scenes/`, só consumindo eventos: mesa 3D, mão em leque, arrastar para jogar, inimigos engajados, local ativo, anexos e sombras debaixo das cartas, fichas de dano e progresso, painéis de escolha, log no topo e tela de fim de jogo
+- **Apresentação** em `scenes/`, só consumindo eventos e dividida em `TableView` (eventos e onde cada carta aparece), `LocalController` (decisões e input) e `UndoHistory`: mesa 3D, mão em leque com foco por coluna, arrastar para jogar, inimigos engajados, local ativo, anexos e sombras debaixo das cartas, fichas físicas de recurso, dano e progresso, atributos modificados repintados na carta, caixa de ação colorida pelo tipo de decisão, escolhas feitas clicando onde as cartas estão, animações de voo, hover e virada, log e tela de fim de jogo
 - **Dados completos** para as 122 cartas, gerados por `tools/generate_cards.gd`
 
 ### Bugs conhecidos
@@ -147,7 +147,7 @@ O ciclo de trabalho com LLM depende de verificar sozinho que algo funciona:
 **Higiene**
 - [x] Renomear `quest_effect _data.gd`; padronizar `exhaust` (o arquivo acabou removido junto com o modelo antigo)
 - [x] Remover o modelo `AbilityData` antigo depois de migrar Beravor e Faramir para scripts
-- [ ] Decidir o tamanho do repositório (ver [decisões em aberto](#em-aberto))
+- [x] Decidir o tamanho do repositório: artes reduzidas e scans fora do histórico (ver [decisões tomadas](#tomadas))
 
 **Fora de escopo:** qualquer mecânica nova. Se M0 tentar também completar fases, vira uma reescrita sem ponto de checagem.
 
@@ -306,7 +306,7 @@ A alternativa, *lockstep* (todos rodam o engine e trocam só comandos), usa meno
 
 ### Tarefas
 
-- [ ] Transporte (ver [decisões em aberto](#em-aberto)); começar por `ENetMultiplayerPeer`
+- [ ] Transporte: `ENetMultiplayerPeer` direto (decidido, ver [decisões tomadas](#tomadas))
 - [ ] Lobby: criar partida, entrar, escolher deck, pronto
 - [ ] Controlador remoto e filtragem de eventos por jogador. Além das mãos, cartas viradas (`CardState.face_down`, hoje só as sombras) chegam ao cliente sem identidade até serem reveladas. No jogo local a mesa já esconde a frente delas: verso do tipo certo e sem ampliação no hover
 - [ ] UI multijogador: áreas de jogo dos outros, ameaça de cada um, de quem é a vez de decidir, primeiro jogador
@@ -360,14 +360,14 @@ O contrapeso considerado: se jogar online não fosse prioridade, adiar custa pou
 ### Tarefas
 
 **UX**
-- [ ] Destacar cartas jogáveis e alvos válidos
+- [x] Destacar cartas jogáveis e alvos válidos: contorno na cor da decisão, só enquanto ela está aberta
 - [ ] Prompts claros para cada decisão, com o que está pendente e por quê
 - [x] Desfazer dentro do planejamento: coberto pelo [Desfazer](#desfazer), que volta qualquer decisão
 - [ ] Ajustar a câmera: hoje a quest e o deck de encontro ficam parcialmente atrás do painel de fases
 
 **Visual e som**
-- [ ] Animações de ataque, dano, progresso, carta de sombra, virar a missão
-- [ ] Tokens visuais de dano, progresso e recurso
+- [ ] Animações de ataque, dano, progresso, virar a missão (já feitas: voo em arco das cartas, hover que cresce, arraste inclinado, mão por mola, sombra que levanta e vira)
+- [x] Tokens visuais de dano, progresso e recurso (recurso como moedas físicas)
 - [ ] Música e efeitos sonoros
 
 **Jogo**
@@ -389,6 +389,8 @@ O contrapeso considerado: se jogar online não fosse prioridade, adiar custa pou
 - **Ordem da rede** (dezembro de 2026): M2 logo após o M1, antes do feature complete
 - **Artes das cartas** (dezembro de 2026): o jogo usa WebP reduzidos em `assets/cards/` (22 MB); os scans originais e brutos saíram do git e ficam em `~/GameDev/Assets/LOTRCardGame/scans/`
 - **Desfazer por replay** (dezembro de 2026): voltar é reconstruir a partida com menos respostas, não restaurar cópias do estado. Pede determinismo, protegido por testes; ver [Desfazer](#desfazer)
+- **Transporte da rede** (14/12/2026): `ENetMultiplayerPeer` direto, com amigos entrando por Tailscale/ZeroTier ou redirecionamento de porta. Sem servidor; WebRTC ou Steam ficam para depois, se for preciso
+- **M2 num branch próprio** (14/12/2026): a rede é desenvolvida numa sessão com worktree separado, enquanto ajustes menores seguem no `main`; o branch da rede se atualiza com o `main` com frequência
 - **Histórico sem os scans** (13/12/2026): `assets/database/scans/` removido de todos os commits com `git filter-branch` e force push; o `.git` foi de 486 MB para 35 MB. Backup de antes em `~/GameDev/Assets/LOTRCardGame/repo-antes-da-reescrita-2026-12-13.git`
 
 ### Em aberto
@@ -396,10 +398,6 @@ O contrapeso considerado: se jogar online não fosse prioridade, adiar custa pou
 Decisões que são suas; as técnicas já estão tomadas nos princípios acima.
 
 1. **Número de jogadores** — o core revisado suporta até 4. Sugestão: engine para N desde o M1, UI e testes de rede focados em 2 no M2, e 3–4 no M4
-2. **Transporte da rede** — opções, da mais simples para a mais robusta:
-   - ENet direto, com amigos usando Tailscale/ZeroTier ou redirecionamento de porta (zero infraestrutura)
-   - WebRTC com um servidor de sinalização pequeno
-   - Steam (GodotSteam): resolve NAT e convites, mas exige app no Steam
 
 ---
 
