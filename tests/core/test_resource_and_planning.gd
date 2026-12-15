@@ -90,3 +90,37 @@ func _put_ally_of_sphere_in_hand(sphere: String, unique: bool = false) -> CardSt
 			game.engine.move_card(card, GameState.Zone.HAND)
 			return card
 	return null
+
+func test_blocker_says_a_unique_card_is_already_in_play() -> void:
+	game.advance_to_phase(GameState.Phase.PLANNING)
+	var first := game.create("Steward of Gondor", GameState.Zone.HAND)
+	var target := game.state.heroes(0)[0]
+	game.engine.attach(first, target)
+	var second := game.create("Steward of Gondor", GameState.Zone.HAND)
+	for hero in game.state.heroes(0):
+		game.engine.add_resources(hero, 5)
+	var why := game.engine.play_blocker(0, second)
+	assert_true(why.contains("unique"), why)
+	assert_false(game.engine.can_play(0, second))
+
+func test_blocker_names_the_cost_and_the_resources() -> void:
+	game.advance_to_phase(GameState.Phase.PLANNING)
+	var ally := _ally_in_hand_costing_more_than(1)
+	assert_not_null(ally)
+	var why := game.engine.play_blocker(0, ally)
+	assert_true(why.contains("costs %d" % game.engine.stat(ally, &"cost")), why)
+	assert_true(why.contains(ally.definition.sphere), why)
+
+func test_blocker_is_empty_when_the_card_can_be_played() -> void:
+	var hero := game.state.heroes(0)[0]
+	var ally := _put_ally_of_sphere_in_hand(hero.definition.sphere)
+	game.engine.add_resources(hero, 5)
+	game.advance_to_phase(GameState.Phase.PLANNING)
+	assert_eq(game.engine.play_blocker(0, ally), "")
+
+func test_blocker_says_allies_wait_for_planning() -> void:
+	var hero := game.state.heroes(0)[0]
+	var ally := _put_ally_of_sphere_in_hand(hero.definition.sphere)
+	game.engine.add_resources(hero, 5)
+	game.advance_to_phase(GameState.Phase.QUEST)
+	assert_true(game.engine.play_blocker(0, ally).contains("planning phase"))

@@ -100,11 +100,13 @@ func card_clicked(card: Card):
 
 func card_dropped_to_play(card: Card) -> bool:
 	if _decision == null or _decision.type != Decision.Type.ACTION_WINDOW:
+		ui.warn_action("Cards are played when you may take an action: answer the question first")
 		return false
 	var option := {"type": "play", "card": card.card_id}
 	if option in _decision.options:
 		return answer(option)
-	ui.warn_action("%s can't be played now" % card.data.name)
+	var why := engine.play_blocker(_decision.player, engine.state.card(card.card_id))
+	ui.warn_action(why if why != "" else "%s can't be played now" % card.data.name)
 	return false
 
 # `auto` marks an answer the table gave by itself, which undo skips

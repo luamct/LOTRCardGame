@@ -307,30 +307,42 @@ func available_resources(player: int, card: CardState) -> int:
 	return total
 
 func can_play(player: int, card: CardState) -> bool:
+	return play_blocker(player, card) == ""
+
+# Why the player can't play the card now, for the table to say; empty when they can
+func play_blocker(player: int, card: CardState) -> String:
+	var name := card.definition.name
 	if card.zone != GameState.Zone.HAND or card.controller != player:
-		return false
+		return "%s is not in your hand" % name
 	var script := script_of(card)
 	var planning := state.phase == GameState.Phase.PLANNING
 	match card.definition.type:
-		"Ally":
+		"Ally", "Attachment":
 			if not planning:
-				return false
-		"Attachment":
-			if not planning or script == null or script.attach_targets(self, card).is_empty():
-				return false
+				return "%ss are played in the planning phase" % card.definition.type
+			if card.definition.type == "Attachment":
+				if script == null:
+					return "%s is not implemented yet" % name
+				if script.attach_targets(self, card).is_empty():
+					return "%s has nothing it can be attached to" % name
 		"Event":
 			if script == null:
-				return false
+				return "%s is not implemented yet" % name
 		_:
-			return false
+			return "%s can't be played from the hand" % name
 	if card.definition.is_unique and find_in_play(card.definition.name) != null:
-		return false
+		return "%s is unique, and a copy is already in play" % name
 	if script != null and not script.can_play(self, card):
-		return false
-	var cost := stat(card, &"cost")
+		return "%s can't be played right now: what it needs isn't there" % name
 	if card.definition.cost < 0:
-		return true
-	return available_resources(player, card) >= cost
+		return ""
+	var cost := stat(card, &"cost")
+	var available := available_resources(player, card)
+	if available < cost:
+		var sphere := card.definition.sphere
+		var payers := "your heroes" if sphere == "" or sphere == "Neutral" else "your %s heroes" % sphere
+		return "%s costs %d, and %s have %d resource%s" % [name, cost, payers, available, "" if available == 1 else "s"]
+	return ""
 
 # Every action a player may take in an action window right now
 func legal_actions(player: int) -> Array:
