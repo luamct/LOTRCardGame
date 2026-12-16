@@ -122,12 +122,7 @@ func refresh_seat_tabs():
 				lit[0] = true
 			elif seat > focus:
 				lit[1] = true
-	var caption := ""
-	if table_camera.overview:
-		caption = "Every board (click one, or ↓ for yours)"
-	elif focus != Scenario.local_player:
-		caption = "%s's board (↓ back to yours)" % _board_name(names, focus)
-	ui.show_seat_tabs(left, right, lit, accent, caption)
+	ui.show_seat_tabs(left, right, lit, accent)
 
 func _board_name(names: Array, index: int) -> String:
 	if index == Scenario.local_player:

@@ -8,7 +8,8 @@ extends Node3D
 # (`build`). What belongs to no player (staging, quest, encounter deck) is not here:
 # it follows the camera (TableCamera), so it is always in view.
 
-const SEAT_SPACING := 100.0
+# The width of the playmat (Board/Ground), so each one touches the next
+const SEAT_SPACING := 96.0
 const DECK_SCENE := preload("res://scenes/deck/deck.tscn")
 const AREA_SCENE := preload("res://scenes/scenarios/play_area.tscn")
 # Top left of the board, above the engaged enemies, left of the encounter cards

@@ -3,8 +3,9 @@ extends Node
 
 # Where the table is looked at from. Each player's board fills the screen
 # (SeatBoard); the camera slides from one to the next (← →, the tabs at the screen
-# edges, a name in the players panel) or rises to see every board at once (↑ or Tab,
-# the overview; a click on a board there goes to it). ↓ comes back to the local board.
+# edges, a name in the players panel) or rises to see every board at once (↑, Tab or
+# scrolling down, the overview; a click on a board there, or scrolling up over it, goes
+# to it). ↓ comes back to the local board.
 #
 # The camera rig is the Player's View node: moving it moves the camera together with
 # the hand, the dragging surface and the reading copy, which all live under it. What
@@ -13,6 +14,10 @@ extends Node
 # sideways, so it is always in front of whoever looks.
 
 const SLIDE_DURATION := 0.35
+# A trackpad scrolls in many small steps that go on after the fingers leave it: this
+# much moves the camera, once, until the steps stop for PAN_PAUSE_MS
+const PAN_THRESHOLD := 1.5
+const PAN_PAUSE_MS := 150
 # How far the hand sinks below the screen's edge in the overview, in the rig's units
 const HAND_DROP := 40.0
 # In the overview the encounter band leaves the boards for the dark table above them,
@@ -35,6 +40,9 @@ var _view_rotation: Vector3
 var _camera_in_view: Vector3
 var _hand_base: Vector3
 var _tween: Tween
+var _panned := 0.0
+var _pan_spent := false
+var _last_pan_ms := 0
 
 var seat_count: int:
 	get: return scenario.engine.state.players.size() if scenario.engine != null and scenario.engine.state != null else 1
@@ -146,21 +154,58 @@ func _unhandled_key_input(event: InputEvent):
 			return
 	get_viewport().set_input_as_handled()
 
-# In the overview, a click on the table (not on a card) goes to the board under it
 func _unhandled_input(event: InputEvent):
-	var click := event as InputEventMouseButton
-	if not overview or click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT or ScenarioUI.viewing_pile:
+	if ScenarioUI.viewing_pile or scenario.ui.picker_panel.visible:
 		return
+	var pan := event as InputEventPanGesture
+	if pan != null:
+		_pan(pan)
+		return
+	var click := event as InputEventMouseButton
+	if click == null or not click.pressed:
+		return
+	match click.button_index:
+		MOUSE_BUTTON_WHEEL_DOWN:
+			_scroll(1, click.position)
+		MOUSE_BUTTON_WHEEL_UP:
+			_scroll(-1, click.position)
+		MOUSE_BUTTON_LEFT:
+			# In the overview, a click on the table (a card's click is the card's)
+			if overview and not _card_at(click.position):
+				_go_to_board_at(click.position)
+				get_viewport().set_input_as_handled()
+
+# Down rises to the overview, up comes down to the board under the mouse
+func _scroll(direction: int, screen_position: Vector2):
+	if direction > 0:
+		show_overview()
+	elif overview:
+		_go_to_board_at(screen_position)
+
+func _pan(pan: InputEventPanGesture):
+	var now := Time.get_ticks_msec()
+	if now - _last_pan_ms > PAN_PAUSE_MS:
+		_panned = 0.0
+		_pan_spent = false
+	_last_pan_ms = now
+	_panned += pan.delta.y
+	if not _pan_spent and absf(_panned) >= PAN_THRESHOLD:
+		_pan_spent = true
+		_scroll(1 if _panned > 0.0 else -1, pan.position)
+
+func _card_at(screen_position: Vector2) -> bool:
 	var camera := scenario.player.camera
-	var from := camera.project_ray_origin(click.position)
-	var direction := camera.project_ray_normal(click.position)
-	var query := PhysicsRayQueryParameters3D.create(from, from + direction * 1000.0, Player.CARDS_LAYER)
+	var from := camera.project_ray_origin(screen_position)
+	var query := PhysicsRayQueryParameters3D.create(from, from + camera.project_ray_normal(screen_position) * 1000.0, Player.CARDS_LAYER)
 	query.collide_with_areas = true
 	query.collide_with_bodies = false
-	if not camera.get_world_3d().direct_space_state.intersect_ray(query).is_empty():
-		return
+	return not camera.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+func _go_to_board_at(screen_position: Vector2):
+	var camera := scenario.player.camera
+	var from := camera.project_ray_origin(screen_position)
+	var direction := camera.project_ray_normal(screen_position)
 	if direction.y >= 0:
 		return
 	var on_table := from + direction * (-from.y / direction.y)
 	go_to(Scenario.local_player + roundi(on_table.x / SeatBoard.SEAT_SPACING))
-	get_viewport().set_input_as_handled()

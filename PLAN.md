@@ -30,7 +30,7 @@ M0 concluído; M1 implementado e esperando uma partida de verdade com o mouse pa
 - **Bot** (`core/decisions/bot_player.gd`) e `tools/bot_games.gd`: 1000 partidas headless sem nenhum problema, ~14 ms cada
 - **Apresentação** em `scenes/`, só consumindo eventos e dividida em `TableView` (eventos e onde cada carta aparece), `LocalController` (decisões e input) e `UndoHistory`: mesa 3D, mão em leque com foco por coluna, arrastar para jogar, inimigos engajados, local ativo, anexos e sombras debaixo das cartas, fichas físicas de recurso, dano e progresso, atributos modificados repintados na carta, caixa de ação colorida pelo tipo de decisão, escolhas feitas clicando onde as cartas estão, animações de voo, hover e virada, log e tela de fim de jogo
 - **Dados completos** para as 122 cartas, gerados por `tools/generate_cards.gd`
-- **Rede** (branch `claude/m2-rede-361d91`): lobby, host autoritativo com clientes que repetem as respostas aceitas, hash de estado a cada resposta, reconectar, desfazer em rede, e um board pra cada jogador, lado a lado, com navegação e visão geral. Ver [M2](#m2-multiplayer-online)
+- **Rede**: lobby, host autoritativo com clientes que repetem as respostas aceitas, hash de estado a cada resposta, reconectar, desfazer em rede, e um board pra cada jogador, lado a lado, com navegação e visão geral. Ver [M2](#m2-multiplayer-online)
 
 ### Bugs conhecidos
 
@@ -310,7 +310,7 @@ A alternativa, *lockstep* (todos rodam o engine e trocam só comandos), usa meno
 - [x] Transporte: `ENetMultiplayerPeer` direto (decidido, ver [decisões tomadas](#tomadas)) — `net/net_session.gd`, autoload `Net`
 - [x] Lobby: criar partida, entrar, escolher deck, pronto — `scenes/lobby/lobby.tscn`, com atalhos de linha de comando (`name=`, `host`, `join=`, `ready`, `start`)
 - [x] Controlador remoto e filtragem por jogador — a resposta da mesa vai ao host pelo `Net` e só entra no engine quando volta aceita. Esconder ficou na apresentação (ver "Como ficou", abaixo): a mão e o deck dos outros e as cartas viradas não aparecem na mesa nem no log
-- [x] UI multijogador: um board inteiro pra cada jogador, lado a lado, com a faixa de encontro sempre na frente da câmera; ←/→ (ou as abas nos cantos, ou o nome no painel) passam de um board a outro, ↑/Tab mostram todos de cima e ↓ volta pro seu; ameaça de cada um, de quem é a vez de decidir ("Waiting for…" e o painel de jogadores), primeiro jogador (estrela no painel e linha no log)
+- [x] UI multijogador: um board inteiro pra cada jogador, lado a lado, com a faixa de encontro sempre na frente da câmera; ←/→ (ou as abas nos cantos, ou o nome no painel) passam de um board a outro, ↑/Tab/scroll pra baixo mostram todos de cima, scroll pra cima foca o board sob o mouse e ↓ volta pro seu; ameaça de cada um, de quem é a vez de decidir ("Waiting for…" e o painel de jogadores), primeiro jogador (estrela no painel e linha no log)
 - [x] Entrar e reconectar por replay: o host manda o save (seed + respostas) e o cliente reconstrói a partida e a mesa, como no [Desfazer](#desfazer). O assento é do nome: quem cai tenta de novo sozinho; quem reinicia o jogo volta ao assento
 - [x] Hash de estado para detectar dessincronização (`GameState.snapshot()`, do Desfazer): a cada resposta; o cliente que diverge diz no log e pede o save
 - [x] Desfazer em rede: pedido ao host, que reconstrói e manda a todos; o log diz quem desfez

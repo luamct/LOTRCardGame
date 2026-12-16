@@ -60,7 +60,6 @@ var action_label: Label
 var action_button: Button
 var full_control_label: Label
 var seat_tabs: Array[Button] = []
-var view_caption: Label
 var _modifier_alone := false
 # Quest power against the threat in the staging area, in the banner during the quest phase
 var quest_totals: RichTextLabel
@@ -194,8 +193,7 @@ func restore_prompt(prompt: String):
 
 # ---------------------------------------------------------------- Boards
 
-# One tab at each top corner of the screen for the boards beside the one in view, and
-# a line between them saying whose board is shown
+# One tab at each top corner of the screen for the boards beside the one in view
 func _build_seat_tabs():
 	for direction in [-1, 1]:
 		var tab := Button.new()
@@ -209,22 +207,10 @@ func _build_seat_tabs():
 		tab.grow_horizontal = Control.GROW_DIRECTION_END if direction < 0 else Control.GROW_DIRECTION_BEGIN
 		tab.visible = false
 		seat_tabs.append(tab)
-	view_caption = Label.new()
-	view_caption.add_theme_font_override("font", ACTION_FONT)
-	view_caption.add_theme_font_size_override("font_size", 16)
-	view_caption.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6))
-	view_caption.add_theme_color_override("font_outline_color", Color.BLACK)
-	view_caption.add_theme_constant_override("outline_size", 5)
-	view_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(view_caption)
-	view_caption.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 14)
-	view_caption.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	view_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	view_caption.visible = false
 
 # `left` and `right` name the neighbors ("" for none); `lit` says which side has cards
 # that answer the decision shown, in its `accent`
-func show_seat_tabs(left: String, right: String, lit: Array, accent: Color, caption: String):
+func show_seat_tabs(left: String, right: String, lit: Array, accent: Color):
 	var texts := ["◀  %s" % left, "%s  ▶" % right]
 	for i in 2:
 		var tab := seat_tabs[i]
@@ -232,8 +218,6 @@ func show_seat_tabs(left: String, right: String, lit: Array, accent: Color, capt
 		tab.visible = name_text != ""
 		tab.text = texts[i]
 		_style_button(tab, accent if lit[i] else Color(0.55, 0.5, 0.42))
-	view_caption.text = caption
-	view_caption.visible = caption != ""
 
 func show_full_control(on: bool):
 	full_control_label.visible = on
