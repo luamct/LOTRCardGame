@@ -19,6 +19,10 @@ var _game_log: GDScript
 var _bot_script: GDScript
 var _rejoin_in := -1.0
 
+# On stderr, which is not buffered, so that a log file can be followed during the game
+func _say(text: String, more: String = "") -> void:
+	printerr(text + more)
+
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("join="):
@@ -33,11 +37,11 @@ func _initialize() -> void:
 	_game_log = load("res://core/log/game_log.gd")
 	_bot_script = load("res://core/decisions/bot_player.gd")
 	_net = root.get_node("Net")
-	_net.note.connect(func(text: String): print("  ", text))
+	_net.note.connect(func(text: String): _say("  ", text))
 	_net.connection_changed.connect(_on_connection_changed)
 	_net.game_ready.connect(_on_game_ready)
 	_net.refused.connect(_on_refused)
-	print("%s is looking for a game at %s:%s" % [_options["name"], _options["address"], _options["port"]])
+	_say("%s is looking for a game at %s:%s" % [_options["name"], _options["address"], _options["port"]])
 	_join()
 	_play()
 
@@ -46,14 +50,14 @@ func _join() -> void:
 
 func _on_connection_changed(on: bool) -> void:
 	if on:
-		print("Connected, ready to play")
+		_say("Connected, ready to play")
 		# After the client has introduced itself
 		_net.set_ready.call_deferred(true)
 
 # Turned away (the name is taken, the game started without it): the client gave up, so
 # join again from scratch. An answer refused in the middle of a game is only noted
 func _on_refused(reason: String) -> void:
-	print("  refused: ", reason)
+	_say("  refused: ", reason)
 	_check_turned_away.call_deferred()
 
 func _check_turned_away() -> void:
@@ -61,14 +65,14 @@ func _check_turned_away() -> void:
 		_rejoin_in = REJOIN_SECONDS
 
 func _on_game_ready(label: String) -> void:
-	print("== %s (seat %d, round %d)" % [label, _net.seat + 1, _net.engine.state.round_number])
+	_say("== %s (seat %d, round %d)" % [label, _net.seat + 1, _net.engine.state.round_number])
 	_game_log.player_names = _net.seats.map(func(seat: Dictionary): return seat["name"])
 	_net.engine.event_emitted.connect(_log_event.bind(_net.engine))
 
 func _log_event(event: Dictionary, engine: Object) -> void:
 	var line: String = _game_log.describe(engine.state, event, _net.seat)
 	if line != "":
-		print("  ", line)
+		_say("  ", line)
 
 func _play() -> void:
 	var bot = null

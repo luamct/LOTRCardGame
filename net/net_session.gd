@@ -24,7 +24,12 @@ var address := ""
 var port := DEFAULT_PORT
 var connected := false
 var retry_seconds := 2.0
+# An attempt to connect with no answer for this long is dropped for a new one: ENet
+# spaces its own tries further and further apart, so a host that opens in the middle
+# of an old attempt would wait many seconds for it
+var connect_timeout := 3.0
 var _retry_in := -1.0
+var _connecting_for := -1.0
 
 var active: bool:
 	get: return host != null or client != null
@@ -63,6 +68,11 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(_on_connection_lost)
 
 func _process(delta: float) -> void:
+	if _connecting_for >= 0.0:
+		_connecting_for += delta
+		if _connecting_for > connect_timeout:
+			multiplayer.multiplayer_peer.close()
+			_on_connection_lost()
 	if _retry_in < 0.0:
 		return
 	_retry_in -= delta
@@ -104,6 +114,7 @@ func join_game(player_name: String, deck: String, host_address: String, host_por
 
 func leave() -> void:
 	_retry_in = -1.0
+	_connecting_for = -1.0
 	connected = false
 	if multiplayer.multiplayer_peer != null and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		multiplayer.multiplayer_peer.close()
@@ -123,6 +134,7 @@ func _connect() -> Error:
 		_retry_later()
 		return error
 	multiplayer.multiplayer_peer = peer
+	_connecting_for = 0.0
 	return OK
 
 func _retry_later() -> void:
@@ -183,6 +195,7 @@ func kick(seat_index: int) -> void:
 # ---------------------------------------------------------------- Connection events
 
 func _on_connected() -> void:
+	_connecting_for = -1.0
 	connected = true
 	connection_changed.emit(true)
 	client.connected()
@@ -192,6 +205,7 @@ func _on_connection_lost() -> void:
 		return
 	var was_connected := connected
 	connected = false
+	_connecting_for = -1.0
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	if was_connected:
 		connection_changed.emit(false)

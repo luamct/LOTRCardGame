@@ -85,6 +85,18 @@ func test_two_sessions_play_a_game_over_enet_and_reconnect() -> void:
 	assert_eq(client.client.desyncs, 0)
 	await _cleanup([host, client])
 
+func test_a_client_that_was_waiting_gets_in_soon_after_the_host_opens() -> void:
+	var host := _session("HostSide")
+	var client := _session("ClientSide")
+	client.retry_seconds = 0.1
+	client.connect_timeout = 0.3
+	var port := 19000 + randi() % 2000
+	assert_eq(client.join_game("Bia", DECK, "127.0.0.1", port), OK)
+	await _wait(func(): return false, 2.0)
+	assert_eq(host.host_game("Ana", DECK, port), OK)
+	assert_true(await _wait(func(): return host.seats.size() == 2, 1.0), "Bia gets in on her next try")
+	await _cleanup([host, client])
+
 func _bot(bots: Dictionary, seat: int, engine: GameEngine) -> BotPlayer:
 	if not bots.has(seat) or bots[seat].engine != engine:
 		bots[seat] = BotPlayer.new(engine, seat, 0.0, 40 + seat)
