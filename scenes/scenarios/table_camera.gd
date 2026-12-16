@@ -15,7 +15,8 @@ extends Node
 
 const SLIDE_DURATION := 0.35
 # A trackpad scrolls in many small steps that go on after the fingers leave it: this
-# much moves the camera, once, until the steps stop for PAN_PAUSE_MS
+# much moves the camera, once, until the steps turn around or stop for PAN_PAUSE_MS.
+# A new swipe often starts before the last one's momentum ends, with no pause between
 const PAN_THRESHOLD := 1.5
 const PAN_PAUSE_MS := 150
 # How far the hand sinks below the screen's edge in the overview, in the rig's units
@@ -184,7 +185,7 @@ func _scroll(direction: int, screen_position: Vector2):
 
 func _pan(pan: InputEventPanGesture):
 	var now := Time.get_ticks_msec()
-	if now - _last_pan_ms > PAN_PAUSE_MS:
+	if now - _last_pan_ms > PAN_PAUSE_MS or pan.delta.y * _panned < 0.0:
 		_panned = 0.0
 		_pan_spent = false
 	_last_pan_ms = now
