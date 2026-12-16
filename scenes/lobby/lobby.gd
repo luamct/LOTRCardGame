@@ -10,6 +10,8 @@ extends Control
 # Command line, after `--`, to skip the clicking (testing two windows on one machine):
 #   name=<name>  deck=<deck file name>  port=<n>  host  join=<address>[:<port>]  ready  start
 # `start` makes the host start as soon as everyone is ready.
+# What comes from the command line is for that run only: the saved settings are the ones
+# last used by clicking.
 
 const DECKS_DIR := "res://assets/resources/decks/"
 const SCENARIO_SCENE := "res://scenes/scenarios/scenario.tscn"
@@ -47,7 +49,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 # ---------------------------------------------------------------- Actions
 
 func host() -> void:
-	_save_settings()
 	var error := Net.host_game(_player_name(), _deck(), int(_port_edit.value))
 	if error != OK:
 		_status("Could not open port %d (%s)" % [int(_port_edit.value), error_string(error)])
@@ -56,7 +57,6 @@ func host() -> void:
 	_refresh()
 
 func join() -> void:
-	_save_settings()
 	var error := Net.join_game(_player_name(), _deck(), _address_edit.text.strip_edges(), int(_port_edit.value))
 	if error != OK:
 		_status("Could not connect (%s)" % error_string(error))
@@ -206,8 +206,8 @@ func _build() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 8)
 	box.add_child(buttons)
-	_host_button = _button(buttons, "Host a game", host)
-	_join_button = _button(buttons, "Join", join)
+	_host_button = _button(buttons, "Host a game", func(): _save_settings(); host())
+	_join_button = _button(buttons, "Join", func(): _save_settings(); join())
 	_button(buttons, "Leave", func(): Net.leave(); _status(""); _refresh())
 	_button(buttons, "Play alone", func(): Net.leave(); get_tree().change_scene_to_file(SCENARIO_SCENE))
 
