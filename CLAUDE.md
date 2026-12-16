@@ -197,6 +197,14 @@ Sai com código 1 se alguma partida tiver erro da engine, travar ou passar do li
 
 Cada lado joga com o bot, sem mesa, e imprime o fim e o hash do estado final: as duas linhas têm que bater. Duas janelas na mesma máquina, pelo lobby: `-- windowed name=Ana host start` numa e `-- windowed name=Bia join=127.0.0.1 ready` na outra (as duas janelas dividem o `user://`, e com ele o nome salvo pelo lobby: por isso o `name=`).
 
+Pra testar a rede sozinho, um bot ocupa o outro assento:
+
+```
+~/GameDev/GodotEngine/current/Contents/MacOS/Godot --headless --path . -s tools/net_partner.gd -- join=127.0.0.1 name=Bia deck=mirkwood_muralha think=1.2
+```
+
+Entra na partida aberta pelo lobby (`-- windowed name=Ana host start`), tentando até o host aparecer, e fica pra desfazer, jogo novo e host que fecha e abre de novo, até ser parado. Espera `think` segundos antes de uma resposta que faz algo, passa quase na hora, e imprime o log visto do assento dele.
+
 ### Auditoria da mesa
 
 ```
