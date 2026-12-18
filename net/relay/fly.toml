@@ -1,0 +1,26 @@
+# The relay for online games (net/relay/). Deploy from the repository root, on one machine
+# only (rooms live in its memory):
+#   fly deploy net/relay --remote-only --ha=false
+app = "lotr-relay"
+primary_region = "iad"
+
+[env]
+  PORT = "8916"
+
+[http_service]
+  internal_port = 8916
+  # Fly ends TLS: players connect with wss://, the relay speaks plain ws://
+  force_https = true
+  # Asleep when nobody plays, awake on the next connection: costs next to nothing
+  auto_stop_machines = "suspend"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 150
+    hard_limit = 200
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

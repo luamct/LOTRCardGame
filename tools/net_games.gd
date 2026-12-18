@@ -6,6 +6,10 @@ extends SceneTree
 #   Godot --headless --path . -s tools/net_games.gd -- host [port=7777] [seed=<n>] [deck=<name>]
 #   Godot --headless --path . -s tools/net_games.gd -- join=<address>[:<port>] [name=Bia] [deck=<name>] [crash_at=<answers>]
 #
+# Online, through a relay (net/relay/relay_main.gd): `relay=<url>` on both sides, the
+# host with `room=<code>` (or a code from the relay, printed) and the client with
+# `join=<code>`.
+#
 # The host starts as soon as one client is ready. Each side prints the end of the
 # game and the hash of its final state: the two lines must match. `crash_at` makes
 # the client quit without a word after that many answers in the game; started
@@ -25,7 +29,7 @@ class ErrorCounter extends Logger:
 		pass
 
 func _initialize() -> void:
-	var options := {"port": "7777", "seed": "0", "name": "Bia", "deck": "decklist_1", "crash_at": "-1"}
+	var options := {"port": "7777", "seed": "0", "name": "Bia", "deck": "decklist_1", "crash_at": "-1", "relay": "", "room": ""}
 	var role := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg == "host":
@@ -50,7 +54,14 @@ func _initialize() -> void:
 	var deck := "res://assets/resources/decks/%s.tres" % options["deck"]
 	var port := int(options["port"])
 	var error: int
-	if role == "host":
+	var relay: String = options["relay"]
+	if relay != "":
+		net.room_opened.connect(func(code: String): print("  room ", code))
+		if role == "host":
+			error = net.host_online("Ana", deck, relay, options["room"])
+		else:
+			error = net.join_online(options["name"], deck, options["address"], relay)
+	elif role == "host":
 		error = net.host_game("Ana", deck, port)
 	else:
 		error = net.join_game(options["name"], deck, options["address"], port)
@@ -60,7 +71,7 @@ func _initialize() -> void:
 		return
 	net.note.connect(func(text: String): print("  ", text))
 	net.refused.connect(func(reason: String): print("  refused: ", reason))
-	print("%s on port %d" % ["Hosting" if role == "host" else "Joining", port])
+	print("%s %s" % ["Hosting" if role == "host" else "Joining", ("through " + relay) if relay != "" else "on port %d" % port])
 
 	var bot_script: GDScript = load("res://core/decisions/bot_player.gd")
 	var bot = null

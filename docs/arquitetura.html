@@ -158,8 +158,9 @@ html{scroll-padding-top:72px}
 <tr><td><code>cards/</code></td><td>Texto de carta como código, um script por carta, mais ajudantes compartilhados</td><td><code>card_script.gd</code>, <code>card_scripts.gd</code>, <code>attachments.gd</code>, <code>encounter.gd</code>, <code>scripts/*.gd</code> (48)</td></tr>
 <tr><td><code>scenes/</code></td><td>A mesa 3D: só mostra estado e coleta input</td><td><code>scenarios/scenario.gd</code>, <code>table_view.gd</code>, <code>local_controller.gd</code>, <code>undo_history.gd</code>, <code>card/card.gd</code>, <code>player/player.gd</code>, <code>scenarios/play_area.gd</code>, <code>deck/deck.gd</code></td></tr>
 <tr><td><code>scenes/global/</code></td><td>Autoloads</td><td><code>card_database.gd</code> (carrega as cartas), <code>enums.gd</code>, <code>debug.gd</code></td></tr>
-<tr><td><code>scenes/lobby/</code></td><td>Antes da partida em rede: hospedar, entrar por IP:porta, deck, pronto</td><td><code>lobby.tscn</code>, <code>lobby.gd</code></td></tr>
-<tr><td><code>net/</code></td><td>A partida em rede: o protocolo, sem sockets, e o nó que o leva pelo ENet (autoload <code>Net</code>)</td><td><code>net_host.gd</code>, <code>net_client.gd</code>, <code>net_session.gd</code></td></tr>
+<tr><td><code>scenes/lobby/</code></td><td>Antes da partida em rede: hospedar, entrar por código de sala (online) ou por IP:porta (direto), deck, pronto</td><td><code>lobby.tscn</code>, <code>lobby.gd</code></td></tr>
+<tr><td><code>net/</code></td><td>A partida em rede: o protocolo, sem sockets, e o nó que o leva pelo ENet ou pelo relay (autoload <code>Net</code>)</td><td><code>net_host.gd</code>, <code>net_client.gd</code>, <code>net_session.gd</code></td></tr>
+<tr><td><code>net/relay/</code></td><td>O relay das partidas online: salas por código, repassa mensagens, não sabe nada do jogo. Roda no Fly.io (<code>lotr-relay</code>)</td><td><code>relay_server.gd</code>, <code>relay_link.gd</code>, <code>relay_main.gd</code>, <code>Dockerfile</code>, <code>fly.toml</code></td></tr>
 <tr><td><code>scripts/resources/</code></td><td>Tipos de dado editáveis no inspetor</td><td><code>card_data.gd</code>, <code>quest_card_data.gd</code>, <code>decklist.gd</code>, <code>scenario_data.gd</code></td></tr>
 <tr><td><code>assets/resources/</code></td><td>Os dados em si: cartas geradas, decks, cenário</td><td><code>cards/Revised Core Set/*.tres</code>, <code>decks/decklist_1.tres</code>, <code>scenarios/Passage Through Mirkwood.tres</code></td></tr>
 <tr><td><code>assets/database/</code></td><td>Fontes brutas: JSON scrapeado e extras curados</td><td><code>jsons/Revised Core Set.json</code>, <code>jsons/Revised Core Set - extras.json</code></td></tr>
@@ -405,6 +406,9 @@ Godot --headless --path . -s tools/bot_games.gd -- 1 7 0.0 log    # transcriçã
 <div>
 <h3>Um save serve pra tudo</h3>
 <p>Começar, entrar atrasado, reconectar, desfazer, refazer, ressincronizar e jogo novo são a mesma mensagem <code>game</code>: o cliente reconstrói o engine com <code>GameEngine.from_save()</code> e a cena recarrega e se monta do estado (<code>TableView.rebuild</code>), como no desfazer solo. O log diz quem desfez.</p>
+<h3>Dois caminhos até o host</h3>
+<p><strong>Online</strong> (o padrão do lobby): todos se ligam por WebSocket ao relay (<code>wss://lotr-relay.fly.dev</code>); o host abre uma sala e recebe um código de 4 letras, os outros entram com ele. O relay só repassa as mensagens entre o host e cada convidado (<code>RelayServer</code>, do lado de cada máquina <code>RelayLink</code>); quem decide continua sendo o host, então regra ou carta nova não pede deploy do relay. Um convidado pode entrar na sala antes do host e fica esperando; o host que volta pede o mesmo código (o lobby lembra o último) e recebe a sala e os convidados de volta.</p>
+<p><strong>Direto</strong>: ENet no IP e porta do host (LAN, ou uma VPN como o Tailscale). Os testes em processo usam os dois; os dois processos do <code>test.sh</code> passam por um relay local.</p>
 <h3>Reconectar</h3>
 <p>O assento é do nome. Quem cai continua vendo a mesa e tenta de novo a cada 2 s; quem reinicia o jogo e entra com o mesmo nome toma o assento, mesmo antes de a conexão velha expirar.</p>
 <h3>Dessincronização</h3>

@@ -315,7 +315,8 @@ A alternativa, *lockstep* (todos rodam o engine e trocam só comandos), usa meno
 - [x] Hash de estado para detectar dessincronização (`GameState.snapshot()`, do Desfazer): a cada resposta; o cliente que diverge diz no log e pede o save
 - [x] Desfazer em rede: pedido ao host, que reconstrói e manda a todos; o log diz quem desfez
 - [x] Testes: dois engines conectados localmente, jogados por bots — em memória (`tests/net/test_net_game.gd`), por ENet no mesmo processo (`tests/net/test_enet.gd`), a mesa de um cliente auditada (`table_audit.gd net=client`) e dois processos com o cliente caindo e voltando (`tools/net_games.gd`), tudo no `./tools/test.sh`
-- [ ] **Jogar uma partida em duas máquinas de verdade**, com o mouse, até vitória ou derrota (Tailscale/ZeroTier ou porta redirecionada)
+- [x] **Relay online** (18/12/2026): salas por código num servidor que só repassa mensagens (`net/relay/`, no Fly.io como `lotr-relay`, em `iad`), sem porta aberta nem VPN. O lobby entra online por padrão; o direto por IP continua. Testado em processo (`tests/net/test_relay.gd`), em dois processos por um relay local no `test.sh` e numa partida de bots pelo relay no Fly
+- [ ] **Jogar uma partida em duas máquinas de verdade**, com o mouse, até vitória ou derrota (online pelo relay, ou direto por Tailscale/ZeroTier)
 
 ### Menos espera
 
@@ -339,7 +340,8 @@ Com mais de um jogador, a ordem estrita das regras faz todo mundo esperar por ja
 - Na visão geral, com 3 ou 4 jogadores, as cartas ficam bem pequenas: serve pra ver onde está cada coisa, a leitura é no board do jogador ou passando o mouse
 - Sem chat; sem confirmação dos outros pra desfazer (qualquer um desfaz, e o log diz quem)
 - O host que sai encerra a partida: os clientes ficam tentando reconectar. Não há troca de host
-- Conexão que cai sem aviso só é notada quando o ENet desiste (dezenas de segundos), a não ser que o jogador volte antes
+- Conexão que cai sem aviso só é notada quando o ENet desiste (dezenas de segundos), ou, online, pelo heartbeat do WebSocket, a não ser que o jogador volte antes
+- O relay guarda as salas na memória de uma máquina só: um deploy no meio de uma partida derruba as salas (todos voltam sozinhos quando o host reabre a sala). Fica em Ashburn (`iad`), porque o Fly não cria mais máquinas em São Paulo: uns 120-150 ms do Brasil, irrelevante num jogo por turnos
 - Regras simplificadas pela [espera menor](#menos-espera): numa janela de ação, quem passou não ganha outra chance se outro agir depois; os ataques inimigos de jogadores diferentes se resolvem na ordem em que cada um responde, não na ordem de turno
 
 ### Por que rede antes do M3
@@ -418,6 +420,7 @@ O contrapeso considerado: se jogar online não fosse prioridade, adiar custa pou
 - **Artes das cartas** (dezembro de 2026): o jogo usa WebP reduzidos em `assets/cards/` (22 MB); os scans originais e brutos saíram do git e ficam em `~/GameDev/Assets/LOTRCardGame/scans/`
 - **Desfazer por replay** (dezembro de 2026): voltar é reconstruir a partida com menos respostas, não restaurar cópias do estado. Pede determinismo, protegido por testes; ver [Desfazer](#desfazer)
 - **Transporte da rede** (14/12/2026): `ENetMultiplayerPeer` direto, com amigos entrando por Tailscale/ZeroTier ou redirecionamento de porta. Sem servidor; WebRTC ou Steam ficam para depois, se for preciso
+- **Relay online** (18/12/2026): pra ninguém precisar de VPN nem abrir porta, um relay WebSocket com salas por código, como o do gmtk-2026, mas só repassando mensagens: o host continua autoritativo, e o relay não precisa de deploy quando as regras mudam. Host no servidor foi descartado por isso (cada carta nova pediria deploy, e versão diferente entre servidor e jogadores dessincroniza)
 - **M2 num branch próprio** (14/12/2026): a rede é desenvolvida numa sessão com worktree separado, enquanto ajustes menores seguem no `main`; o branch da rede se atualiza com o `main` com frequência
 - **Histórico sem os scans** (13/12/2026): `assets/database/scans/` removido de todos os commits com `git filter-branch` e force push; o `.git` foi de 486 MB para 35 MB. Backup de antes em `~/GameDev/Assets/LOTRCardGame/repo-antes-da-reescrita-2026-12-13.git`
 

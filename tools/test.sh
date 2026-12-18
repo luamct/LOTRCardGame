@@ -4,7 +4,8 @@
 # (the real scene, headless) while undoing and redoing: the parts unit tests miss.
 # The table is audited alone, with two players, and as the client of a network
 # game over ENet on localhost; the audits run in the background meanwhile. And two
-# processes play a network game, the client crashing midway and coming back.
+# processes play a network game through a local relay, the client crashing midway
+# and coming back.
 GODOT="${GODOT:-$HOME/GameDev/GodotEngine/current/Contents/MacOS/Godot}"
 cd "$(dirname "$0")/.." || exit 1
 # Registers new class_name scripts before running
@@ -25,22 +26,26 @@ audit 120 0.3 seed=3 players=2 &
 audit 120 0.3 seed=5 net=client &
 net_processes() {
 	port=$((20000 + $$ % 9000))
-	"$GODOT" --headless --path . -s tools/net_games.gd -- host "port=$port" seed=4 > "$audits/net-host.out" 2>&1 &
+	relay="relay=ws://127.0.0.1:$port"
+	"$GODOT" --headless --path . -s net/relay/relay_main.gd -- "port=$port" > "$audits/net-relay.out" 2>&1 &
+	relay_pid=$!
+	"$GODOT" --headless --path . -s tools/net_games.gd -- host "$relay" room=TEST seed=4 > "$audits/net-host.out" 2>&1 &
 	host_pid=$!
 	sleep 1
 	# Kills itself on purpose; the subshell keeps the shell's "Killed" line out of the output
-	("$GODOT" --headless --path . -s tools/net_games.gd -- "join=127.0.0.1:$port" crash_at=80 > "$audits/net-crash.out" 2>&1; true) 2>/dev/null
-	"$GODOT" --headless --path . -s tools/net_games.gd -- "join=127.0.0.1:$port" > "$audits/net-client.out" 2>&1
+	("$GODOT" --headless --path . -s tools/net_games.gd -- join=TEST "$relay" crash_at=80 > "$audits/net-crash.out" 2>&1; true) 2>/dev/null
+	"$GODOT" --headless --path . -s tools/net_games.gd -- join=TEST "$relay" > "$audits/net-client.out" 2>&1
 	client_status=$?
 	wait $host_pid
 	host_status=$?
+	kill $relay_pid 2>/dev/null
 	host_end=$(grep "Game over" "$audits/net-host.out")
 	client_end=$(grep "Game over" "$audits/net-client.out")
 	if [ $host_status -ne 0 ] || [ $client_status -ne 0 ] || [ -z "$host_end" ] || [ "$host_end" != "$client_end" ]; then
 		echo "NETWORK FAIL (two processes):" > "$audits/net.result"
 		cat "$audits/net-host.out" "$audits/net-client.out" | grep -vE "^Godot|^Loading|^$" >> "$audits/net.result"
 	else
-		echo "network, two processes, client crashed and came back: $host_end" > "$audits/net.result"
+		echo "network, two processes through the relay, client crashed and came back: $host_end" > "$audits/net.result"
 	fi
 }
 net_processes &

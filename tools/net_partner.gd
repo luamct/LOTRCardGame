@@ -4,6 +4,7 @@ extends SceneTree
 # hosted from the lobby and plays its seat, headless, at a pace that can be followed.
 #
 #   Godot --headless --path . -s tools/net_partner.gd -- [join=<address>[:<port>]] [name=Bia] [deck=<name>] [think=<seconds>]
+#   Godot --headless --path . -s tools/net_partner.gd -- room=<code> [relay=<url>] ...     (online, through the relay)
 #
 # It can start before the host: it keeps trying. It stays for undos, new games and a
 # host that closes and opens again, until it is stopped (Ctrl+C). Prints the game log,
@@ -14,7 +15,8 @@ const PASS_SECONDS := 0.15
 const REJOIN_SECONDS := 3.0
 
 var _net: Node
-var _options := {"address": "127.0.0.1", "port": "7777", "name": "Bia", "deck": "mirkwood_muralha", "think": "1.2"}
+var _options := {"address": "127.0.0.1", "port": "7777", "name": "Bia", "deck": "mirkwood_muralha", "think": "1.2",
+	"room": "", "relay": ""}
 var _game_log: GDScript
 var _bot_script: GDScript
 var _rejoin_in := -1.0
@@ -37,15 +39,24 @@ func _initialize() -> void:
 	_game_log = load("res://core/log/game_log.gd")
 	_bot_script = load("res://core/decisions/bot_player.gd")
 	_net = root.get_node("Net")
+	if _options["relay"] == "":
+		_options["relay"] = _net.get_script().get_script_constant_map()["RELAY_URL"]
 	_net.note.connect(func(text: String): _say("  ", text))
 	_net.connection_changed.connect(_on_connection_changed)
 	_net.game_ready.connect(_on_game_ready)
 	_net.refused.connect(_on_refused)
-	_say("%s is looking for a game at %s:%s" % [_options["name"], _options["address"], _options["port"]])
+	if _options["room"] != "":
+		_say("%s is looking for room %s at %s" % [_options["name"], _options["room"], _options["relay"]])
+	else:
+		_say("%s is looking for a game at %s:%s" % [_options["name"], _options["address"], _options["port"]])
 	_join()
 	_play()
 
 func _join() -> void:
+	var deck := "res://assets/resources/decks/%s.tres" % _options["deck"]
+	if _options["room"] != "":
+		_net.join_online(_options["name"], deck, _options["room"], _options["relay"])
+		return
 	_net.join_game(_options["name"], "res://assets/resources/decks/%s.tres" % _options["deck"], _options["address"], int(_options["port"]))
 
 func _on_connection_changed(on: bool) -> void:

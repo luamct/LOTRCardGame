@@ -43,12 +43,13 @@ Duas camadas, com fronteira rígida:
 
 ### Rede: `net/`
 
-Host autoritativo, clientes por replay. Só o engine do host decide: ele aceita cada resposta (da própria mesa ou de um cliente) e a manda a todos com o `snapshot_hash()` do estado. O cliente guarda uma **cópia** da partida, montada do save do host e levada adiante repetindo as respostas aceitas; o hash de cada resposta detecta dessincronização (log "Desync (rodada, fase): …") e o cliente pede o save de novo. Não passa evento pela rede: a mesa de cada máquina escuta o próprio engine.
+Host autoritativo, clientes por replay. Dois caminhos até o host: **online**, pelo relay (o padrão do lobby: o host recebe um código de sala de 4 letras e os outros entram com ele, sem porta aberta nem VPN), ou **direto**, por ENet no IP e porta do host. Só o engine do host decide: ele aceita cada resposta (da própria mesa ou de um cliente) e a manda a todos com o `snapshot_hash()` do estado. O cliente guarda uma **cópia** da partida, montada do save do host e levada adiante repetindo as respostas aceitas; o hash de cada resposta detecta dessincronização (log "Desync (rodada, fase): …") e o cliente pede o save de novo. Não passa evento pela rede: a mesa de cada máquina escuta o próprio engine.
 
 - **`NetHost`** / **`NetClient`** — o protocolo, sem sockets (mensagens saem por um `Callable` `send` e entram por `receive`), testado em memória por `tests/helpers/net_table.gd`. Mensagens: `hello`, `deck`, `ready`, `answer` (com `decision`, o `id` da decisão respondida, pra recusar resposta atrasada sem recusar as simultâneas), `undo` (`undo`/`phase`/`redo`), `resync`, `new_game`; o host manda `seats`, `game` (save + hash + rótulo), `answer`, `refused`, `note`
 - **Um save pra tudo**: começar, entrar atrasado, reconectar, desfazer/refazer (feitos no host, que reconstrói e manda a todos; o log diz quem), ressincronizar e jogo novo são a mesma mensagem `game`
 - **Assento é do nome**: quem cai tenta de novo sozinho a cada `retry_seconds`; quem reinicia o jogo e entra com o mesmo nome toma o assento, mesmo antes de a conexão velha expirar
-- **`NetSession`** (autoload `Net`) — o ENet (`ENetMultiplayerPeer`, porta padrão 7777) e duas RPCs (`_to_host`, `_to_client`). Nos testes, duas sessões vivem no mesmo processo, cada uma sob um nó com seu próprio `SceneMultiplayer` (`tree.set_multiplayer(api, caminho)`)
+- **`NetSession`** (autoload `Net`) — o transporte. Direto (`host_game`/`join_game`): o ENet (`ENetMultiplayerPeer`, porta padrão 7777) e duas RPCs (`_to_host`, `_to_client`). Online (`host_online`/`join_online`, sinal `room_opened(code)`): um `RelayLink` ao relay. Nos testes, duas sessões vivem no mesmo processo, cada uma sob um nó com seu próprio `SceneMultiplayer` (`tree.set_multiplayer(api, caminho)`)
+- **Relay** (`net/relay/`) — `RelayServer` guarda salas na memória e só repassa mensagens entre o host de cada sala e seus convidados (frames `var_to_bytes` de dicionários com `op`); não sabe nada do jogo, então regra ou carta nova não pede deploy. Um convidado pode entrar antes do host e espera na sala; o host que volta pedindo o mesmo código (o lobby lembra o último em `user://network.cfg`) recebe a sala e os convidados de volta. `RelayLink` é o lado de cada máquina. Está no Fly.io como `lotr-relay` (`wss://lotr-relay.fly.dev`, `NetSession.RELAY_URL`), uma máquina só em `iad` (o Fly não cria mais em São Paulo), dormindo quando ninguém joga. Deploy: `fly deploy net/relay --remote-only --ha=false` (a imagem roda o Godot oficial sobre os dois scripts, sem o jogo). Local: `Godot --headless --path . -s net/relay/relay_main.gd -- port=8916`
 - **Esconder** é da apresentação: mão e deck dos outros e cartas viradas não aparecem na mesa nem no log (`GameLog.describe(state, evento, viewer)`). A cópia do cliente tem a seed, então um cliente modificado poderia ver tudo; num jogo cooperativo entre amigos, aceito
 
 ### Dados: `scripts/resources/`
@@ -195,15 +196,16 @@ Sai com código 1 se alguma partida tiver erro da engine, travar ou passar do li
 ~/GameDev/GodotEngine/current/Contents/MacOS/Godot --headless --path . -s tools/net_games.gd -- join=127.0.0.1:7777               # volta e termina
 ```
 
-Cada lado joga com o bot, sem mesa, e imprime o fim e o hash do estado final: as duas linhas têm que bater. Duas janelas na mesma máquina, pelo lobby: `-- windowed name=Ana host start` numa e `-- windowed name=Bia join=127.0.0.1 ready` na outra (as duas janelas dividem o `user://`, e com ele o nome salvo pelo lobby: por isso o `name=`).
+Cada lado joga com o bot, sem mesa, e imprime o fim e o hash do estado final: as duas linhas têm que bater. Pelo relay, os dois lados levam `relay=<url>`, o host `room=<código>` e o cliente `join=<código>` (é assim que o `test.sh` roda, com um relay local). Duas janelas na mesma máquina, pelo lobby: `-- windowed name=Ana host=ABCD start` numa e `-- windowed name=Bia join=ABCD ready` na outra, online pelo relay do Fly; ou `direct` nas duas, com `join=127.0.0.1`, pelo ENet (as duas janelas dividem o `user://`, e com ele o nome salvo pelo lobby: por isso o `name=`). O lobby abre online, a menos que o último clique tenha sido no direto; `relay=ws://127.0.0.1:8916` usa um relay local.
 
 Pra testar a rede sozinho, um bot ocupa o outro assento:
 
 ```
-~/GameDev/GodotEngine/current/Contents/MacOS/Godot --headless --path . -s tools/net_partner.gd -- join=127.0.0.1 name=Bia deck=mirkwood_muralha think=1.2
+~/GameDev/GodotEngine/current/Contents/MacOS/Godot --headless --path . -s tools/net_partner.gd -- room=ABCD name=Bia deck=mirkwood_muralha think=1.2     # online, pelo relay
+~/GameDev/GodotEngine/current/Contents/MacOS/Godot --headless --path . -s tools/net_partner.gd -- join=127.0.0.1 name=Bia deck=mirkwood_muralha think=1.2  # direto
 ```
 
-Entra na partida aberta pelo lobby (`-- windowed name=Ana host start`), tentando até o host aparecer, e fica pra desfazer, jogo novo e host que fecha e abre de novo, até ser parado. Espera `think` segundos antes de uma resposta que faz algo, passa quase na hora, e imprime o log visto do assento dele.
+Entra na partida aberta pelo lobby (`-- windowed name=Ana host=ABCD start`, ou `direct host start`), tentando até o host aparecer, e fica pra desfazer, jogo novo e host que fecha e abre de novo, até ser parado. Espera `think` segundos antes de uma resposta que faz algo, passa quase na hora, e imprime o log visto do assento dele.
 
 ### Auditoria da mesa
 
