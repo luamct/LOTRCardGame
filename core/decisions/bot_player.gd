@@ -225,7 +225,12 @@ func _attackers(cards: Array[CardState], enemy: CardState) -> Array[CardState]:
 		total += engine.stat(card, &"attack")
 	return chosen
 
-func _attach_target(cards: Array[CardState], card_id: int) -> Array[CardState]:
+func _attach_target(targets: Array[CardState], card_id: int) -> Array[CardState]:
+	# Heroes of others only when none of its own can take the card: the attachment
+	# stays with the bot, so its abilities would spend its own cards on someone else
+	var cards := targets.filter(func(c: CardState): return c.controller == player)
+	if cards.is_empty():
+		cards = targets
 	var card_name := state.card(card_id).definition.name if card_id >= 0 else ""
 	match card_name:
 		"Steward of Gondor":

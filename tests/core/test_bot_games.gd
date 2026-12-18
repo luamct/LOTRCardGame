@@ -24,3 +24,17 @@ func test_a_finished_game_replays_to_the_same_end() -> void:
 	for zone in [GameState.Zone.HAND, GameState.Zone.DISCARD, GameState.Zone.PLAY_AREA]:
 		assert_eq(copy.state.zone(zone, 0), game.engine.state.zone(zone, 0))
 	assert_eq(copy.state.zone(GameState.Zone.VICTORY_DISPLAY), game.engine.state.zone(GameState.Zone.VICTORY_DISPLAY))
+
+func test_a_bot_attaches_to_its_own_heroes_in_a_game_of_several() -> void:
+	var fixture := GameFixture.multi(2)
+	var bot := BotPlayer.new(fixture.engine, 1)
+	var heroes := fixture.engine.state.all_heroes()
+	for card_name in ["Protector of Lórien", "Steward of Gondor", "Forest Snare"]:
+		var card := fixture.create(card_name, GameState.Zone.HAND, 1)
+		var decision := Decision.new(Decision.Type.SELECT_CARDS, 1, "", heroes.map(func(c: CardState): return c.id), func(_a): pass)
+		decision.kind = &"attach_target"
+		decision.min_count = 1
+		decision.max_count = 1
+		decision.context = {"card": card.id}
+		var chosen: Array = bot.answer(decision)
+		assert_eq(fixture.engine.state.card(chosen[0]).controller, 1, card_name)
