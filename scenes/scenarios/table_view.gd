@@ -296,6 +296,7 @@ func _apply_event(event: Dictionary) -> float:
 		_show_stats()
 		if engine.state.phase == GameState.Phase.QUEST and not _quest_resolved:
 			ui.set_willpower(_committed_willpower())
+			ui.set_questing_threat(_staging_threat())
 	return wait
 
 func _show_stats():
@@ -414,10 +415,20 @@ func show_phase(phase: GameState.Phase):
 	ui.set_turn_phase(phase as Enums.TurnPhase)
 	if phase == GameState.Phase.QUEST:
 		ui.set_willpower(_committed_willpower())
-		ui.set_questing_threat(engine.staging_threat())
+		ui.set_questing_threat(_staging_threat())
 		ui.show_questing_panel()
 	elif phase == GameState.Phase.TRAVEL:
 		ui.hide_questing_panel()
+
+# The threat of the cards the table shows in the staging area, which may be behind
+# the engine's while revealed cards are still being animated
+func _staging_threat() -> int:
+	var total := 0
+	for card: Card in scenario.staging_area.cards:
+		var card_state := engine.state.card(card.card_id)
+		if card_state.zone == GameState.Zone.STAGING_AREA and not engine.prevents(&"contribute_threat", card_state):
+			total += engine.stat(card_state, &"threat")
+	return total
 
 func _committed_willpower() -> int:
 	var total := 0
@@ -624,6 +635,8 @@ func audit() -> Array[String]:
 		problems.append("hand shows %d cards, state has %d" % [player.hand_cards.size(), s.zone(GameState.Zone.HAND, local).size()])
 	if s.phase == GameState.Phase.QUEST and not _quest_resolved and ui.quest_power != engine.committed_willpower():
 		problems.append("quest power shows %d, committed willpower is %d" % [ui.quest_power, engine.committed_willpower()])
+	if s.phase == GameState.Phase.QUEST and not _quest_resolved and ui.questing_threat != engine.staging_threat():
+		problems.append("questing threat shows %d, staging threat is %d" % [ui.questing_threat, engine.staging_threat()])
 	for card_state: CardState in s.cards.values():
 		var where := "%s (#%d, %s)" % [card_state.definition.name, card_state.id, GameState.Zone.keys()[card_state.zone]]
 		if card_state.zone in [GameState.Zone.DECK, GameState.Zone.ENCOUNTER_DECK]:
