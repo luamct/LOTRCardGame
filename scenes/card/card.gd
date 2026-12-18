@@ -408,6 +408,10 @@ func stop_motion():
 func set_resources(amount: int):
 	$ResourceComponent.set_resources(amount)
 
+# The coins sit at the card's place in its row, which the row gives here
+func anchor_coins(place: Vector3, duration: float):
+	$ResourceComponent.anchor_to(place, duration)
+
 func set_exhausted(on: bool):
 	exhausted = on
 	create_tween().tween_property(self, "rotation_degrees:y", rest_rotation_y(), TWEEN_DURATION)

@@ -2,7 +2,9 @@
 class_name PlayArea
 extends MeshInstance3D
 
-const spacing: float = 0.50 # Percentage of card width
+# The gap between cards in the row, as a share of a card's width. Engaged enemies keep a
+# wide one: their shadow cards peek out to the right
+@export var spacing: float = 0.2
 # Cards in a row sit this high so the attachments and shadows tucked under them
 # (Card.UNDER_DEPTH each) stay above the board, which is at y = -0.01
 const BASE_HEIGHT := 0.15
@@ -87,5 +89,8 @@ func reposition_cards():
 		var pos: Vector3 = Vector3(
 			card_width/2 + i * step,
 			BASE_HEIGHT + 0.01 * i,
-			card_height/2 - (COMMIT_ADVANCE if card.committed else 0.0))
+			card_height/2)
+		card.anchor_coins(to_global(pos), 0.3)
+		if card.committed:
+			pos.z -= COMMIT_ADVANCE
 		card.move_to(pos, Vector3(0, card.rest_rotation_y(), 0), 0.3)

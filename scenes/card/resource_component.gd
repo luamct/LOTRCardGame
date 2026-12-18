@@ -1,8 +1,9 @@
 class_name ResourceComponent
 extends Node3D
 
-# Resource chips beside a card. The component is top level and follows only the
-# card's position, so the chips stay put when the card exhausts and turns.
+# Resource coins below a card. The component is top level and stays at the card's place
+# in its row (`anchor_to`), not at the card itself: the coins don't move when the card
+# exhausts, steps forward to the quest or is hovered, only when the row makes room
 
 @export var resource_token_scene: PackedScene
 
@@ -15,17 +16,22 @@ const SPACING := 1.05
 const FIRST_Z := 4.35
 const DROP_HEIGHT := 0.3
 
+var _move: Tween
+
 func _ready():
 	top_level = true
-	_follow()
+	global_position = get_parent().global_position
 
-func _process(_delta):
-	_follow()
-
-func _follow():
-	var target: Vector3 = get_parent().global_position
-	if not global_position.is_equal_approx(target):
-		global_position = target
+func anchor_to(place: Vector3, duration: float):
+	if _move:
+		_move.kill()
+	if global_position.is_equal_approx(place):
+		return
+	if Card.instant_moves or duration <= 0.0:
+		global_position = place
+		return
+	_move = create_tween()
+	_move.tween_property(self, "global_position", place, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 # Coins keep their place: a new one drops into the first free slot, and a payment takes
 # the coins marked for it before the last ones
