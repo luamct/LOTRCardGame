@@ -79,7 +79,7 @@ func build_seats():
 		if index != Scenario.local_player:
 			boards[index] = SeatBoard.build(scenario, index)
 	for board: SeatBoard in boards.values():
-		board.name_plate.visible = boards.size() > 1
+		board.name_plate.visible = SeatBoard.SHOW_NAME_PLATES and boards.size() > 1
 	if boards.size() > 1:
 		boards[Scenario.local_player].tint_local(scenario)
 	refresh_seat_tabs()

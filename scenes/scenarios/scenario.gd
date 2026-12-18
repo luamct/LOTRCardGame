@@ -13,6 +13,9 @@ extends Node3D
 # and the table is rebuilt from it, as after a solo undo.
 
 const SAVE_PATH := "user://last_game.save"
+# The panel under the phases with every player's threat, hand and deck, off for now:
+# without it the local threat counter shows instead
+const SHOW_PLAYERS_PANEL := false
 
 # The player this table belongs to: 0 alone, the seat in a network game
 static var local_player := 0
@@ -130,7 +133,7 @@ func _join_network():
 func _add_players_panel():
 	view.build_seats()
 	GameLog.player_names = player_names() if net != null else []
-	if engine.state.players.size() > 1:
+	if SHOW_PLAYERS_PANEL and engine.state.players.size() > 1:
 		view.players_panel = PlayersPanel.new()
 		ui.add_child(view.players_panel)
 		view.players_panel.player_clicked.connect(view.table_camera.go_to)
