@@ -352,6 +352,9 @@ func _show_event(event: Dictionary) -> float:
 		&"encounter_peeked":
 			if event["player"] == Scenario.local_player:
 				return _show_peek(event["card"])
+		&"shadow_peeked":
+			if event["player"] == Scenario.local_player:
+				return _show_peek(event["card"], false)
 		&"round_started":
 			ui.set_round(event["round"])
 		&"phase_started":
@@ -510,11 +513,18 @@ func _leave_resolve_spot(card: Card, to: GameState.Zone, event: Dictionary) -> f
 # what they saw, and goes back onto the deck with their next answer. Its node is only a
 # view: the card is still in the deck, so it is not one of `cards`
 var _peeked: Card
+var _peeked_from_deck := true
 
-func _show_peek(card_id: int) -> float:
+# A card only this player may look at, held up face up until their next answer: the top
+# of the encounter deck (it flies back there) or a shadow card (the copy just vanishes)
+func _show_peek(card_id: int, from_deck: bool = true) -> float:
 	release_peek()
 	_peeked = Card.create(card_id, engine.state.card(card_id).definition, null)
-	scenario.encounter_deck.show_top(_peeked)
+	_peeked_from_deck = from_deck
+	if from_deck:
+		scenario.encounter_deck.show_top(_peeked)
+	else:
+		_resolve_spot.add_child(_peeked)
 	return _hold_up(_peeked)
 
 # The pile the clicked card lies in, laid out by the UI from the state: index 0, the top,
@@ -535,7 +545,10 @@ func show_pile_of(card: Card):
 
 func release_peek():
 	if _peeked != null and is_instance_valid(_peeked):
-		scenario.encounter_deck.hide_top(_peeked)
+		if _peeked_from_deck:
+			scenario.encounter_deck.hide_top(_peeked)
+		else:
+			_peeked.queue_free()
 	_peeked = null
 
 func _hide(card: Card) -> float:

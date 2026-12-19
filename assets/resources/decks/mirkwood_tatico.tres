@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="DeckList" load_steps=3 format=3 uid="uid://10ot46l8adco3"]
+
+[ext_resource type="Script" path="res://scripts/resources/decklist.gd" id="1_1pn5d"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_w1jlp"]
+
+[resource]
+script = ExtResource("1_1pn5d")
+cards = Array[ExtResource("1_w1jlp")]([])
+decklist = "Tático (Mirkwood)
+
+Legolas (Core Set)
+Gimli (Core Set)
+Thalin (Core Set)
+
+3x Gandalf (Core Set)
+3x Veteran Axehand (Core Set)
+3x Gondorian Spearman (Core Set)
+3x Horseback Archer (Core Set)
+3x Beorn (Core Set)
+3x Brok Ironfist (Core Set)
+3x Blade Mastery (Core Set)
+3x Rain of Arrows (Core Set)
+3x Feint (Core Set)
+3x Quick Strike (Core Set)
+3x Thicket of Spears (Core Set)
+3x Swift Strike (Core Set)
+2x Stand Together (Core Set)
+3x Blade of Gondolin (Core Set)
+3x Citadel Plate (Core Set)
+3x Dwarven Axe (Core Set)
+3x Horn of Gondor (Core Set)"

@@ -25,7 +25,7 @@ PLAYER_TYPES = ["Hero", "Ally", "Attachment", "Event"]
 TYPE_NAMES = {"Hero": "Herói", "Ally": "Aliado", "Attachment": "Anexo", "Event": "Evento", "Enemy": "Inimigo",
               "Location": "Local", "Treachery": "Traição", "Objective": "Objetivo", "Quest": "Missão"}
 DIFFICULTY = ["Trivial", "Fácil", "Média", "Difícil"]
-DONE, PENDING, OTHER = "implementada", "falta", "outro cenário"
+DONE, PENDING = "implementada", "falta"
 
 
 def _value(text, key):
@@ -60,13 +60,12 @@ def load_cards():
         if card["type"] == "Quest":
             card["text"] = (_value(text, "text_a") + "\n" + _value(text, "text_b")).strip()
         player = card["type"] in PLAYER_TYPES
-        if not player and card["encounter_set"] not in scenario_sets:
-            card["status"] = OTHER
-        elif (SCRIPTS_DIR / script_file(card["name"])).exists() or keywords_only(card):
+        if (SCRIPTS_DIR / script_file(card["name"])).exists() or keywords_only(card):
             card["status"] = DONE
         else:
             card["status"] = PENDING
         card["player"] = player
+        card["other"] = not player and card["encounter_set"] not in scenario_sets
         card["group"] = card["sphere"] if player else card["encounter_set"]
         entry = catalog["cartas"].get(card["name"])
         if entry is None:
@@ -104,8 +103,8 @@ def section():
     """Returns (title, html, css, js) for the section"""
     cards, tags = load_cards()
     player = [c for c in cards if c["player"]]
-    scenario = [c for c in cards if not c["player"] and c["status"] != OTHER]
-    other = [c for c in cards if c["status"] == OTHER]
+    scenario = [c for c in cards if not c["player"] and not c["other"]]
+    other = [c for c in cards if c["other"]]
     pending_player = [c for c in player if c["status"] == PENDING]
 
     def done(group):
@@ -115,7 +114,7 @@ def section():
     tiles = [
         ("Cartas de jogador", "%d de %d" % (done(player), len(player)), "implementadas"),
         ("Encontro e missão de Mirkwood", "%d de %d" % (done(scenario), len(scenario)), "implementadas"),
-        ("Outro cenário", str(len(other)), "cartas de encontro fora de Passage Through Mirkwood, fora do escopo do M3"),
+        ("Encontro dos outros cenários", "%d de %d" % (done(other), len(other)), "implementadas; as missões de Journey Along the Anduin e Escape from Dol Guldur ainda não existem"),
         ("Jogador pendentes", str(len(pending_player)), " · ".join(
             "%d %s" % (len(group), DIFFICULTY[d].lower()) for d, group in enumerate(by_difficulty))),
     ]
@@ -167,12 +166,12 @@ def section():
                '<label>Tag<select id="f-tag"><option value="">todas</option>%s</select></label>'
                '<button type="button" id="f-clear">Limpar</button></div>'
                '<p class="muted" id="f-count"></p>' % (
-                   options([DONE, PENDING, OTHER]), options(types, TYPE_NAMES), options(groups),
+                   options([DONE, PENDING]), options(types, TYPE_NAMES), options(groups),
                    options([str(d) for d in range(4)], {str(d): DIFFICULTY[d] for d in range(4)}),
                    options(sorted(tags))))
     body = []
     for c in cards:
-        status_cls = {DONE: "s-done", PENDING: "s-pending", OTHER: "s-other"}[c["status"]]
+        status_cls = {DONE: "s-done", PENDING: "s-pending"}[c["status"]]
         body.append(
             '<tr data-status="%s" data-type="%s" data-group="%s" data-diff="%d" data-tags="%s" data-text="%s">'
             '<td><span title="%s">%s</span></td><td>%s</td><td>%s</td><td>%s</td>'
@@ -208,7 +207,6 @@ td.chips{min-width:180px}
 .status{font-size:13px;padding:2px 8px;border-radius:4px;white-space:nowrap}
 .s-done{background:var(--line);color:var(--ink)}
 .s-pending{border:1px solid var(--rose);color:var(--rose)}
-.s-other{color:var(--dusk)}
 .filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:8px 0 12px;position:sticky;top:58px;z-index:1;background:inherit;padding:8px 0}
 .filters label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dusk)}
 .filters input,.filters select,.filters button{font:15px Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:40px}

@@ -112,7 +112,7 @@ func reveal_encounter_card() -> void:
 
 	var card := state.card(deck[0])
 	e.emit(&"encounter_revealed", {"card": card.id})
-	if card.is_type("Enemy") or card.is_type("Location"):
+	if card.is_type("Enemy") or card.is_type("Location") or card.is_type("Objective"):
 		e.move_card(card, GameState.Zone.STAGING_AREA)
 	else:
 		e.move_card(card, GameState.Zone.SET_ASIDE)
@@ -123,6 +123,8 @@ func reveal_encounter_card() -> void:
 			e.raise_threat(player, doomed)
 
 	e.trigger(&"revealed", {"card": card})
+	if card.definition.has_keyword("guarded"):
+		e.later(_guard.bind(card))
 	var script := e.script_of(card)
 	if CardScripts.overrides(card.definition, &"when_revealed"):
 		var context := {"card": card, "cancelled": false}
@@ -140,6 +142,18 @@ func reveal_encounter_card() -> void:
 
 # ---------------------------------------------------------------- Resolution
 
+# Guarded: the next encounter card is revealed to guard the objective. It stays guarded
+# while that card is in play
+func _guard(objective: CardState) -> void:
+	var deck := state.zone(GameState.Zone.ENCOUNTER_DECK)
+	if deck.is_empty():
+		return
+	objective.guarded_by = deck[0]
+	reveal_encounter_card()
+
+func is_guarded(objective: CardState) -> bool:
+	return objective.guarded_by >= 0 and state.card(objective.guarded_by).zone in GameState.IN_PLAY_ZONES
+
 func resolve() -> void:
 	var e := engine
 	var willpower := e.committed_willpower()
@@ -151,6 +165,7 @@ func resolve() -> void:
 	elif difference < 0:
 		for player in state.turn_order():
 			e.raise_threat(player, -difference)
+		e.trigger(&"quest_failed", {"threat": threat, "willpower": willpower})
 	for card in committed_characters():
 		remove_from_quest(card)
 
@@ -192,12 +207,19 @@ func travel() -> void:
 	if state.active_location() != null:
 		return
 	var options: Array[CardState] = []
+	var forced: Array[CardState] = []
 	for card in state.zone_cards(GameState.Zone.STAGING_AREA):
 		if card.is_type("Location"):
 			var script := e.script_of(card)
 			if script == null or script.can_travel(e, card):
 				options.append(card)
-	e.select_cards(state.first_player, &"travel", "Travel to a location? Choose none to stay", options, 0, 1, func(chosen: Array):
+				if script != null and script.must_travel_to(e, card):
+					forced.append(card)
+	var prompt := "Travel to a location? Choose none to stay"
+	if not forced.is_empty():
+		options = forced
+		prompt = "You must travel to %s" % forced[0].definition.name
+	e.select_cards(state.first_player, &"travel", prompt, options, 1 if not forced.is_empty() else 0, 1, func(chosen: Array):
 		if chosen.is_empty():
 			return
 		var location: CardState = chosen[0]

@@ -30,6 +30,8 @@ var modifiers: Array[Modifier] = []
 var rng := RandomNumberGenerator.new()
 # Combat step, see CombatRules.step
 var combat_step: StringName = &""
+# The enemy a player attack is aimed at while its strength is counted, -1 otherwise
+var attack_target: int = -1
 var round_number: int = 0
 var phase: Phase = Phase.SETUP
 var first_player: int = 0
@@ -49,7 +51,7 @@ func snapshot() -> Dictionary:
 	for card_id in ids:
 		var c: CardState = cards[card_id]
 		card_rows[card_id] = [c.definition.name, c.owner, c.controller, c.zone, c.attached_to,
-			c.exhausted, c.damage, c.resources, c.progress, c.committed, c.face_down,
+			c.exhausted, c.damage, c.resources, c.progress, c.committed, c.face_down, c.guarded_by,
 			c.used_this_round.duplicate(), c.used_this_phase.duplicate()]
 	var zone_rows := {}
 	var keys := zones.keys()
@@ -61,12 +63,13 @@ func snapshot() -> Dictionary:
 		"cards": card_rows,
 		"zones": zone_rows,
 		"modifiers": modifiers.map(func(m: Modifier): return [m.card_id, m.stat, m.amount, m.duration, m.source_id]),
-		"players": players.map(func(p: PlayerState): return [p.threat, p.eliminated]),
+		"players": players.map(func(p: PlayerState): return [p.threat, p.eliminated, p.used_this_phase.duplicate()]),
 		"rng": [rng.seed, rng.state],
 		"round": round_number,
 		"phase": phase,
 		"first_player": first_player,
 		"combat_step": combat_step,
+		"attack_target": attack_target,
 		"next_card_id": next_card_id,
 		"result": result,
 		"end_reason": end_reason,

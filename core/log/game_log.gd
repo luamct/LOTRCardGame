@@ -74,7 +74,13 @@ static func describe(state: GameState, event: Dictionary, viewer: int = -1) -> S
 		&"player_eliminated":
 			return "%s is eliminated: %s" % [_player(event["player"]), event["reason"]]
 		&"encounter_peeked":
+			if viewer >= 0 and viewer != event["player"]:
+				return "%s looks at the top of the encounter deck" % _player(event["player"])
 			return "Top of the encounter deck: %s" % _name(state, event["card"])
+		&"shadow_peeked":
+			if viewer >= 0 and viewer != event["player"]:
+				return "%s looks at a shadow card" % _player(event["player"])
+			return "Shadow card looked at: %s" % _name(state, event["card"])
 		&"draw_prevented":
 			return "%s cannot draw cards" % _player(event["player"])
 		&"first_player_changed":

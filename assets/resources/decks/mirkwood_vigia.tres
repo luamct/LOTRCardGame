@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="DeckList" load_steps=3 format=3 uid="uid://fbbmzol9i7j6c"]
+
+[ext_resource type="Script" path="res://scripts/resources/decklist.gd" id="1_1pn5d"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_w1jlp"]
+
+[resource]
+script = ExtResource("1_1pn5d")
+cards = Array[ExtResource("1_w1jlp")]([])
+decklist = "Vigia (Mirkwood)
+
+Beravor (Core Set)
+Eleanor (Core Set)
+Théodred (Core Set)
+
+3x Gandalf (Core Set)
+3x Faramir (Core Set)
+3x Guard of the Citadel (Core Set)
+3x Snowbourn Scout (Core Set)
+3x Steward of Gondor (Core Set)
+3x Daughter of the Nimrodel (Core Set)
+3x Gléowine (Core Set)
+1x Henamarth Riversong (Core Set)
+3x Northern Tracker (Core Set)
+3x Silverlode Archer (Core Set)
+2x Dark Knowledge (Core Set)
+2x Protector of Lórien (Core Set)
+2x Unexpected Courage (Core Set)
+3x A Test of Will (Core Set)
+3x Gandalf's Search (Core Set)
+3x Valiant Sacrifice (Core Set)
+3x Hasty Stroke (Core Set)
+2x Stand and Fight (Core Set)
+2x The Galadhrim's Greeting (Core Set)"

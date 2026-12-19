@@ -75,6 +75,9 @@ func _ready():
 			seed = int(arg.trim_prefix("seed="))
 		elif arg.begins_with("players="):
 			player_count = clampi(int(arg.trim_prefix("players=")), 1, NetHost.MAX_SEATS)
+		elif arg.begins_with("deck="):
+			# `-- deck=<name>` plays another deck of assets/resources/decks/
+			player.decklist = load("res://assets/resources/decks/%s.tres" % arg.trim_prefix("deck="))
 		# `-- load` reopens the last game where it stopped, from the replay saved on disk;
 		# `-- load=<path>` opens another saved replay
 		elif arg == "load" or arg.begins_with("load="):

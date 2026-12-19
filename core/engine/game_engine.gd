@@ -397,8 +397,10 @@ func script_of(card: CardState) -> CardScript:
 	return CardScripts.for_card(card.definition)
 
 # Printed value + modifiers + constant abilities of cards in play, never below 0
+const ORC_GUARD := {&"hit_points": 1, &"attack": 1, &"defense": 1}
+
 func stat(card: CardState, stat_name: StringName) -> int:
-	var value: int = card.definition.get(stat_name)
+	var value: int = ORC_GUARD.get(stat_name, 0) if card.is_orc_guard() else card.definition.get(stat_name)
 	for modifier in state.modifiers:
 		if modifier.card_id == card.id and modifier.stat == stat_name:
 			value += modifier.amount
@@ -433,7 +435,10 @@ func staging_threat() -> int:
 	for card in state.zone_cards(GameState.Zone.STAGING_AREA):
 		if not prevents(&"contribute_threat", card):
 			total += stat(card, &"threat")
-	return total
+	for modifier in state.modifiers:
+		if modifier.stat == &"staging_threat":
+			total += modifier.amount
+	return maxi(total, 0)
 
 func committed_willpower() -> int:
 	var total := 0
@@ -497,7 +502,7 @@ func play_blocker(player: int, card: CardState) -> String:
 			if card.definition.type == "Attachment":
 				if script == null:
 					return "%s is not implemented yet" % name
-				if script.attach_targets(self, card).is_empty():
+				if attach_targets(card).is_empty():
 					return "%s has nothing it can be attached to" % name
 		"Event":
 			if script == null:
@@ -516,6 +521,8 @@ func play_blocker(player: int, card: CardState) -> String:
 		var sphere := card.definition.sphere
 		var payers := "your heroes" if sphere == "" or sphere == "Neutral" else "your %s heroes" % sphere
 		return "%s costs %d, and %s have %d resource%s" % [name, cost, payers, available, "" if available == 1 else "s"]
+	if CardScripts.overrides(card.definition, &"valid_payment") and payment_options(player, card).is_empty():
+		return "%s can't be paid with the resources your heroes have" % name
 	return ""
 
 # Every action a player may take in an action window right now
@@ -530,6 +537,11 @@ func legal_actions(player: int) -> Array:
 			if script != null:
 				for action in script.get_actions_for(self, card, player):
 					options.append({"type": "activate", "card": card.id, "action": action})
+	for card in state.zone_cards(GameState.Zone.STAGING_AREA):
+		var script := script_of(card)
+		if script != null:
+			for action in script.get_actions_for(self, card, player):
+				options.append({"type": "activate", "card": card.id, "action": action})
 	return options
 
 # ---------------------------------------------------------------- Actions for card scripts
@@ -554,7 +566,7 @@ func move_card(card: CardState, to: GameState.Zone, to_top: bool = false, player
 		_leave_play(card)
 	if to != GameState.Zone.ATTACHED and to != GameState.Zone.SHADOW:
 		card.attached_to = -1
-	if to != GameState.Zone.SHADOW:
+	if to != GameState.Zone.SHADOW and not (to == GameState.Zone.ENGAGED and card.owner >= 0):
 		card.face_down = false
 
 	if to in GameState.PLAYER_ZONES:
@@ -583,6 +595,11 @@ func move_card(card: CardState, to: GameState.Zone, to_top: bool = false, player
 
 # Player cards go to the top of their owner's discard pile, encounter cards to the encounter discard
 func discard(card: CardState) -> void:
+	var script := script_of(card)
+	var instead := script.discard_destination(self, card) if script != null else -1
+	if instead >= 0:
+		move_card(card, instead, instead == GameState.Zone.ENCOUNTER_DECK)
+		return
 	if card.owner >= 0:
 		move_card(card, GameState.Zone.DISCARD, true)
 	else:
@@ -609,7 +626,12 @@ func draw(player: int, amount: int) -> void:
 		var deck := state.zone(GameState.Zone.DECK, player)
 		if deck.is_empty():
 			return
-		move_card(state.card(deck[0]), GameState.Zone.HAND)
+		var top := state.card(deck[0])
+		if top.owner < 0:
+			self.log("%s is discarded instead of the draw" % top.definition.name)
+			discard(top)
+			return
+		move_card(top, GameState.Zone.HAND)
 
 func shuffle(which: GameState.Zone, owner: int = -1) -> void:
 	var ids := state.zone(which, owner)
@@ -618,6 +640,11 @@ func shuffle(which: GameState.Zone, owner: int = -1) -> void:
 		var tmp := ids[i]
 		ids[i] = ids[j]
 		ids[j] = tmp
+	if which == GameState.Zone.DECK:
+		var on_top := ids.filter(func(id: int): return state.card(id).owner < 0)
+		for id in on_top:
+			ids.erase(id)
+			ids.push_front(id)
 	emit(&"zone_shuffled", {"zone": which, "owner": owner})
 
 func exhaust(card: CardState) -> void:
@@ -683,6 +710,19 @@ func heal(card: CardState, amount: int) -> void:
 	card.damage -= healed
 	emit(&"damage_changed", {"card": card.id, "damage": card.damage, "amount": -healed})
 
+func remove_progress(card: CardState, amount: int) -> void:
+	var removed := mini(amount, card.progress)
+	if removed <= 0:
+		return
+	card.progress -= removed
+	emit(&"progress_changed", {"card": card.id, "progress": card.progress})
+
+# Attachments the card can go on: the script's choice, less hosts that refuse attachments
+func attach_targets(card: CardState) -> Array[CardState]:
+	var result: Array[CardState] = []
+	result.assign(script_of(card).attach_targets(self, card).filter(func(host: CardState): return not prevents(&"receive_attachment", host)))
+	return result
+
 # Characters go to their owner's discard pile, enemies to the victory display or encounter discard
 func destroy(card: CardState) -> void:
 	var controller := card.controller
@@ -736,6 +776,7 @@ func add_modifier(card: CardState, stat_name: StringName, amount: int, duration:
 #   &"destroyed"         {"card", "controller"}
 #   &"left_play"         {"card", "from"}       after any card left play
 #   &"traveled"          {"card", "player"}     the player is the first player
+#   &"quest_failed"      {"threat", "willpower"}  the players quested unsuccessfully
 func trigger(name: StringName, context: Dictionary) -> void:
 	if state.game_over:
 		return
@@ -900,6 +941,8 @@ func _finish_phase(phase: GameState.Phase) -> void:
 	_expire_modifiers(Modifier.Duration.END_OF_PHASE)
 	for card: CardState in state.cards.values():
 		card.used_this_phase.clear()
+	for player in state.players:
+		player.used_this_phase.clear()
 	emit(&"phase_ended", {"phase": phase})
 	if phase == GameState.Phase.REFRESH:
 		_end_round()
@@ -975,7 +1018,7 @@ func _play_card(player: int, card: CardState, payment: Dictionary) -> void:
 				attach(card, chosen[0], player)
 				emit(&"card_played", {"card": card.id, "player": player})
 			select_cards(player, &"attach_target", "Choose where to attach %s" % card.definition.name,
-				script.attach_targets(self, card), 1, 1, on_target, {"card": card.id})
+				attach_targets(card), 1, 1, on_target, {"card": card.id})
 		"Event":
 			_pay_for(player, card, payment)
 			_set_aside_while_resolving(card, player)
@@ -1025,6 +1068,9 @@ func _payments(player: int, card: CardState, amount: int, fixed: Dictionary) -> 
 		picked += mini(int(fixed.get(hero.id, 0)), hero.resources)
 	var found: Array[Dictionary] = []
 	_split(payers, 0, amount, fixed, picked > amount, {}, found)
+	var script := script_of(card)
+	if script != null:
+		found = found.filter(func(payment: Dictionary): return script.valid_payment(self, card, payment))
 	var ranked := []
 	for i in found.size():
 		ranked.append([_payment_cost_to_hand(player, card, found[i]), i])
@@ -1086,6 +1132,9 @@ func _validate_payment(player: int, card: CardState, payment: Dictionary) -> Str
 		total += payment[hero_id]
 	if total != stat(card, &"cost"):
 		return "payment of %d does not match the cost of %s" % [total, card]
+	var script := script_of(card)
+	if script != null and not script.valid_payment(self, card, payment):
+		return "%s can't be paid that way" % card.definition.name
 	return ""
 
 # One question per response the player takes: after answering, the player is asked
@@ -1181,6 +1230,7 @@ func _leave_play(card: CardState) -> void:
 	card.resources = 0
 	card.progress = 0
 	card.committed = false
+	card.guarded_by = -1
 	card.used_this_round.clear()
 	card.used_this_phase.clear()
 	var before := state.modifiers.size()

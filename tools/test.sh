@@ -24,6 +24,7 @@ audit() {
 audit 200 0.3 seed=7 solo &
 audit 120 0.3 seed=3 players=2 &
 audit 120 0.3 seed=5 net=client &
+audit 120 0.3 seed=9 deck=mirkwood_vigia &
 net_processes() {
 	port=$((20000 + $$ % 9000))
 	relay="relay=ws://127.0.0.1:$port"

@@ -54,6 +54,23 @@ func responds_to(_engine: GameEngine, _card: CardState, _trigger: StringName, _c
 func respond(_engine: GameEngine, _card: CardState, _context: Dictionary) -> void:
 	pass
 
+# Extra rule on how the card is paid for (Thicket of Spears), given {hero_id: amount}
+func valid_payment(_engine: GameEngine, _card: CardState, _payment: Dictionary) -> bool:
+	return true
+
+# Where the card goes instead of its discard pile (Banks of the Anduin, objectives), or
+# -1 to be discarded as usual
+func discard_destination(_engine: GameEngine, _card: CardState) -> int:
+	return -1
+
+# The players must travel here when there is no active location (The East Bight)
+func must_travel_to(_engine: GameEngine, _card: CardState) -> bool:
+	return false
+
+# The character may attack an enemy in the staging area when it attacks alone (Dúnhere)
+func attacks_into_staging(_engine: GameEngine, _card: CardState) -> bool:
+	return false
+
 # A response from the hand that puts the card into play instead of playing it (Brok
 # Ironfist): no cost is paid, and `respond` puts it into play
 func enters_play_as_response() -> bool:

@@ -24,10 +24,16 @@ func optional_engagement() -> void:
 
 func _ask_optional_engagement(player: int) -> void:
 	var e := engine
-	e.select_cards(player, &"optional_engage", "You may engage 1 enemy in the staging area", staging_enemies(), 0, 1, func(chosen: Array):
+	e.select_cards(player, &"optional_engage", "You may engage 1 enemy in the staging area", optional_targets(), 0, 1, func(chosen: Array):
 		if not chosen.is_empty() and chosen[0].zone == GameState.Zone.STAGING_AREA:
 			engage(chosen[0], player)
-	, {}, staging_enemies)
+	, {}, optional_targets)
+
+# Enemies a player may engage by choice (Goblin Sniper refuses while others are there)
+func optional_targets() -> Array[CardState]:
+	var result: Array[CardState] = []
+	result.assign(staging_enemies().filter(func(c: CardState): return not engine.prevents(&"optional_engage", c)))
+	return result
 
 # Each player in turn engages the enemy with the highest engagement cost at or
 # below their threat, choosing among ties; repeats until a full pass engages nothing.

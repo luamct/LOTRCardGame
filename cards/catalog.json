@@ -187,9 +187,9 @@
    "como": "`can_play` confere `engine.state.phase`, como em *Feint* e *Secret Paths*"
   },
   "sentinel-ranged": {
-   "pronto": false,
+   "pronto": true,
    "nome": "Sentinel e Ranged",
-   "como": "Defender ou atacar inimigo de outro jogador; no solo não muda nada"
+   "como": "`CombatRules.possible_defenders` (Sentinel defende por outro jogador) e `possible_attackers` (Ranged ataca inimigo engajado com outro)"
   },
   "traco-concedido": {
    "pronto": false,
@@ -197,54 +197,54 @@
    "como": "`has_trait` só lê o impresso (Steward of Gondor dá Gondor)"
   },
   "ataque-extra": {
-   "pronto": false,
+   "pronto": true,
    "nome": "Ataque fora da ordem",
-   "como": "Atacar fora da etapa normal ou atacar a staging area"
+   "como": "`CombatRules.player_attack` fora da etapa (Quick Strike), `attacks_into_staging` (Dúnhere) e `extra_attack` (Wolf Rider)"
   },
   "defesa-multipla": {
-   "pronto": false,
+   "pronto": true,
    "nome": "Vários defensores",
-   "como": "Hoje cada ataque aceita um defensor"
+   "como": "Marca `stand_together` no `PlayerState.used_this_phase`: a defesa soma e o jogador escolhe quem leva o dano"
   },
   "custo-especial": {
-   "pronto": false,
+   "pronto": true,
    "nome": "Pagamento com regra própria",
-   "como": "Pagar com recursos de 3 heróis diferentes"
+   "como": "`valid_payment` no script filtra os pagamentos de `payment_options`"
   },
   "reordenar-deck": {
-   "pronto": false,
+   "pronto": true,
    "nome": "Olhar e reordenar o deck",
-   "como": "Olhar X cartas e devolver em qualquer ordem (precisa de UI de ordenação)"
+   "como": "Escolhas em sequência (`select_cards`) da carta que vai no topo"
   },
   "dano-excedente": {
-   "pronto": false,
+   "pronto": true,
    "nome": "Dano excedente",
-   "como": "Dano além dos pontos de vida vira ameaça"
+   "como": "O ataque guarda `excess`; o `after_attacks` do inimigo usa"
   },
   "sombra-ataque": {
-   "pronto": false,
+   "pronto": true,
    "nome": "Sombra que ataca",
-   "como": "Sombra que faz o inimigo atacar de novo"
+   "como": "`CombatRules.extra_attack` e `deal_extra_shadow`"
   },
   "objetivo": {
-   "pronto": false,
+   "pronto": true,
    "nome": "Objetivos e Guarded",
-   "como": "Objetivos, Guarded e captura (Escape from Dol Guldur)"
+   "como": "`Objectives` (cards/objectives.gd): pegar com ação, anexar, voltar pra staging; Guarded em `QuestRules._guard`"
   },
   "anexo-no-deck": {
-   "pronto": false,
+   "pronto": true,
    "nome": "Anexo preso ao deck",
-   "como": "Condição presa ao topo do deck do jogador"
+   "como": "Carta de encontro no topo do deck do jogador: `draw` a descarta no lugar da compra e o embaralhar a mantém no topo"
   },
   "inimigo-improvisado": {
-   "pronto": false,
+   "pronto": true,
    "nome": "Cartas viram inimigos",
-   "como": "Cartas do deck do jogador viradas como inimigos (Orc Guard)"
+   "como": "`CardState.is_orc_guard`: carta de jogador virada na área de engajados, com os atributos de `GameEngine.ORC_GUARD`"
   },
   "substituicao": {
-   "pronto": false,
+   "pronto": true,
    "nome": "Efeito de substituição",
-   "como": "\"Em vez de ir pro descarte, volta pro topo\""
+   "como": "`discard_destination` no script troca o destino do descarte"
   }
  },
  "cartas": {
@@ -322,8 +322,7 @@
    "tags": [
     "ataque-extra",
     "modificador"
-   ],
-   "nota": "Atacar inimigo na staging area é uma regra de combate nova."
+   ]
   },
   "Denethor": {
    "dificuldade": 1,
@@ -485,8 +484,7 @@
     "janela-de-resposta",
     "dano-cura",
     "sentinel-ranged"
-   ],
-   "nota": "Gatilho `defender_declared` pronto; falta Sentinel."
+   ]
   },
   "Horseback Archer": {
    "dificuldade": 0,
@@ -538,8 +536,7 @@
     "ataque-extra",
     "evento",
     "escolha-carta"
-   ],
-   "nota": "Resolver um ataque fora da etapa de ataques dos jogadores."
+   ]
   },
   "Thicket of Spears": {
    "dificuldade": 2,
@@ -572,8 +569,7 @@
     "modificador",
     "janela-de-resposta",
     "progresso"
-   ],
-   "nota": "O gatilho `attack_destroyed` já diz quem atacou; falta o +1 de ataque só contra Orcs."
+   ]
   },
   "Citadel Plate": {
    "dificuldade": 0,
@@ -836,7 +832,7 @@
     "janela-de-resposta",
     "espiar-encontro"
    ],
-   "nota": "Gatilho `shadow_dealt` pronto; falta mostrar a carta virada só pra quem olha."
+   "nota": "A carta olhada aparece só pra quem olhou (evento `shadow_peeked`)."
   },
   "Self Preservation": {
    "dificuldade": 0,
@@ -1052,8 +1048,7 @@
    "tags": [
     "impedir",
     "engajamento"
-   ],
-   "nota": "Não pode ser engajado por opção se houver outros inimigos na staging."
+   ]
   },
   "Marsh Adder": {
    "dificuldade": 0,
@@ -1069,7 +1064,7 @@
     "sombra",
     "mover-zona"
    ],
-   "nota": "Precisa saber se a sombra dada \"não tem efeito\"."
+   "nota": "\"Sem efeito\" = carta sem texto de sombra."
   },
   "Despair": {
    "dificuldade": 1,
@@ -1091,8 +1086,7 @@
    "dificuldade": 1,
    "tags": [
     "viagem"
-   ],
-   "nota": "Viagem obrigatória quando não há local ativo."
+   ]
   },
   "Dungeon Jailor": {
    "dificuldade": 3,
@@ -1129,7 +1123,7 @@
     "quando-revelado",
     "sombra"
    ],
-   "nota": "O texto da condição está cortado no banco."
+   "nota": "Texto completo tirado do Hall of Beorn."
   },
   "Endless Caverns": {
    "dificuldade": 0,
@@ -1143,28 +1137,28 @@
     "inimigo-improvisado",
     "viagem"
    ],
-   "nota": "O texto está cortado no banco."
+   "nota": "Texto completo tirado do Hall of Beorn."
   },
   "Gandalf's Map": {
    "dificuldade": 3,
    "tags": [
     "objetivo"
    ],
-   "nota": "O banco só tem as keywords; falta o texto do objetivo."
+   "nota": "Texto do objetivo não conferido letra por letra (o Hall of Beorn só deu um resumo)."
   },
   "Dungeon Torch": {
    "dificuldade": 3,
    "tags": [
     "objetivo"
    ],
-   "nota": "O banco só tem as keywords; falta o texto do objetivo."
+   "nota": "Texto completo tirado do Hall of Beorn."
   },
   "Shadow Key": {
    "dificuldade": 3,
    "tags": [
     "objetivo"
    ],
-   "nota": "O banco só tem as keywords; falta o texto do objetivo."
+   "nota": "Texto completo tirado do Hall of Beorn."
   },
   "Misty Mountain Goblins": {
    "dificuldade": 0,

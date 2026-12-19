@@ -25,8 +25,8 @@ Referências: [CLAUDE.md](CLAUDE.md) (arquitetura atual e convenções) e [rules
 
 M0 concluído; M1 implementado e esperando uma partida de verdade com o mouse para fechar; [Desfazer](#desfazer) pronto; M2 (rede, com ENet) implementado num branch próprio e esperando uma partida em duas máquinas. O que existe:
 
-- **Núcleo de regras** em `core/`, testado headless (`./tools/test.sh`: 148 testes, 30 partidas do bot por deck e a auditoria da mesa, ~12 s): as 7 fases completas, mulligan, viagem e local ativo, engajamento, sombras, combate, dano e morte, os 3 estágios da missão (com o 3A/3B aleatório), vitória, derrota e eliminação, gatilhos e respostas genéricos (`engine.trigger`), regras para N jogadores. Replay por seed + respostas, que também é o desfazer
-- **Todas as cartas do deck montado e do cenário têm script** (48 arquivos em `cards/scripts/`). Cartas sem script ficam fora dos baralhos automaticamente
+- **Núcleo de regras** em `core/`, testado headless (`./tools/test.sh`: 235 testes, 30 partidas do bot por deck e a auditoria da mesa, ~17 s): as 7 fases completas, mulligan, viagem e local ativo, engajamento, sombras, combate, dano e morte, os 3 estágios da missão (com o 3A/3B aleatório), vitória, derrota e eliminação, gatilhos e respostas genéricos (`engine.trigger`), regras para N jogadores. Replay por seed + respostas, que também é o desfazer
+- **Todas as 122 cartas do Revised Core Set funcionam**: as 73 de jogador, as de *Passage Through Mirkwood* e as de encontro dos outros dois cenários (117 scripts em `cards/scripts/`; as demais só têm keywords). Cartas sem script ficariam fora dos baralhos automaticamente
 - **Bot** (`core/decisions/bot_player.gd`) e `tools/bot_games.gd`: 1000 partidas headless sem nenhum problema, ~14 ms cada
 - **Apresentação** em `scenes/`, só consumindo eventos e dividida em `TableView` (eventos e onde cada carta aparece), `LocalController` (decisões e input) e `UndoHistory`: mesa 3D, mão em leque com foco por coluna, arrastar para jogar, inimigos engajados, local ativo, anexos e sombras debaixo das cartas, fichas físicas de recurso, dano e progresso, atributos modificados repintados na carta, caixa de ação colorida pelo tipo de decisão, escolhas feitas clicando onde as cartas estão, animações de voo, hover e virada, log e tela de fim de jogo
 - **Dados completos** para as 122 cartas, gerados por `tools/generate_cards.gd`
@@ -369,17 +369,17 @@ O contrapeso considerado: se jogar online não fosse prioridade, adiar custa pou
 
 ### Tarefas
 
-- [ ] Keywords: Sentinel, Ranged, Surge, Doomed X, Restricted
+- [x] Keywords: Sentinel, Ranged, Surge, Doomed X, Restricted, Guarded
 - [ ] Janelas de ação e de resposta completas, inclusive fora da sua vez
 - [ ] Cancelamento de efeitos (ex.: *A Test of Will*)
 - [ ] Limites por fase/rodada
-- [ ] Cartas de jogador, em lotes por esfera (Leadership, Tactics, Spirit, Lore, Neutral). A seção **Cartas** do `docs/plano.html` lista todas, com status, dificuldade e as tags do que cada uma precisa do engine; os dados ficam em `cards/catalog.json`
-- [ ] Cartas de encontro restantes do cenário, com sombras
+- [x] Cartas de jogador, em lotes por esfera (Leadership, Tactics, Spirit, Lore, Neutral). A seção **Cartas** do `docs/plano.html` lista todas, com status, dificuldade e as tags do que cada uma precisa do engine; os dados ficam em `cards/catalog.json`
+- [x] Cartas de encontro restantes do cenário, com sombras (e também as cartas de encontro dos outros dois cenários, com objetivos, Orc Guards e Iron Shackles)
 - [ ] Pontuação final e victory points
 - [ ] Carregar decklists (formato RingsDB, que já é suportado) e validar deck legal
 - [ ] Remover a flag de filtro de cartas dos decks padrão
 
-**Fora de escopo:** os outros dois cenários do core set (*Journey Along the Anduin*, *Escape from Dol Guldur*), modo campanha (boons e burdens), expansões. São candidatos naturais para depois do M4.
+**Fora de escopo:** os outros dois cenários do core set (*Journey Along the Anduin*, *Escape from Dol Guldur*): as cartas de encontro deles já têm script e teste, faltam as cartas de missão (dados e regras, como o prisioneiro de Escape from Dol Guldur) e o `ScenarioData`; modo campanha (boons e burdens), expansões. São candidatos naturais para depois do M4.
 
 ---
 

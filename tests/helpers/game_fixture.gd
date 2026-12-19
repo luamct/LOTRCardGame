@@ -94,12 +94,16 @@ func stack_encounter(card_name: String) -> CardState:
 		engine.move_card(card, GameState.Zone.ENCOUNTER_DECK, true)
 	return card
 
+# A card of another scenario's encounter sets is created on the spot
 func _find_encounter(card_name: String) -> CardState:
 	for zone in [GameState.Zone.ENCOUNTER_DECK, GameState.Zone.ENCOUNTER_DISCARD, GameState.Zone.REMOVED]:
 		var card := card_named(card_name, zone)
 		if card != null:
 			return card
-	return null
+	var definition := CardDatabase.card_by_name(card_name)
+	if definition == null or definition.encounter_set == "":
+		return null
+	return engine.create_card(definition, -1, GameState.Zone.REMOVED)
 
 # Discards everything in the staging area, the active location and engaged enemies
 func clear_encounter_area() -> void:

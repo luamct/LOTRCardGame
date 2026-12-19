@@ -4,7 +4,10 @@ extends RefCounted
 # Combat phase: shadow cards, enemy attacks and player attacks.
 #
 # An attack is a Dictionary shared with card scripts:
-#   "enemy": CardState, "player": int, "defender": CardState or null, "undefended": bool
+#   "enemy": CardState, "player": int, "defender": CardState or null, "undefended": bool,
+#   "defenders": every defender (more than one with Stand Together), "ignore_defense":
+#   the defense doesn't count (Despair), "excess": damage beyond the hit points of the
+#   character that took it (Hill Troll)
 
 var engine: GameEngine:
 	get: return _engine.get_ref()
@@ -20,7 +23,9 @@ var step: StringName:
 # Enemies that already attacked, or were attacked by players, carry these marks in
 # used_this_phase, which the end of the phase clears
 const ATTACKED := "attacked"
-const ATTACKED_BY_PLAYERS := "attacked_by_players"
+const ATTACKED_BY_PLAYERS := "attacked_by_player_%d"
+# A player under Stand Together declares any number of defenders this phase
+const STAND_TOGETHER := "stand_together"
 
 var _engine: WeakRef
 
@@ -59,6 +64,21 @@ func deal_shadow(enemy: CardState) -> void:
 	e.emit(&"shadow_dealt", {"card": card.id, "enemy": enemy.id})
 	e.trigger(&"shadow_dealt", {"card": card, "enemy": enemy})
 
+# A shadow card dealt while an attack's shadows resolve (Massing at Night) resolves too
+func deal_extra_shadow(attack: Dictionary) -> void:
+	var enemy: CardState = attack["enemy"]
+	var before := state.shadow_cards(enemy.id)
+	deal_shadow(enemy)
+	for shadow in state.shadow_cards(enemy.id):
+		if shadow not in before:
+			engine.later(_resolve_shadow.bind(shadow, attack))
+
+# An enemy that attacks out of the usual order (Wolf Rider), with a shadow card of its own
+func extra_attack(enemy: CardState, player: int) -> void:
+	enemy.used_this_phase[ATTACKED] = true
+	deal_shadow(enemy)
+	engine.later(_attack.bind(enemy, player))
+
 func discard_shadows() -> void:
 	for card in state.zone_cards(GameState.Zone.SHADOW):
 		engine.discard(card)
@@ -84,7 +104,7 @@ func _attack(enemy: CardState, player: int) -> void:
 	if e.prevents(&"attack", enemy):
 		e.emit(&"attack_prevented", {"enemy": enemy.id})
 		return
-	var attack := {"enemy": enemy, "player": player, "defender": null, "undefended": true}
+	var attack := {"enemy": enemy, "player": player, "defender": null, "undefended": true, "defenders": []}
 	e.emit(&"enemy_attacks", {"enemy": enemy.id, "player": player})
 	var script := e.script_of(enemy)
 	if script != null:
@@ -93,20 +113,70 @@ func _attack(enemy: CardState, player: int) -> void:
 	var on_defender := func(chosen: Array):
 		if chosen.is_empty():
 			return
-		var defender: CardState = chosen[0]
-		attack["defender"] = defender
+		attack["defender"] = chosen[0]
+		attack["defenders"] = chosen
 		attack["undefended"] = false
-		e.exhaust(defender)
-		e.emit(&"defender_declared", {"enemy": enemy.id, "defender": defender.id})
-		e.trigger(&"defender_declared", {"enemy": enemy, "defender": defender, "attack": attack})
-	var prompt := "%s attacks (attack %d): declare a defender, or none" % [enemy.definition.name, e.stat(enemy, &"attack")]
-	e.select_cards(player, &"defend", prompt, e.ready_characters(player), 0, 1, on_defender, {"enemy": enemy.id})
+		for defender: CardState in chosen:
+			e.exhaust(defender)
+			e.emit(&"defender_declared", {"enemy": enemy.id, "defender": defender.id})
+			e.trigger(&"defender_declared", {"enemy": enemy, "defender": defender, "attack": attack})
+	var many := state.players[player].used_this_phase.has(STAND_TOGETHER)
+	var defenders := possible_defenders(player)
+	var prompt := "%s attacks (attack %d): declare %s, or none" % [enemy.definition.name, e.stat(enemy, &"attack"), "any defenders" if many else "a defender"]
+	e.select_cards(player, &"defend", prompt, defenders, 0, defenders.size() if many else 1, on_defender, {"enemy": enemy.id})
 	e.later(_resolve_shadows.bind(attack))
 	e.later(_deal_attack_damage.bind(attack))
 	if script != null:
 		e.later(func():
 			if enemy.zone == GameState.Zone.ENGAGED:
 				script.after_attacks(e, enemy, attack))
+
+# The player's ready characters that may defend, plus Sentinel characters of other players
+func possible_defenders(player: int) -> Array[CardState]:
+	var e := engine
+	var result: Array[CardState] = []
+	for other in state.turn_order():
+		for character in e.ready_characters(other):
+			if (other == player or character.definition.has_keyword("sentinel")) and not e.prevents(&"defend", character):
+				result.append(character)
+	return result
+
+# Ready characters of the player that may attack `enemy` (or any enemy, when null): an
+# enemy engaged with someone else needs Ranged, one in the staging area a character
+# that attacks into it alone (Dúnhere)
+func possible_attackers(player: int, enemy: CardState = null) -> Array[CardState]:
+	var e := engine
+	var result: Array[CardState] = []
+	for character in e.ready_characters(player):
+		if e.prevents(&"attack_with", character):
+			continue
+		if enemy == null or _may_attack(character, player, enemy):
+			result.append(character)
+	return result
+
+func _may_attack(character: CardState, player: int, enemy: CardState) -> bool:
+	if enemy.zone == GameState.Zone.STAGING_AREA:
+		var script := engine.script_of(character)
+		return script != null and script.attacks_into_staging(engine, character)
+	if enemy.zone != GameState.Zone.ENGAGED:
+		return false
+	return enemy.controller == player or character.definition.has_keyword("ranged")
+
+# Enemies the player may still attack this phase, with characters they have ready
+func attack_targets(player: int) -> Array[CardState]:
+	var result: Array[CardState] = []
+	var candidates: Array[CardState] = state.enemies_in_play()
+	for enemy in candidates:
+		if enemy.used_this_phase.has(ATTACKED_BY_PLAYERS % player):
+			continue
+		if not possible_attackers(player, enemy).is_empty():
+			result.append(enemy)
+	var mine := engaged_in_order(player)
+	result.sort_custom(func(a: CardState, b: CardState):
+		var rank_a := mine.find(a) if a in mine else mine.size() + a.id
+		var rank_b := mine.find(b) if b in mine else mine.size() + b.id
+		return rank_a < rank_b)
+	return result
 
 func _resolve_shadows(attack: Dictionary) -> void:
 	var enemy: CardState = attack["enemy"]
@@ -140,17 +210,32 @@ func _deal_attack_damage(attack: Dictionary) -> void:
 		return
 	var power := e.stat(enemy, &"attack")
 	if not attack["undefended"]:
-		var defender: CardState = attack["defender"]
-		if defender.zone != GameState.Zone.PLAY_AREA:
+		var standing: Array[CardState] = []
+		for defender: CardState in attack["defenders"]:
+			if defender.zone == GameState.Zone.PLAY_AREA:
+				standing.append(defender)
+		if standing.is_empty():
 			return
-		var damage := maxi(power - e.stat(defender, &"defense"), 0)
-		e.emit(&"attack_resolved", {"enemy": enemy.id, "target": defender.id, "damage": damage, "undefended": false})
-		e.deal_damage(defender, damage)
+		var defense := 0
+		if not attack.get("ignore_defense", false):
+			for defender in standing:
+				defense += e.stat(defender, &"defense")
+		var damage := maxi(power - defense, 0)
+		var hit := func(target: CardState):
+			attack["excess"] = maxi(damage - (e.stat(target, &"hit_points") - target.damage), 0)
+			e.emit(&"attack_resolved", {"enemy": enemy.id, "target": target.id, "damage": damage, "undefended": false})
+			e.deal_damage(target, damage)
+		if standing.size() == 1 or damage == 0:
+			hit.call(standing[0])
+		else:
+			e.select_cards(player, &"defender_damage", "Choose the defender that takes %d damage" % damage,
+				standing, 1, 1, func(chosen: Array): hit.call(chosen[0]), {"enemy": enemy.id, "damage": damage})
 		return
 	if power <= 0:
 		return
 	var on_hero := func(chosen: Array):
 		var hero: CardState = chosen[0]
+		attack["excess"] = maxi(power - (e.stat(hero, &"hit_points") - hero.damage), 0)
 		e.emit(&"attack_resolved", {"enemy": enemy.id, "target": hero.id, "damage": power, "undefended": true})
 		e.deal_damage(hero, power)
 	e.select_cards(player, &"undefended_damage", "Undefended: choose a hero to take %d damage" % power,
@@ -167,29 +252,32 @@ func _next_player_attack(player: int) -> void:
 	var e := engine
 	if state.players[player].eliminated:
 		return
-	var targets: Array[CardState] = []
-	targets.assign(engaged_in_order(player).filter(func(c: CardState): return not c.used_this_phase.has(ATTACKED_BY_PLAYERS)))
-	if targets.is_empty() or e.ready_characters(player).is_empty():
+	var targets := attack_targets(player)
+	if targets.is_empty():
 		return
 	e.select_cards(player, &"attack_target", "Choose an enemy to attack, or none to end your attacks", targets, 0, 1, func(chosen: Array):
 		if chosen.is_empty():
 			return
 		var enemy: CardState = chosen[0]
-		enemy.used_this_phase[ATTACKED_BY_PLAYERS] = true
-		var on_attackers := func(attackers: Array): _player_attack(enemy, attackers)
-		var available := e.ready_characters(player)
-		e.select_cards(player, &"attackers", "Declare attackers against %s" % enemy.definition.name,
-			available, 1, available.size(), on_attackers, {"enemy": enemy.id})
+		enemy.used_this_phase[ATTACKED_BY_PLAYERS % player] = true
+		var on_attackers := func(attackers: Array): player_attack(enemy, attackers)
+		var available := possible_attackers(player, enemy)
+		var alone := enemy.zone == GameState.Zone.STAGING_AREA
+		e.select_cards(player, &"attackers", "Declare %s against %s" % ["the attacker" if alone else "attackers", enemy.definition.name],
+			available, 1, 1 if alone else available.size(), on_attackers, {"enemy": enemy.id})
 		e.later(_next_player_attack.bind(player))
 	)
 
-func _player_attack(enemy: CardState, attackers: Array) -> void:
+# Also used by Quick Strike, outside the player attacks step
+func player_attack(enemy: CardState, attackers: Array) -> void:
 	var e := engine
 	var total := 0
+	state.attack_target = enemy.id
 	for attacker: CardState in attackers:
 		e.exhaust(attacker)
 		total += e.stat(attacker, &"attack")
-	if enemy.zone != GameState.Zone.ENGAGED:
+	state.attack_target = -1
+	if enemy.zone != GameState.Zone.ENGAGED and enemy.zone != GameState.Zone.STAGING_AREA:
 		return
 	var damage := maxi(total - e.stat(enemy, &"defense"), 0)
 	e.emit(&"player_attack", {"enemy": enemy.id, "attackers": attackers.map(func(c: CardState): return c.id), "damage": damage})
