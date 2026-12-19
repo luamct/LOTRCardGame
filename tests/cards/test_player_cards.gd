@@ -133,3 +133,21 @@ func test_northern_tracker_puts_progress_on_staging_locations() -> void:
 	var tracker := game.card_named("Northern Tracker", GameState.Zone.PLAY_AREA, 0)
 	game.answer([tracker.id])
 	assert_eq(road.progress, 1)
+
+func test_any_player_may_trigger_eowyn_once_a_round_from_their_own_hand() -> void:
+	var two := GameFixture.multi(2)
+	assert_true(two.advance_until(func(): return two.state.phase == GameState.Phase.PLANNING and two.engine.pending_for(1) != null))
+	var eowyn := two.card_named("Éowyn", GameState.Zone.PLAY_AREA, 0)
+	var theirs := {"type": "activate", "card": eowyn.id, "action": "discard"}
+	assert_true(theirs in two.engine.pending_for(1).options, "the other player may use Éowyn's action")
+	var hands := [two.state.zone(GameState.Zone.HAND, 0).size(), two.state.zone(GameState.Zone.HAND, 1).size()]
+	var willpower := two.engine.stat(eowyn, &"willpower")
+	assert_eq(two.engine.submit(1, theirs), "")
+	var discard := two.engine.pending_for(1)
+	assert_eq(discard.kind, &"discard")
+	assert_eq(two.engine.submit(1, [discard.options[0]]), "")
+	assert_eq(two.engine.stat(eowyn, &"willpower"), willpower + 1)
+	assert_eq(two.state.zone(GameState.Zone.HAND, 1).size(), hands[1] - 1, "the card comes from the hand of who triggered it")
+	assert_eq(two.state.zone(GameState.Zone.HAND, 0).size(), hands[0])
+	assert_false(theirs in two.engine.pending_for(1).options, "once a round for each player")
+	assert_true(theirs in two.engine.pending_for(0).options, "her controller still may")

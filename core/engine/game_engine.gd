@@ -524,11 +524,12 @@ func legal_actions(player: int) -> Array:
 	for card in state.zone_cards(GameState.Zone.HAND, player):
 		if can_play(player, card):
 			options.append({"type": "play", "card": card.id})
-	for card in controlled_in_play(player):
-		var script := script_of(card)
-		if script != null:
-			for action in script.get_actions(self, card):
-				options.append({"type": "activate", "card": card.id, "action": action})
+	for owner in state.players.size():
+		for card in controlled_in_play(owner):
+			var script := script_of(card)
+			if script != null:
+				for action in script.get_actions_for(self, card, player):
+					options.append({"type": "activate", "card": card.id, "action": action})
 	return options
 
 # ---------------------------------------------------------------- Actions for card scripts
@@ -947,8 +948,8 @@ func _resolve_action(player: int, answer: Dictionary, step: StringName) -> void:
 			_play_card(player, state.card(answer["card"]), answer.get("payment", {}))
 		"activate":
 			var card := state.card(answer["card"])
-			emit(&"card_activated", {"card": card.id, "action": answer["action"]})
-			script_of(card).activate(self, card, answer["action"])
+			emit(&"card_activated", {"card": card.id, "action": answer["action"], "player": player})
+			script_of(card).activate_by(self, card, answer["action"], player)
 	later(_action_window.bind(player, step))
 
 func _validate_extra(decision: Decision, answer: Variant) -> String:

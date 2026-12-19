@@ -25,7 +25,10 @@ static func describe(state: GameState, event: Dictionary, viewer: int = -1) -> S
 		&"card_attached":
 			return "%s is attached to %s" % [_name(state, event["card"]), _name(state, event["host"])]
 		&"card_activated":
-			return "%s: %s" % [_name(state, event["card"]), event["action"]]
+			var by := ""
+			if event.has("player") and event["player"] != state.card(event["card"]).controller:
+				by = " (by %s)" % _player(event["player"])
+			return "%s: %s%s" % [_name(state, event["card"]), event["action"], by]
 		&"committed_changed":
 			return "%s commits to the quest" % _name(state, event["card"]) if event["committed"] else ""
 		&"encounter_revealed":

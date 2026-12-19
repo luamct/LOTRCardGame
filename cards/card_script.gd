@@ -35,6 +35,15 @@ func get_actions(_engine: GameEngine, _card: CardState) -> PackedStringArray:
 func activate(_engine: GameEngine, _card: CardState, _action: String) -> void:
 	pass
 
+# The actions `player` may use on this card. Only its controller, with get_actions, unless
+# the text lets any player trigger it ("each player may…"): then override this and
+# activate_by, which say who acts
+func get_actions_for(engine: GameEngine, card: CardState, player: int) -> PackedStringArray:
+	return get_actions(engine, card) if player == card.controller else PackedStringArray()
+
+func activate_by(engine: GameEngine, card: CardState, action: String, _player: int) -> void:
+	activate(engine, card, action)
+
 # Responses: whether this card can answer `trigger` (with its context), and the
 # effect. Works for events in hand (the engine pays the cost) and for cards in play
 # (the effect pays its own cost, such as exhausting the card). Triggers and their
