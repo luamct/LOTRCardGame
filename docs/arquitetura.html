@@ -293,7 +293,8 @@ html{scroll-padding-top:72px}
 <tr><td><code>ACTIVE_LOCATION</code></td><td><code>ActiveLocationArea</code>, à esquerda da staging</td></tr>
 <tr><td><code>ATTACHED</code></td><td>Debaixo do hospedeiro, aparecendo em cima</td></tr>
 <tr><td><code>SHADOW</code></td><td>Debaixo do inimigo, aparecendo embaixo, virada até ser revelada</td></tr>
-<tr><td><code>SET_ASIDE</code>, <code>REMOVED</code>, <code>VICTORY_DISPLAY</code></td><td>Escondidas</td></tr>
+<tr><td><code>SET_ASIDE</code></td><td>Traição e evento que resolvem ficam ampliados na mesa (<code>ResolveSpot</code> e <code>PlayingSpot</code>, onde também espera o anexo sem alvo escolhido); o resto, escondido</td></tr>
+<tr><td><code>REMOVED</code>, <code>VICTORY_DISPLAY</code></td><td>Escondidas</td></tr>
 </tbody></table></div>
 <div>
 <p>A mesa guarda <code>cards: Dictionary</code> de id para nó. <code>Card.Zone</code> não é a zona do jogo: é só onde o nó está, e decide como ele reage ao mouse (arrastar na mão, clicar na mesa).</p>

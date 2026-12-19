@@ -39,6 +39,7 @@ func show_current():
 	if engine.state.game_over:
 		return
 	var mine := engine.pending_for(Scenario.local_player)
+	scenario.view.hold_for_choice(card_awaiting(mine))
 	if mine != null:
 		if mine != _decision or mine.version != _shown_version:
 			show_decision(mine)
@@ -46,6 +47,12 @@ func show_current():
 	var open := engine.pendings()
 	if not open.is_empty():
 		_show_waiting(open)
+
+# The card from the hand being played that this decision chooses a target for, or -1
+static func card_awaiting(decision: Decision) -> int:
+	if decision == null or decision.kind != &"attach_target":
+		return -1
+	return decision.context.get("card", -1)
 
 func show_decision(decision: Decision):
 	if decision == null or engine.state.game_over:

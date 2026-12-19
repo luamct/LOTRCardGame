@@ -25,6 +25,8 @@ const RESOLVE_HOLD := 1.5
 const RESOLVE_SCALE := 1.6
 # On screen, between the centered prompt panel (a response to the card shows there) and the phases panel
 const RESOLVE_SPOT := Vector3(17, 3, 9.5)
+# On screen, below the phases panel: over no card that could be chosen as its target
+const PLAYING_SPOT := Vector3(24.9, 3, 25.2)
 const UNDER_TABLE_COLOR := Color(0.11, 0.085, 0.065)
 
 enum Spot { DECK, HAND, ROW, ATTACHMENT, SHADOW, PILE, QUEST, RESOLVE, HIDDEN }
@@ -46,8 +48,13 @@ var _busy_until: float = 0.0
 # Cards still held up at the resolve spot after the engine moved them on
 var _holding := 0
 var _encounter_discard: Node3D
-# Where a revealed treachery or a played event is shown while it resolves
+# Where a revealed treachery is shown while it resolves
 var _resolve_spot: Node3D
+# Where a card played from a hand is shown while it resolves or waits for a choice
+var _playing_spot: Node3D
+# The card the local player is choosing a target for: held up at the playing spot,
+# though the engine keeps it in the hand until they choose
+var _awaiting: Card
 var _offstage: Node3D
 # The quest panel follows the committed willpower until the quest resolves, then
 # keeps the resolved numbers until the phase ends
@@ -65,12 +72,13 @@ func _init(owner: Scenario) -> void:
 func setup():
 	_encounter_discard = _pile("EncounterDiscard", scenario.encounter_deck.position + Vector3(-6, 0, 0))
 	_resolve_spot = _pile("ResolveSpot", RESOLVE_SPOT)
+	_playing_spot = _pile("PlayingSpot", PLAYING_SPOT)
 	_offstage = _pile("Offstage", Vector3(0, -5, 0))
 	var band := Node3D.new()
 	band.name = "EncounterBand"
 	scenario.add_child(band)
 	for node: Node3D in [scenario.staging_area, scenario.active_location_area, scenario.quests_area,
-			scenario.encounter_deck, _encounter_discard, _resolve_spot]:
+			scenario.encounter_deck, _encounter_discard, _resolve_spot, _playing_spot]:
 		node.reparent(band)
 	_add_under_table()
 	add_child(sounds)
@@ -211,8 +219,10 @@ func spot(card: Card, zone: GameState.Zone, controller: int, attached_to: int) -
 			return [Spot.PILE, _encounter_discard]
 		GameState.Zone.QUEST:
 			return [Spot.QUEST, scenario.quests_area]
-		GameState.Zone.SET_ASIDE when card.data.type in ["Treachery", "Event"]:
+		GameState.Zone.SET_ASIDE when card.data.type == "Treachery":
 			return [Spot.RESOLVE, _resolve_spot]
+		GameState.Zone.SET_ASIDE when card.data.type == "Event":
+			return [Spot.RESOLVE, _playing_spot]
 	# Quest deck, set aside, removed, victory display: not shown on the table
 	return [Spot.HIDDEN, null]
 
@@ -248,7 +258,7 @@ func place(card: Card, zone: GameState.Zone, controller: int, attached_to: int, 
 			card.zone = Card.Zone.BATTLEFIELD
 			card.move_to(Vector3.ZERO, Vector3(0, card.rotation_at_rest, 0), 0.3)
 		Spot.RESOLVE:
-			return _hold_up(card)
+			return _hold_up(card, node)
 		Spot.HIDDEN:
 			return _hide(card)
 	return 0.0
@@ -260,7 +270,7 @@ func _check_spot(card: Card, card_state: CardState) -> String:
 	var ok := true
 	match at[0]:
 		Spot.HAND:
-			ok = card in player.hand_cards
+			ok = card in player.hand_cards or (card == _awaiting and card.get_parent() == _playing_spot)
 		Spot.ROW:
 			ok = card in node.cards
 		Spot.ATTACHMENT:
@@ -528,7 +538,9 @@ func _move_card_node(card: Card, event: Dictionary) -> float:
 	sounds.play(&"card")
 	var from: GameState.Zone = event["from"]
 	var to: GameState.Zone = event["to"]
-	if card.get_parent() == _resolve_spot and to != GameState.Zone.SET_ASIDE:
+	if card == _awaiting:
+		_awaiting = null
+	if from == GameState.Zone.SET_ASIDE and card.get_parent() in [_resolve_spot, _playing_spot]:
 		return _leave_resolve_spot(card, to, event)
 	_take_away(card)
 	if from in GameState.IN_PLAY_ZONES and to not in GameState.IN_PLAY_ZONES:
@@ -537,18 +549,35 @@ func _move_card_node(card: Card, event: Dictionary) -> float:
 
 # A revealed treachery or a played event leaves its zone while it resolves: show it
 # big and face up instead of hiding it, so the player sees what is happening
-func _hold_up(card: Card) -> float:
-	_reparent(card, _resolve_spot)
+func _hold_up(card: Card, at: Node3D) -> float:
+	_reparent(card, at)
 	card.zone = Card.Zone.BATTLEFIELD
-	card.move_to(Vector3(0, 0.02 * _resolve_spot.get_child_count(), 0), Vector3(0, card.rotation_at_rest, 0), 0.35, 0.0, RESOLVE_SCALE)
+	card.move_to(Vector3(0, 0.02 * at.get_child_count(), 0), Vector3(0, card.rotation_at_rest, 0), 0.35, 0.0, RESOLVE_SCALE)
 	return 0.4
+
+# While the local player chooses what `card_id` goes on, the card waits at the playing
+# spot instead of lying where it was dropped. With -1, or another card, one that was
+# waiting and wasn't played after all goes back to the hand
+func hold_for_choice(card_id: int):
+	if _awaiting != null and _awaiting.card_id == card_id:
+		return
+	if _awaiting != null:
+		var dropped := _awaiting
+		_awaiting = null
+		player.add_to_hand_now(dropped, true)
+	if card_id < 0 or engine.state.card(card_id).zone != GameState.Zone.HAND:
+		return
+	_awaiting = cards[card_id]
+	player.remove_from_hand(_awaiting)
+	_hold_up(_awaiting, _playing_spot)
 
 # Keeps the card readable a moment longer, then sends it where the engine put it
 func _leave_resolve_spot(card: Card, to: GameState.Zone, event: Dictionary) -> float:
 	_holding += 1
+	var held_at := card.get_parent()
 	get_tree().create_timer(RESOLVE_HOLD).timeout.connect(func():
 		_holding -= 1
-		if card.get_parent() == _resolve_spot:
+		if card.get_parent() == held_at:
 			place(card, to, event["controller"], event["attached_to"], event["face_down"]))
 	return RESOLVE_HOLD + 0.3
 
@@ -568,7 +597,7 @@ func _show_peek(card_id: int, from_deck: bool = true) -> float:
 		scenario.encounter_deck.show_top(_peeked)
 	else:
 		_resolve_spot.add_child(_peeked)
-	return _hold_up(_peeked)
+	return _hold_up(_peeked, _resolve_spot)
 
 # The pile the clicked card lies in, laid out by the UI from the state: index 0, the top,
 # comes first
@@ -684,6 +713,9 @@ func audit() -> Array[String]:
 		if entry.get("auto", false) and str(entry["answer"]) != str({"type": "pass"}):
 			problems.append("the table answered %s by itself with %s" % [entry["kind"], entry["answer"]])
 			break
+	var choosing := engine.pending_for(local)
+	if LocalController.card_awaiting(choosing) != (_awaiting.card_id if _awaiting != null else -1):
+		problems.append("the card waiting for a choice is not the one held up")
 	for index in boards:
 		var deck: Deck = boards[index].deck
 		if deck.count != s.zone(GameState.Zone.DECK, index).size():
@@ -692,8 +724,9 @@ func audit() -> Array[String]:
 		problems.append("encounter deck shows %d, state has %d" % [scenario.encounter_deck.count, s.zone(GameState.Zone.ENCOUNTER_DECK).size()])
 	if player.ui_threat.text != str(s.players[local].threat):
 		problems.append("threat shows %s, state has %d" % [player.ui_threat.text, s.players[local].threat])
-	if player.hand_cards.size() != s.zone(GameState.Zone.HAND, local).size():
-		problems.append("hand shows %d cards, state has %d" % [player.hand_cards.size(), s.zone(GameState.Zone.HAND, local).size()])
+	var in_hand := player.hand_cards.size() + (1 if _awaiting != null else 0)
+	if in_hand != s.zone(GameState.Zone.HAND, local).size():
+		problems.append("hand shows %d cards, state has %d" % [in_hand, s.zone(GameState.Zone.HAND, local).size()])
 	if s.phase == GameState.Phase.QUEST and not _quest_resolved and ui.quest_power != engine.committed_willpower():
 		problems.append("quest power shows %d, committed willpower is %d" % [ui.quest_power, engine.committed_willpower()])
 	if s.phase == GameState.Phase.QUEST and not _quest_resolved and ui.questing_threat != engine.staging_threat():

@@ -62,10 +62,11 @@ func add_to_hand(card: Card) -> float:
 	).set_delay(DRAW_DURATION + 0.2)
 	return 0.2
 
-# Straight into the hand, with no flight from the deck: the table is being rebuilt
-func add_to_hand_now(card: Card):
+# Straight into the hand, with no flight from the deck: the table is being rebuilt, or
+# the card was never really played (`keep_place`: it goes back from where it is)
+func add_to_hand_now(card: Card, keep_place: bool = false):
 	if card.get_parent():
-		card.reparent(cards_container, false)
+		card.reparent(cards_container, keep_place)
 	else:
 		cards_container.add_child(card)
 	card.zone = Card.Zone.HAND
