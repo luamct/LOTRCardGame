@@ -63,6 +63,8 @@ var seat_tabs: Array[Button] = []
 var _modifier_alone := false
 # Quest power against the threat in the staging area, in the banner during the quest phase
 var quest_totals: RichTextLabel
+# How the attack being decided would end, in the banner too
+var outcome_label: RichTextLabel
 var quest_power := 0
 var questing_threat := 0
 var prompt_panel: PanelContainer
@@ -138,6 +140,11 @@ func hide_questing_panel():
 func _show_quest_totals():
 	var color := "#8fd88a" if quest_power > questing_threat else ("#ff8a7a" if quest_power < questing_threat else "#e8c26a")
 	quest_totals.text = "[color=%s]Power %d[/color]  vs  threat %d" % [color, quest_power, questing_threat]
+
+# BBCode, or "" for nothing
+func show_outcome(text: String):
+	outcome_label.text = text
+	outcome_label.visible = text != ""
 
 # ---------------------------------------------------------------- Log
 
@@ -439,19 +446,8 @@ func _build_action_banner():
 	action_label.add_theme_constant_override("outline_size", 3)
 	action_label.add_theme_constant_override("line_spacing", 4)
 	box.add_child(action_label)
-	quest_totals = RichTextLabel.new()
-	quest_totals.bbcode_enabled = true
-	quest_totals.fit_content = true
-	quest_totals.scroll_active = false
-	# The descenders of p and q go past the line box the label measures
-	quest_totals.clip_contents = false
-	quest_totals.autowrap_mode = TextServer.AUTOWRAP_OFF
-	quest_totals.add_theme_font_override("normal_font", ACTION_FONT)
-	quest_totals.add_theme_font_size_override("normal_font_size", 13)
-	quest_totals.add_theme_color_override("default_color", Color(0.85, 0.82, 0.75))
-	quest_totals.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	quest_totals.visible = false
-	box.add_child(quest_totals)
+	quest_totals = _banner_line(box)
+	outcome_label = _banner_line(box)
 	action_button = Button.new()
 	action_button.focus_mode = Control.FOCUS_NONE
 	action_button.custom_minimum_size = Vector2(96, 28)
@@ -461,6 +457,23 @@ func _build_action_banner():
 	action_button.button_down.connect(func(): action_pressed.emit())
 	box.add_child(action_button)
 	action_panel.visible = false
+
+func _banner_line(box: VBoxContainer) -> RichTextLabel:
+	var line := RichTextLabel.new()
+	line.bbcode_enabled = true
+	line.fit_content = true
+	line.scroll_active = false
+	# The descenders of p and q go past the line box the label measures
+	line.clip_contents = false
+	line.autowrap_mode = TextServer.AUTOWRAP_OFF
+	line.add_theme_font_override("normal_font", ACTION_FONT)
+	line.add_theme_font_size_override("normal_font_size", 13)
+	line.add_theme_constant_override("line_separation", 6)
+	line.add_theme_color_override("default_color", Color(0.85, 0.82, 0.75))
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.visible = false
+	box.add_child(line)
+	return line
 
 # Filled with the accent color, darker text; lighter on hover
 static func _style_button(button: Button, accent: Color):
@@ -481,7 +494,7 @@ static func _style_button(button: Button, accent: Color):
 		button.add_theme_color_override(color, Color(0.08, 0.06, 0.04))
 
 # Ctrl/Cmd alone: full control on or off. Ctrl/Cmd+Z: undo, with Shift: redo. L: log.
-# A: table regions. Space/Enter: confirm the picker, start a new game, or the main button
+# M: sound on or off. A: table regions. Space/Enter: confirm the picker, start a new game, or the main button
 # (PASS/CONFIRM); Shift+Space: pass until the phase ends. 1-9: the nth option button, or
 # toggle the nth card in the picker.
 func _unhandled_key_input(event: InputEvent):
@@ -511,6 +524,9 @@ func _unhandled_key_input(event: InputEvent):
 			undo_requested.emit()
 	elif key.keycode == KEY_L:
 		toggle_log()
+	elif key.keycode == KEY_M:
+		TableSounds.toggle_muted()
+		add_log("[color=#fc6]Sound %s[/color]" % ("off" if TableSounds.muted else "on"))
 	elif key.keycode == KEY_A:
 		PlayArea.regions_visible = not PlayArea.regions_visible
 	elif key.keycode == KEY_SPACE and key.shift_pressed and not game_over_panel.visible and not picker_panel.visible:

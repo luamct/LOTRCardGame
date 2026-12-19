@@ -216,10 +216,7 @@ func _deal_attack_damage(attack: Dictionary) -> void:
 				standing.append(defender)
 		if standing.is_empty():
 			return
-		var defense := 0
-		if not attack.get("ignore_defense", false):
-			for defender in standing:
-				defense += e.stat(defender, &"defense")
+		var defense := 0 if attack.get("ignore_defense", false) else total_defense(standing)
 		var damage := maxi(power - defense, 0)
 		var hit := func(target: CardState):
 			attack["excess"] = maxi(damage - (e.stat(target, &"hit_points") - target.damage), 0)
@@ -268,15 +265,48 @@ func _next_player_attack(player: int) -> void:
 		e.later(_next_player_attack.bind(player))
 	)
 
-# Also used by Quick Strike, outside the player attacks step
-func player_attack(enemy: CardState, attackers: Array) -> void:
-	var e := engine
+# The attack of these characters together against `enemy`, which some cards care about
+# (Blade of Gondolin, Dúnhere)
+func total_attack(enemy: CardState, attackers: Array) -> int:
 	var total := 0
 	state.attack_target = enemy.id
 	for attacker: CardState in attackers:
-		e.exhaust(attacker)
-		total += e.stat(attacker, &"attack")
+		total += engine.stat(attacker, &"attack")
 	state.attack_target = -1
+	return total
+
+func total_defense(defenders: Array) -> int:
+	var total := 0
+	for defender: CardState in defenders:
+		total += engine.stat(defender, &"defense")
+	return total
+
+# What `attackers` would do to `enemy` as things stand, for the table to show before
+# the player commits to it
+func preview_attack(enemy: CardState, attackers: Array) -> Dictionary:
+	var attack := total_attack(enemy, attackers)
+	var defense := engine.stat(enemy, &"defense")
+	return _outcome(enemy, attack, defense)
+
+# What `enemy` would do to `defenders`, or undefended with none, before its shadow card
+func preview_defense(enemy: CardState, defenders: Array) -> Dictionary:
+	var attack := engine.stat(enemy, &"attack")
+	if defenders.size() == 1:
+		return _outcome(defenders[0], attack, total_defense(defenders))
+	return {"attack": attack, "defense": total_defense(defenders), "damage": maxi(attack - total_defense(defenders), 0)}
+
+# `left` is what the target has before the damage, `destroyed` whether it would not survive
+func _outcome(target: CardState, attack: int, defense: int) -> Dictionary:
+	var damage := maxi(attack - defense, 0)
+	var left := engine.stat(target, &"hit_points") - target.damage
+	return {"attack": attack, "defense": defense, "damage": damage, "left": left, "destroyed": damage >= left}
+
+# Also used by Quick Strike, outside the player attacks step
+func player_attack(enemy: CardState, attackers: Array) -> void:
+	var e := engine
+	for attacker: CardState in attackers:
+		e.exhaust(attacker)
+	var total := total_attack(enemy, attackers)
 	if enemy.zone != GameState.Zone.ENGAGED and enemy.zone != GameState.Zone.STAGING_AREA:
 		return
 	var damage := maxi(total - e.stat(enemy, &"defense"), 0)

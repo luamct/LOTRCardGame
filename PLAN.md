@@ -396,9 +396,12 @@ O contrapeso considerado: se jogar online não fosse prioridade, adiar custa pou
 - [ ] Ajustar a câmera: hoje a quest e o deck de encontro ficam parcialmente atrás do painel de fases
 
 **Visual e som**
-- [ ] Animações de ataque, dano, progresso, virar a missão (já feitas: voo em arco das cartas, hover que cresce, arraste inclinado, mão por mola, sombra que levanta e vira)
+- [x] Animações de ataque (o atacante avança e volta) e números de dano e cura
+- [x] Prévia do combate na caixa de ação: o que o defensor sob o mouse levaria, e o total dos atacantes escolhidos
+- [ ] Animações de progresso e de virar a missão (já feitas: voo em arco das cartas, hover que cresce, arraste inclinado, mão por mola, sombra que levanta e vira)
 - [x] Tokens visuais de dano, progresso e recurso (recurso como moedas físicas)
-- [ ] Música e efeitos sonoros
+- [x] Efeitos sonoros curtos, sintetizados por `tools/generate_sounds.py` (M liga e desliga)
+- [ ] Música
 
 **Jogo**
 - [ ] Menu principal, escolha de cenário e de deck, configurações

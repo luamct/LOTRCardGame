@@ -10,8 +10,11 @@ GODOT="${GODOT:-$HOME/GameDev/GodotEngine/current/Contents/MacOS/Godot}"
 cd "$(dirname "$0")/.." || exit 1
 # Registers new class_name scripts before running
 "$GODOT" --headless --path . --import >/dev/null 2>&1
-"$GODOT" --headless --path . -s tests/runner.gd -- "$@" 2>&1 | grep -vE "^Godot Engine|^Loading cards|^$"
+output=$(mktemp)
+"$GODOT" --headless --path . -s tests/runner.gd -- "$@" > "$output" 2>&1
 status=$?
+grep -vE "^Godot Engine|^Loading cards|^$" "$output"
+rm -f "$output"
 [ -n "$1" ] && exit "$status"
 
 failed=0
@@ -22,7 +25,7 @@ audit() {
 	echo $? > "$audits/$1-$4.status"
 }
 audit 200 0.3 seed=7 solo &
-audit 120 0.3 seed=3 players=2 &
+audit 120 0.3 seed=6 players=2 &
 audit 120 0.3 seed=5 net=client &
 audit 120 0.3 seed=9 deck=mirkwood_vigia &
 net_processes() {

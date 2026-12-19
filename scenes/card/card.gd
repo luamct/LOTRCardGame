@@ -48,6 +48,8 @@ var exhausted: bool = false
 # Committed to the quest: shown by pushing the card forward in its row, never by the
 # outline, which belongs to the decision being answered
 var committed: bool = false
+# The enemy in the attack being decided stands out of its row, toward the heroes
+var fighting: bool = false
 var face_down: bool = false
 
 # Interaction state of the node
@@ -163,6 +165,7 @@ func drop_hand_focus():
 
 func enter_highlight():
 	state = State.HIGHLIGHT
+	scenario.controller.card_hovered(self, true)
 
 	base_scale = mesh.scale
 	base_position = mesh.position
@@ -187,6 +190,7 @@ func _top_of_pile() -> Card:
 	return self
 
 func leave_highlight():
+	scenario.controller.card_hovered(self, false)
 	mesh.scale = base_scale
 	mesh.position = base_position
 	mesh.rotation_degrees = base_rotation
@@ -367,6 +371,7 @@ static var instant_moves := false
 # the way and settles where it lands, as cards do in digital card games
 func move_to(target_position: Vector3, target_rotation: Vector3, duration: float, delay: float = 0.0, target_scale: float = 1.0) -> Tween:
 	stop_motion()
+	_rest_position = target_position
 	if instant_moves:
 		duration = 0.0
 		delay = 0.0
@@ -397,6 +402,64 @@ const FLIGHT_ARC := 0.12
 const FLIGHT_MAX_ARC := 2.5
 const FLIGHT_GROWTH := 0.08
 
+# Where the last move left the card, or is taking it
+var _rest_position: Vector3
+
+# Strikes the card at `target`: draws back, hits its edge and goes back to its place.
+# Returns how long until it hits
+func lunge(target: Vector3, delay: float = 0.0) -> float:
+	if instant_moves:
+		return 0.0
+	stop_motion()
+	create_tween().tween_property(self, "rotation_degrees:y", rest_rotation_y(), TWEEN_DURATION)
+	var way: Vector3 = get_parent().to_local(target) - _rest_position
+	way.y = 0.0
+	var reach := way.normalized() * maxf(way.length() - LUNGE_CONTACT, LUNGE_MIN)
+	_motion = create_tween()
+	_motion.tween_interval(delay)
+	_motion.tween_property(self, "position", _rest_position - way.normalized() * LUNGE_WINDUP + Vector3.UP * LUNGE_LIFT, LUNGE_DRAW) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_motion.tween_property(self, "position", _rest_position + reach + Vector3.UP * LUNGE_LIFT, LUNGE_STRIKE) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_motion.tween_property(self, "position", _rest_position, LUNGE_RETURN) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_motion.parallel().tween_property(self, "scale", Vector3.ONE, LUNGE_RETURN)
+	return delay + LUNGE_DRAW + LUNGE_STRIKE
+
+# How far from the target's center the attacker stops, and the least it moves
+const LUNGE_CONTACT := 4.0
+const LUNGE_MIN := 1.5
+const LUNGE_WINDUP := 0.8
+const LUNGE_LIFT := 1.2
+const LUNGE_DRAW := 0.16
+const LUNGE_STRIKE := 0.14
+const LUNGE_RETURN := 0.35
+
+# A number (or word) that rises from the card and fades. It belongs to the table, so it
+# stays when the card is destroyed and leaves
+func pop_text(text: String, color: Color):
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 200
+	label.outline_size = 44
+	label.pixel_size = 0.012
+	label.modulate = color
+	label.outline_modulate = Color(0.05, 0.03, 0.02)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.render_priority = 20
+	label.outline_render_priority = 19
+	scenario.add_child(label)
+	label.global_position = global_position + Vector3.UP * 0.8
+	label.scale = Vector3.ONE * 0.4
+	var tween := label.create_tween()
+	tween.tween_property(label, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_interval(0.45)
+	tween.tween_property(label, "position", label.position + Vector3(0, 0.5, -1.5), 0.4).set_trans(Tween.TRANS_SINE)
+	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.4)
+	tween.parallel().tween_property(label, "outline_modulate:a", 0.0, 0.4)
+	tween.tween_callback(label.queue_free)
+
 func stop_motion():
 	if _motion != null and _motion.is_valid():
 		_motion.kill()
@@ -418,6 +481,11 @@ func set_exhausted(on: bool):
 
 func set_committed(on: bool):
 	committed = on
+	if get_parent() is PlayArea:
+		get_parent().reposition_cards()
+
+func set_fighting(on: bool):
+	fighting = on
 	if get_parent() is PlayArea:
 		get_parent().reposition_cards()
 

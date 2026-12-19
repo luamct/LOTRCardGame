@@ -14,7 +14,11 @@ extends Node
 
 const PHASE_PAUSE := 0.4
 const REVEAL_PAUSE := 0.6
-const ATTACK_PAUSE := 0.6
+# Between one attacker's strike and the next, when several attack together
+const STRIKE_GAP := 0.12
+const DAMAGE_COLOR := Color(1.0, 0.3, 0.22)
+const HEAL_COLOR := Color(0.5, 0.95, 0.45)
+const BLOCKED_COLOR := Color(0.85, 0.88, 0.92)
 const SHORT_PAUSE := 0.3
 # How long a revealed treachery or a played event stays held up before it goes to the discard pile
 const RESOLVE_HOLD := 1.5
@@ -52,6 +56,7 @@ var _quest_resolved := false
 var boards: Dictionary = {}
 var table_camera: TableCamera
 var players_panel: PlayersPanel
+var sounds := TableSounds.new()
 
 func _init(owner: Scenario) -> void:
 	scenario = owner
@@ -68,6 +73,7 @@ func setup():
 			scenario.encounter_deck, _encounter_discard, _resolve_spot]:
 		node.reparent(band)
 	_add_under_table()
+	add_child(sounds)
 	table_camera = TableCamera.new(scenario)
 	add_child(table_camera)
 	table_camera.setup(band)
@@ -341,11 +347,20 @@ func _show_event(event: Dictionary) -> float:
 			cards[event["card"]].set_resources(event["resources"])
 		&"damage_changed":
 			cards[event["card"]].set_damage(event["damage"])
+			if event["amount"] > 0:
+				cards[event["card"]].pop_text("-%d" % event["amount"], DAMAGE_COLOR)
+				sounds.play(&"hit")
+			elif event["amount"] < 0:
+				cards[event["card"]].pop_text("+%d" % -event["amount"], HEAL_COLOR)
 			return SHORT_PAUSE if event["amount"] > 0 else 0.0
 		&"progress_changed":
+			if event["progress"] > cards[event["card"]].token_value(&"progress"):
+				sounds.play(&"progress")
 			cards[event["card"]].set_progress(event["progress"])
 		&"threat_changed":
 			if event["player"] == Scenario.local_player:
+				if event["threat"] > int(player.ui_threat.text) and engine.state.round_number > 0:
+					sounds.play(&"threat")
 				player.set_threat(event["threat"])
 		&"committed_changed":
 			cards[event["card"]].set_committed(event["committed"])
@@ -360,16 +375,27 @@ func _show_event(event: Dictionary) -> float:
 		&"phase_started":
 			show_phase(event["phase"])
 			return PHASE_PAUSE
-		&"encounter_revealed", &"traveled", &"location_explored", &"stage_defeated":
+		&"encounter_revealed":
+			sounds.play(&"reveal")
+			return REVEAL_PAUSE
+		&"traveled", &"location_explored", &"stage_defeated":
 			return REVEAL_PAUSE
 		&"quest_flipped":
 			cards[event["card"]].show_side_b()
 			return REVEAL_PAUSE
 		&"shadow_revealed":
+			sounds.play(&"reveal")
 			return maxf(REVEAL_PAUSE, cards[event["card"]].set_face_down(false))
-		&"enemy_attacks", &"player_attack":
-			return ATTACK_PAUSE
-		&"card_destroyed", &"enemy_engaged":
+		&"enemy_attacks":
+			return SHORT_PAUSE
+		&"attack_resolved":
+			return _strike([event["enemy"]], event["target"], event["damage"])
+		&"player_attack":
+			return _strike(event["attackers"], event["enemy"], event["damage"])
+		&"card_destroyed":
+			sounds.play(&"destroyed")
+			return SHORT_PAUSE
+		&"enemy_engaged":
 			return SHORT_PAUSE
 		&"quest_resolved":
 			_quest_resolved = true
@@ -380,10 +406,26 @@ func _show_event(event: Dictionary) -> float:
 			scenario.controller.clear_prompt()
 			ui.hide_options()
 			ui.hide_picker()
+			sounds.play(&"victory" if event["result"] == GameState.Result.VICTORY else &"defeat")
 			ui.show_game_over(event["result"] == GameState.Result.VICTORY, event["reason"], event["score"], engine.state.round_number)
 		&"decision_requested":
 			show_current_decision()
 	return 0.0
+
+# The attackers strike the target one right after the other. The damage comes in an event
+# of its own, shown when the last one hits; an attack that does none says so
+func _strike(attackers: Array, target_id: int, damage: int) -> float:
+	var target: Card = cards[target_id]
+	var hit := 0.0
+	for i in attackers.size():
+		hit = cards[attackers[i]].lunge(target.global_position, i * STRIKE_GAP)
+	if damage > 0:
+		return hit
+	get_tree().create_timer(hit).timeout.connect(func():
+		if is_instance_valid(target) and target.is_inside_tree():
+			target.pop_text("Blocked", BLOCKED_COLOR)
+			sounds.play(&"block"))
+	return hit + SHORT_PAUSE
 
 # Shows the decision the engine waits on, once the table has caught up with it. In a
 # network game the other players' answers move the engine on while the table still
@@ -483,6 +525,7 @@ func _deck_for(zone: GameState.Zone, owner: int) -> Deck:
 	return null
 
 func _move_card_node(card: Card, event: Dictionary) -> float:
+	sounds.play(&"card")
 	var from: GameState.Zone = event["from"]
 	var to: GameState.Zone = event["to"]
 	if card.get_parent() == _resolve_spot and to != GameState.Zone.SET_ASIDE:
@@ -636,6 +679,11 @@ func audit() -> Array[String]:
 	var problems: Array[String] = []
 	var s := engine.state
 	var local := Scenario.local_player
+	# The table only passes by itself: every other answer is the player's
+	for entry: Dictionary in engine.history:
+		if entry.get("auto", false) and str(entry["answer"]) != str({"type": "pass"}):
+			problems.append("the table answered %s by itself with %s" % [entry["kind"], entry["answer"]])
+			break
 	for index in boards:
 		var deck: Deck = boards[index].deck
 		if deck.count != s.zone(GameState.Zone.DECK, index).size():

@@ -156,7 +156,7 @@ html{scroll-padding-top:72px}
 <tr><td><code>core/decisions/</code></td><td>Pedidos de escolha e quem responde sem a mesa: script em teste, bot em partidas headless</td><td><code>decision.gd</code>, <code>scripted_player.gd</code>, <code>bot_player.gd</code>, <code>bot_match.gd</code></td></tr>
 <tr><td><code>core/log/</code></td><td>Eventos viram linhas de texto</td><td><code>game_log.gd</code></td></tr>
 <tr><td><code>cards/</code></td><td>Texto de carta como código, um script por carta, mais ajudantes compartilhados</td><td><code>card_script.gd</code>, <code>card_scripts.gd</code>, <code>attachments.gd</code>, <code>encounter.gd</code>, <code>scripts/*.gd</code> (48)</td></tr>
-<tr><td><code>scenes/</code></td><td>A mesa 3D: só mostra estado e coleta input</td><td><code>scenarios/scenario.gd</code>, <code>table_view.gd</code>, <code>local_controller.gd</code>, <code>undo_history.gd</code>, <code>card/card.gd</code>, <code>player/player.gd</code>, <code>scenarios/play_area.gd</code>, <code>deck/deck.gd</code></td></tr>
+<tr><td><code>scenes/</code></td><td>A mesa 3D: só mostra estado e coleta input</td><td><code>scenarios/scenario.gd</code>, <code>table_view.gd</code>, <code>table_sounds.gd</code>, <code>local_controller.gd</code>, <code>undo_history.gd</code>, <code>card/card.gd</code>, <code>player/player.gd</code>, <code>scenarios/play_area.gd</code>, <code>deck/deck.gd</code></td></tr>
 <tr><td><code>scenes/global/</code></td><td>Autoloads</td><td><code>card_database.gd</code> (carrega as cartas), <code>enums.gd</code>, <code>debug.gd</code></td></tr>
 <tr><td><code>scenes/lobby/</code></td><td>Antes da partida em rede: hospedar, entrar por código de sala (online) ou por IP:porta (direto), deck, pronto</td><td><code>lobby.tscn</code>, <code>lobby.gd</code></td></tr>
 <tr><td><code>net/</code></td><td>A partida em rede: o protocolo, sem sockets, e o nó que o leva pelo ENet ou pelo relay (autoload <code>Net</code>)</td><td><code>net_host.gd</code>, <code>net_client.gd</code>, <code>net_session.gd</code></td></tr>
@@ -164,6 +164,7 @@ html{scroll-padding-top:72px}
 <tr><td><code>scripts/resources/</code></td><td>Tipos de dado editáveis no inspetor</td><td><code>card_data.gd</code>, <code>quest_card_data.gd</code>, <code>decklist.gd</code>, <code>scenario_data.gd</code></td></tr>
 <tr><td><code>assets/resources/</code></td><td>Os dados em si: cartas geradas, decks, cenário</td><td><code>cards/Revised Core Set/*.tres</code>, <code>decks/decklist_1.tres</code>, <code>scenarios/Passage Through Mirkwood.tres</code></td></tr>
 <tr><td><code>assets/database/</code></td><td>Fontes brutas: JSON scrapeado e extras curados</td><td><code>jsons/Revised Core Set.json</code>, <code>jsons/Revised Core Set - extras.json</code></td></tr>
+<tr><td><code>assets/audio/</code></td><td>Efeitos sonoros, gerados por <code>tools/generate_sounds.py</code></td><td><code>hit.wav</code>, <code>card.wav</code>, <code>threat.wav</code></td></tr>
 <tr><td><code>assets/cards/</code></td><td>Artes das cartas em WebP (os originais em alta ficam fora do git)</td><td><code>Revised Core Set/&lt;id&gt;.webp</code>, <code>player_back.webp</code>, <code>encounter_back.webp</code></td></tr>
 <tr><td><code>tests/</code></td><td>Runner headless e testes</td><td><code>runner.gd</code>, <code>test_case.gd</code>, <code>helpers/game_fixture.gd</code>, <code>helpers/net_table.gd</code>, <code>core/</code>, <code>cards/</code>, <code>data/</code>, <code>net/</code></td></tr>
 <tr><td><code>tools/</code></td><td>Scripts de linha de comando</td><td><code>test.sh</code>, <code>bot_games.gd</code>, <code>table_audit.gd</code>, <code>net_games.gd</code>, <code>generate_cards.gd</code>, <code>build_plan_html.py</code></td></tr>
@@ -245,12 +246,12 @@ html{scroll-padding-top:72px}
 <tr><td><code>threat_changed</code></td><td>player, threat</td><td>Atualiza o contador de ameaça</td></tr>
 <tr><td><code>committed_changed</code></td><td>card, committed</td><td>Liga ou desliga o contorno de seleção</td></tr>
 <tr><td><code>progress_changed</code></td><td>card, progress</td><td>Ficha dourada na missão ou no local</td></tr>
-<tr><td><code>damage_changed</code></td><td>card, damage, amount</td><td>Ficha vermelha; espera 0.3 s quando é dano</td></tr>
+<tr><td><code>damage_changed</code></td><td>card, damage, amount</td><td>Ficha vermelha, o número que sobe da carta e o som do golpe; espera 0.3 s quando é dano</td></tr>
 <tr><td><code>phase_started</code></td><td>phase, round</td><td>Move o destaque do painel de fases, mostra ou esconde os totais da missão na caixa de ação; espera 0.4 s</td></tr>
 <tr><td><code>encounter_revealed</code>, <code>traveled</code>, <code>location_explored</code>, <code>stage_defeated</code></td><td>card (stage)</td><td>Espera 0.6 s antes do próximo evento</td></tr>
 <tr><td><code>quest_flipped</code></td><td>card</td><td>Vira a carta de missão para o lado B</td></tr>
 <tr><td><code>shadow_dealt</code>, <code>shadow_revealed</code></td><td>card, enemy</td><td>A sombra entra virada debaixo do inimigo; ao ser revelada, desvira</td></tr>
-<tr><td><code>enemy_engaged</code>, <code>enemy_attacks</code>, <code>defender_declared</code>, <code>attack_resolved</code>, <code>player_attack</code>, <code>attack_prevented</code></td><td>enemy/card, player, defender, attackers…</td><td>Pausas entre os passos do combate; linhas no log</td></tr>
+<tr><td><code>enemy_engaged</code>, <code>enemy_attacks</code>, <code>defender_declared</code>, <code>attack_resolved</code>, <code>player_attack</code>, <code>attack_prevented</code></td><td>enemy/card, player, defender, attackers…</td><td>Em <code>attack_resolved</code> e <code>player_attack</code> o atacante avança até o alvo e volta (<code>Card.lunge</code>), e um ataque sem dano mostra "Blocked"; nos outros, pausas e linhas no log</td></tr>
 <tr><td><code>card_destroyed</code>, <code>player_eliminated</code></td><td>card / player, reason</td><td>Pausa curta; a carta segue pelo <code>card_moved</code> seguinte</td></tr>
 <tr><td><code>game_over</code></td><td>result, reason, score</td><td>Tela de vitória ou derrota com "New game"</td></tr>
 <tr><td><code>log</code></td><td>text</td><td>Linha livre no log, para scripts de carta</td></tr>
@@ -270,7 +271,7 @@ html{scroll-padding-top:72px}
 <tr><td><code>ACTION_WINDOW</code></td><td>Janelas de ação de cada fase</td><td><code>{"type": "pass"}</code>, <code>{"type": "play", "card": id}</code> (com <code>payment</code> opcional) ou <code>{"type": "activate", "card": id, "action": nome}</code></td><td>PASS, arrastar da mão (o pagamento aparece nas fichas; botão direito troca, clicar fichas antes fixa), clicar na carta</td></tr>
 <tr><td><code>SELECT_CARDS</code></td><td>Comprometer, defender, atacar, viajar, engajar, alvo de anexo, cartas de efeitos</td><td>Lista de ids tirados de <code>options</code>, entre <code>min_count</code> e <code>max_count</code></td><td>Opções na mesa: clicar nas cartas e CONFIRM (ou NONE). Opções fora da mesa: picker com as imagens</td></tr>
 <tr><td><code>CHOOSE_OPTION</code></td><td>Mulligan, responder com um evento, efeitos com modos</td><td>Uma das strings de <code>options</code></td><td>Um botão por opção</td></tr>
-<tr><td><code>CHOOSE_PLAYER</code></td><td>Efeitos que escolhem um jogador</td><td>Índice do jogador</td><td>No solo nem chega a ser perguntado</td></tr>
+<tr><td><code>CHOOSE_PLAYER</code></td><td>Efeitos que escolhem um jogador</td><td>Índice do jogador</td><td>Um botão por jogador, com o nome. Com um jogador só, nem chega a ser perguntado</td></tr>
 </tbody></table></div>
 </div></section>
 

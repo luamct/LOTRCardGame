@@ -11,6 +11,8 @@ extends MeshInstance3D
 const BASE_HEIGHT := 0.15
 # How far a card committed to the quest stands out of its row, toward the quest
 const COMMIT_ADVANCE := 1.2
+# How far an enemy in the attack being decided stands out of its row, toward the heroes
+const FIGHT_ADVANCE := 1.2
 
 @export var show_in_game: bool
 # Shown in game only after the player toggles them (A)
@@ -94,4 +96,6 @@ func reposition_cards():
 		card.anchor_coins(to_global(pos), 0.3)
 		if card.committed:
 			pos.z -= COMMIT_ADVANCE
+		if card.fighting:
+			pos += Vector3(0, 0.4, FIGHT_ADVANCE)
 		card.move_to(pos, Vector3(0, card.rest_rotation_y(), 0), 0.3)

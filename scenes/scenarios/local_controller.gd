@@ -82,11 +82,25 @@ func show_decision(decision: Decision):
 			_decision = decision
 			ui.show_options(decision.prompt, decision.options, func(option: String): answer(option), decision.kind)
 		Decision.Type.CHOOSE_PLAYER:
-			answer(decision.options[0], true)
-			return
+			_decision = decision
+			var labels := player_labels(decision.options, scenario.player_names(), Scenario.local_player)
+			ui.show_options(decision.prompt, labels, func(label: String): answer(decision.options[labels.find(label)]), decision.kind)
+	_show_fight(decision)
 	_shown_version = decision.version
 	scenario.view.table_camera.follow_decision(decision)
 	scenario.view.refresh_seat_tabs()
+
+# One button per player, in the order of `options`, the local one marked
+static func player_labels(options: Array, names: Array, local: int) -> Array[String]:
+	var labels: Array[String] = []
+	for index: int in options:
+		var label: String = names[index] if index < names.size() else "Player %d" % (index + 1)
+		if index == local:
+			label += " (you)"
+		if label in labels:
+			label += " #%d" % (index + 1)
+		labels.append(label)
+	return labels
 
 # The decision on screen now, if any, and the cards that answer it
 func shown_decision() -> Decision:
@@ -145,6 +159,7 @@ func card_clicked(card: Card):
 			else:
 				_selected.append(card.card_id)
 			card.set_selected(card.card_id in _selected)
+			_show_outcome()
 			scenario.interaction_button.text = "CONFIRM" if not _selected.is_empty() or _decision.min_count > 0 else "NONE"
 			if _decision.kind == &"commit":
 				var willpower := engine.committed_willpower()
@@ -222,6 +237,7 @@ func clear_prompt():
 	_selected.clear()
 	_decision = null
 	_shown_version = -1
+	_leave_fight()
 	ui.hide_options()
 	ui.hide_picker()
 	scenario.view.refresh_seat_tabs()
@@ -230,6 +246,83 @@ func clear_prompt():
 	_paying_card = null
 	_show_coins()
 	ui.hide_action()
+
+# ---------------------------------------------------------------- Combat
+
+# While the player decides something about an attack, the enemy in it steps forward and
+# the banner says how it would end: with the defender under the mouse, or with the
+# attackers picked so far
+var _hovered := -1
+var _fighting: Card
+
+func card_hovered(card: Card, on: bool):
+	if on:
+		_hovered = card.card_id
+	elif _hovered == card.card_id:
+		_hovered = -1
+	_show_outcome()
+
+func _show_fight(decision: Decision):
+	var enemy: Card = cards.get(decision.context.get("enemy", -1))
+	if enemy == null:
+		return
+	_fighting = enemy
+	enemy.set_fighting(true)
+	_show_outcome()
+
+func _leave_fight():
+	if _fighting != null and is_instance_valid(_fighting):
+		_fighting.set_fighting(false)
+	_fighting = null
+	ui.show_outcome("")
+
+func _show_outcome():
+	if _fighting == null or _decision == null:
+		return
+	var enemy := engine.state.card(_fighting.card_id)
+	var hovered: Array = [engine.state.card(_hovered)] if _hovered in _decision.options else []
+	var picked: Array = _selected.map(func(card_id: int): return engine.state.card(card_id))
+	match _decision.kind:
+		&"defend":
+			var defenders := picked if not picked.is_empty() else hovered
+			var shadowed := not engine.state.shadow_cards(enemy.id).is_empty()
+			ui.show_outcome(defense_text(engine.combat.preview_defense(enemy, defenders), defenders, shadowed))
+		&"attackers":
+			ui.show_outcome(attack_text(engine.combat.preview_attack(enemy, picked)))
+		&"undefended_damage", &"defender_damage":
+			if hovered.is_empty():
+				ui.show_outcome("")
+				return
+			var left: int = engine.stat(hovered[0], &"hit_points") - hovered[0].damage
+			var damage: int = _decision.context["damage"]
+			ui.show_outcome(_taken(damage, left))
+
+const GOOD := "#8fd88a"
+const BAD := "#ff8a7a"
+const EVEN := "#e8c26a"
+
+static func defense_text(outcome: Dictionary, defenders: Array, shadowed: bool) -> String:
+	var shadow := " + shadow" if shadowed else ""
+	if defenders.is_empty():
+		return "Undefended: [color=%s]%d%s[/color]" % [BAD, outcome["damage"], shadow]
+	var text := "%d%s vs defense %d\n" % [outcome["attack"], shadow, outcome["defense"]]
+	if outcome.has("left"):
+		return text + _taken(outcome["damage"], outcome["left"])
+	return text + "[color=%s]%d to one defender[/color]" % [BAD if outcome["damage"] > 0 else GOOD, outcome["damage"]]
+
+static func attack_text(outcome: Dictionary) -> String:
+	if outcome["attack"] == 0:
+		return "%d attack destroys it" % (outcome["defense"] + outcome["left"])
+	var color := GOOD if outcome["destroyed"] else (BAD if outcome["damage"] == 0 else EVEN)
+	var end := "Destroyed" if outcome["destroyed"] else "%d of %d damage" % [outcome["damage"], outcome["left"]]
+	return "%d vs defense %d\n[color=%s]%s[/color]" % [outcome["attack"], outcome["defense"], color, end]
+
+static func _taken(damage: int, left: int) -> String:
+	if damage <= 0:
+		return "[color=%s]No damage[/color]" % GOOD
+	if damage >= left:
+		return "[color=%s]Takes %d, destroyed[/color]" % [BAD, damage]
+	return "[color=%s]Takes %d, %d left[/color]" % [EVEN, damage, left - damage]
 
 # ---------------------------------------------------------------- Paying
 
