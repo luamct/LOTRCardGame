@@ -731,6 +731,7 @@ func add_modifier(card: CardState, stat_name: StringName, amount: int, duration:
 #   &"shadow"            {"card", "cancelled", "attack"}  a shadow effect about to resolve
 #   &"shadow_dealt"      {"card", "enemy"}
 #   &"defender_declared" {"enemy", "defender", "attack"}
+#   &"attack_destroyed"  {"enemy", "attackers", "player"}  a player attack destroyed the enemy
 #   &"damaged"           {"card", "amount"}     after a card in play suffered damage
 #   &"destroyed"         {"card", "controller"}
 #   &"left_play"         {"card", "from"}       after any card left play
@@ -1099,9 +1100,10 @@ func _offer_response(player: int, trigger_name: StringName, context: Dictionary)
 		var script := script_of(card)
 		if script == null or not script.responds_to(self, card, trigger_name, context):
 			continue
-		if available_resources(player, card) < stat(card, &"cost"):
+		var free := script.enters_play_as_response()
+		if not free and available_resources(player, card) < stat(card, &"cost"):
 			continue
-		var label := "Play %s" % card.definition.name
+		var label := ("Put %s into play" if free else "Play %s") % card.definition.name
 		if not by_label.has(label):
 			by_label[label] = card
 			options.append(label)
@@ -1124,7 +1126,9 @@ func _offer_response(player: int, trigger_name: StringName, context: Dictionary)
 		var card: CardState = by_label[choice]
 		used.append(card.id)
 		context["_responded"] = used
-		if card.zone == GameState.Zone.HAND:
+		if card.zone == GameState.Zone.HAND and script_of(card).enters_play_as_response():
+			script_of(card).respond(self, card, context)
+		elif card.zone == GameState.Zone.HAND:
 			_pay_for(player, card, {})
 			_set_aside_while_resolving(card, player)
 			emit(&"card_played", {"card": card.id, "player": player})

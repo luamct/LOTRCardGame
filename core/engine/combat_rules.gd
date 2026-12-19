@@ -194,3 +194,5 @@ func _player_attack(enemy: CardState, attackers: Array) -> void:
 	var damage := maxi(total - e.stat(enemy, &"defense"), 0)
 	e.emit(&"player_attack", {"enemy": enemy.id, "attackers": attackers.map(func(c: CardState): return c.id), "damage": damage})
 	e.deal_damage(enemy, damage)
+	if enemy.zone not in GameState.IN_PLAY_ZONES:
+		e.trigger(&"attack_destroyed", {"enemy": enemy, "attackers": attackers, "player": attackers[0].controller})

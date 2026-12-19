@@ -54,6 +54,11 @@ func responds_to(_engine: GameEngine, _card: CardState, _trigger: StringName, _c
 func respond(_engine: GameEngine, _card: CardState, _context: Dictionary) -> void:
 	pass
 
+# A response from the hand that puts the card into play instead of playing it (Brok
+# Ironfist): no cost is paid, and `respond` puts it into play
+func enters_play_as_response() -> bool:
+	return false
+
 func after_enter_play(_engine: GameEngine, _card: CardState) -> void:
 	pass
 

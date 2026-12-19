@@ -284,11 +284,11 @@
   "Legolas": {
    "dificuldade": 2,
    "tags": [
-    "janela-de-resposta",
+    "resposta-em-jogo",
     "progresso",
     "sentinel-ranged"
    ],
-   "nota": "Gatilho `destroyed` pronto, mas o contexto ainda não diz quem atacou; falta Ranged."
+   "nota": "Gatilho `attack_destroyed` diz quem atacou. Ranged ainda não existe (só importa com mais jogadores)."
   },
   "Thalin": {
    "dificuldade": 2,
@@ -315,7 +315,7 @@
     "exaurir-preparar",
     "revelar"
    ],
-   "nota": "Resposta em jogo ao gatilho `when_revealed`, como *A Test of Will*; depois revela a substituta."
+   "nota": "Resposta em jogo ao gatilho `when_revealed`: cancela, descarta e revela a próxima."
   },
   "Dúnhere": {
    "dificuldade": 3,
@@ -406,7 +406,7 @@
    "tags": [
     "janela-de-resposta"
    ],
-   "nota": "Resposta da mão ao gatilho `left_play` (herói Anão)."
+   "nota": "Resposta da mão ao gatilho `left_play` que põe a carta em jogo sem pagar (`enters_play_as_response`)."
   },
   "Ever Vigilant": {
    "dificuldade": 0,
@@ -447,8 +447,7 @@
    "tags": [
     "janela-de-resposta",
     "comprar"
-   ],
-   "nota": "Resposta da mão ao gatilho `left_play` (aliado)."
+   ]
   },
   "Grim Resolve": {
    "dificuldade": 0,
@@ -556,8 +555,7 @@
    "tags": [
     "janela-de-resposta",
     "dano-cura"
-   ],
-   "nota": "Resposta da mão ao gatilho `defender_declared`."
+   ]
   },
   "Stand Together": {
    "dificuldade": 3,
@@ -575,7 +573,7 @@
     "janela-de-resposta",
     "progresso"
    ],
-   "nota": "O bônus depende do alvo do ataque; o gatilho `destroyed` ainda não diz quem atacou."
+   "nota": "O gatilho `attack_destroyed` já diz quem atacou; falta o +1 de ataque só contra Orcs."
   },
   "Citadel Plate": {
    "dificuldade": 0,
