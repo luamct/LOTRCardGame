@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="DeckList" load_steps=3 format=3 uid="uid://jsfcvbyghanr"]
+
+[ext_resource type="Script" path="res://scripts/resources/decklist.gd" id="1_1pn5d"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_w1jlp"]
+
+[resource]
+script = ExtResource("1_1pn5d")
+cards = Array[ExtResource("1_w1jlp")]([])
+decklist = "Passage Through Mirkwood 1 Core
+
+Aragorn (Core Set)
+Éowyn (Core Set)
+Denethor (Core Set)
+
+1x Beorn (Core Set)
+3x Daughter of the Nimrodel (Core Set)
+2x Erebor Hammersmith (Core Set)
+3x Gandalf (Core Set)
+2x Gléowine (Core Set)
+2x Guard of the Citadel (Core Set)
+1x Henamarth Riversong (Core Set)
+1x Lórien Guide (Core Set)
+2x Miner of the Iron Hills (Core Set)
+2x Northern Tracker (Core Set)
+3x Snowbourn Scout (Core Set)
+1x Celebrían's Stone (Core Set)
+1x Dark Knowledge (Core Set)
+2x Forest Snare (Core Set)
+2x Protector of Lórien (Core Set)
+2x Steward of Gondor (Core Set)
+1x The Favor of the Lady (Core Set)
+1x Unexpected Courage (Core Set)
+2x A Test of Will (Core Set)
+1x Dwarven Tomb (Core Set)
+2x Hasty Stroke (Core Set)
+2x Lore of Imladris (Core Set)
+2x Radagast's Cunning (Core Set)
+2x Secret Paths (Core Set)
+2x Sneak Attack (Core Set)
+3x Stand and Fight (Core Set)
+2x The Galadhrim's Greeting (Core Set)"

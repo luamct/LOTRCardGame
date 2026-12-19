@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="DeckList" load_steps=3 format=3 uid="uid://pt47eotq1lfs"]
+
+[ext_resource type="Script" path="res://scripts/resources/decklist.gd" id="1_1pn5d"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_w1jlp"]
+
+[resource]
+script = ExtResource("1_1pn5d")
+cards = Array[ExtResource("1_w1jlp")]([])
+decklist = "Mirkwood Solo Progression
+
+Glóin (Core Set)
+Éowyn (Core Set)
+Beravor (Core Set)
+
+3x Daughter of the Nimrodel (Core Set)
+3x Erebor Hammersmith (Core Set)
+1x Faramir (Core Set)
+3x Gandalf (Core Set)
+1x Gléowine (Core Set)
+3x Guard of the Citadel (Core Set)
+2x Miner of the Iron Hills (Core Set)
+3x Snowbourn Scout (Core Set)
+2x Celebrían's Stone (Core Set)
+3x Forest Snare (Core Set)
+3x Protector of Lórien (Core Set)
+2x Self Preservation (Core Set)
+3x Steward of Gondor (Core Set)
+3x Unexpected Courage (Core Set)
+3x A Test of Will (Core Set)
+3x Hasty Stroke (Core Set)
+3x Sneak Attack (Core Set)
+3x Stand and Fight (Core Set)
+3x Valiant Sacrifice (Core Set)"
