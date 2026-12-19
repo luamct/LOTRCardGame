@@ -96,6 +96,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.5, 0, 9.85398)
 material_override = SubResource("StandardMaterial3D_3i02c")
 mesh = SubResource("ImmediateMesh_w5d21")
 size = Vector2(35, 10)
+centered = true
 
 [node name="UI" type="CanvasLayer" parent="."]
 

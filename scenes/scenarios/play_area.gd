@@ -6,6 +6,8 @@ extends MeshInstance3D
 # so two exhausted neighbors don't touch, and so do engaged enemies: their shadow cards
 # peek out to the right
 @export var spacing: float = 0.2
+# The row grows from the middle of the area to both sides, instead of from its left edge
+@export var centered := false
 # Cards in a row sit this high so the attachments and shadows tucked under them
 # (Card.UNDER_DEPTH each) stay above the board, which is at y = -0.01
 const BASE_HEIGHT := 0.15
@@ -86,11 +88,12 @@ func reposition_cards():
 	# Squeeze the row when it would not fit in the area
 	if cards.size() > 1 and card_width + step * (cards.size() - 1) > size.x:
 		step = maxf((size.x - card_width) / (cards.size() - 1), card_width * 0.3)
+	var left := maxf((size.x - card_width - step * (cards.size() - 1)) / 2, 0.0) if centered else 0.0
 	for i in cards.size():
 		var card: Card = cards[i]
 
 		var pos: Vector3 = Vector3(
-			card_width/2 + i * step,
+			left + card_width/2 + i * step,
 			BASE_HEIGHT + 0.01 * i,
 			card_height/2)
 		card.anchor_coins(to_global(pos), 0.3)

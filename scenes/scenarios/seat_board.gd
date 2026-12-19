@@ -80,6 +80,7 @@ func _copy_area(area_name: String, model: PlayArea) -> PlayArea:
 	area.name = area_name
 	area.size = model.size
 	area.spacing = model.spacing
+	area.centered = model.centered
 	add_child(area)
 	area.position = model.global_position
 	return area
