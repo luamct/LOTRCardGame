@@ -42,8 +42,7 @@ func _ready():
 	discard_pile = Node3D.new()
 	discard_pile.name = "DiscardPile"
 	add_child(discard_pile)
-	# On the other side of the hand from the deck, where the table is free
-	discard_pile.position = Vector3(-deck.position.x, deck.position.y, deck.position.z)
+	discard_pile.position = deck.position + Vector3(-6, 0, 0)
 
 # Flies the card from the deck into the hand. Returns how long the caller should
 # wait before the next animation.

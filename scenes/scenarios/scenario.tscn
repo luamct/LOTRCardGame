@@ -41,8 +41,8 @@ mesh = SubResource("ImmediateMesh_wqst1")
 size = Vector2(27, 7)
 
 [node name="EngagedArea" parent="." instance=ExtResource("6_l4mla")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36.5, 0, 1.2)
-size = Vector2(61, 7)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -33.7019, 0, 1.2)
+size = Vector2(58.2, 7)
 spacing = 0.5
 color = Color(0.9, 0.25, 0.2, 0.25)
 

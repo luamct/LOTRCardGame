@@ -2,8 +2,9 @@
 class_name PlayArea
 extends MeshInstance3D
 
-# The gap between cards in the row, as a share of a card's width. Engaged enemies keep a
-# wide one: their shadow cards peek out to the right
+# The gap between cards in the row, as a share of a card's width. Heroes keep a wide one,
+# so two exhausted neighbors don't touch, and so do engaged enemies: their shadow cards
+# peek out to the right
 @export var spacing: float = 0.2
 # Cards in a row sit this high so the attachments and shadows tucked under them
 # (Card.UNDER_DEPTH each) stay above the board, which is at y = -0.01
