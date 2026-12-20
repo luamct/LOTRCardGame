@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d6aub2d6tc1n"
-path.s3tc="res://.godot/imported/floor_tiles_06_rough_4k.png-4e2b10d387344ef658c3a39b3edc30d7.s3tc.ctex"
+uid="uid://pmf104gqgr3t"
+path.s3tc="res://.godot/imported/floor_tiles_06_nor_gl.webp-cdd9bee9e6fe5811ed9b57f7b14afb86.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/textures/floor_tiles_4k/floor_tiles_06_rough_4k.png"
-dest_files=["res://.godot/imported/floor_tiles_06_rough_4k.png-4e2b10d387344ef658c3a39b3edc30d7.s3tc.ctex"]
+source_file="res://assets/textures/floor_tiles/floor_tiles_06_nor_gl.webp"
+dest_files=["res://.godot/imported/floor_tiles_06_nor_gl.webp-cdd9bee9e6fe5811ed9b57f7b14afb86.s3tc.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

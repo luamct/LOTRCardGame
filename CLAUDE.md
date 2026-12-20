@@ -11,6 +11,13 @@ Versões em HTML em `docs/`:
 - A seção **Cartas** do `docs/plano.html` vem de `cards/catalog.json` (editado à mão: dificuldade 0-3, tags e nota de cada carta; cada tag diz se o engine já oferece aquilo) mais `tools/plan_cards.py`, que calcula o status pelos scripts em `cards/scripts/`. Ao implementar uma carta, ou uma peça de engine marcada como `"pronto": false`, atualize o catálogo e rode o gerador
 - `docs/arquitetura.html` é escrito à mão (diagramas da conversa núcleo ↔ mesa, pastas, eventos, decisões, dados). Atualize junto quando mudar a forma da arquitetura: eventos, tipos de decisão, pastas, API de `CardScript`
 
+## Como trabalhar neste projeto
+
+Preferências do usuário. As novas, quando forem sobre este projeto, entram aqui, e não na memória da máquina, pra valerem em qualquer lugar.
+
+- **Commit e push sem perguntar**, e sem oferecer no fim: perguntar a cada passo só interrompe. Mas só em marcos (fim de uma sessão de trabalho, feature maior), pra que o histórico marque marcos de verdade; ajuste pequeno acumula até o próximo, e na dúvida também. O push vai direto na `main`, sem PR, porque só o usuário trabalha no repositório. De uma worktree: `git fetch`, conferir que a `main` remota não divergiu e `git push origin HEAD:main`, sem empurrar a branch da worktree. Reescrever histórico, force push e apagar branch continuam pedindo confirmação
+- **Evitar abrir a janela do jogo**: no macOS ela rouba o foco e atrapalha quem está digitando, inclusive com `--write-movie ... -- windowed`. Regra, script de carta, bot e replay se validam em headless (`./tools/test.sh`, `tools/bot_games.gd`). Janela só pra mudança visual de verdade (câmera, layout, animação, UI); aí abrir direto, sem perguntar nem avisar, juntando as checagens pra abrir o mínimo de vezes. `open -g`, `WINDOW_FLAG_NO_FOCUS` e `LSBackgroundOnly` não resolvem (testado em 13/12/2026); uma dylib que anula `activateIgnoringOtherApps` funcionou, mas foi descartada por ser complexa demais
+
 ## Autoloads
 
 | Nome | Caminho | Função |
@@ -100,13 +107,16 @@ Mapa de zonas do núcleo para nós: `DECK` → `Player/Deck`, `HAND` → leque, 
 
 ## Setup local
 
-As texturas 4K do tabuleiro (`assets/textures/floor_tiles_4k/`) ficam **fora do git** por causa do tamanho (~47 MB). Os `.png.import` são versionados, os `.png` não. Para ter o relevo do tabuleiro, copie os dois PNGs de `~/GameDev/Assets/Textures/floor_tiles_4k/`:
+Numa máquina nova: Godot 4.8 em `~/GameDev/GodotEngine/`, com o symlink `current` apontando pra ele (ou a variável `GODOT` com o caminho do binário, pro `tools/test.sh`), e o clone. Tudo o que o jogo precisa está no git. A primeira importação acusa erros de fonte e tema que não voltam.
+
+As texturas do tabuleiro (`assets/textures/floor_tiles/`) são WebP de 2048 px feitos dos PNGs 4K de `~/GameDev/Assets/Textures/floor_tiles_4k/`, que ficam fora do git. A de rugosidade é um PNG de 16 bits linear, que o Godot converte pra sRGB ao importar; a cópia em WebP precisa levar essa conversão já feita, senão a mesa fica brilhante:
 
 ```
-cp ~/GameDev/Assets/Textures/floor_tiles_4k/floor_tiles_06_{nor_gl,rough}_4k.png assets/textures/floor_tiles_4k/
+magick floor_tiles_06_rough_4k.png -strip -set colorspace RGB -filter Box -resize 2048x2048 -colorspace sRGB -depth 8 PNG24:r.png && cwebp -q 90 -sharp_yuv r.png -o floor_tiles_06_rough.webp
+magick floor_tiles_06_nor_gl_4k.png -strip -set colorspace sRGB -filter Box -resize 2048x2048 -depth 8 PNG24:n.png && cwebp -q 90 -sharp_yuv n.png -o floor_tiles_06_nor_gl.webp
 ```
 
-Sem eles o jogo roda, mas o `board.tscn` acusa textura faltando e o tabuleiro fica sem normal/roughness map.
+O normal map está ligado ao material do `board.tscn`, mas com `normal_enabled` desligado: hoje só a rugosidade aparece.
 
 ## Regras do jogo
 
