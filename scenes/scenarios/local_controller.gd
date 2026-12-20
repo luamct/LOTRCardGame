@@ -149,18 +149,20 @@ func press_main_button(from_shortcut: bool = false):
 func takes_click(card: Card) -> bool:
 	return _decision != null and _decision.type == Decision.Type.SELECT_CARDS and card.card_id in _decision.options
 
-func card_clicked(card: Card):
+# Whether the click answered the open decision (or asked which ability): if not, the
+# table may use it to show something
+func card_clicked(card: Card) -> bool:
 	if _decision == null:
-		return
+		return false
 	match _decision.type:
 		Decision.Type.SELECT_CARDS:
 			if card.card_id not in _decision.options:
-				return
+				return false
 			# A choice of one card is answered by the click: undo takes back a wrong one.
 			# Only choices of several cards wait for CONFIRM
 			if _decision.max_count == 1:
 				answer([card.card_id])
-				return
+				return true
 			if card.card_id in _selected:
 				_selected.erase(card.card_id)
 			else:
@@ -173,11 +175,13 @@ func card_clicked(card: Card):
 				for card_id in _selected:
 					willpower += engine.stat(engine.state.card(card_id), &"willpower")
 				ui.set_willpower(willpower)
+			return true
 		Decision.Type.ACTION_WINDOW:
 			var actions := _decision.options.filter(func(option: Dictionary):
 				return option["type"] == "activate" and option["card"] == card.card_id)
 			if actions.size() == 1:
 				answer(actions[0])
+				return true
 			elif actions.size() > 1:
 				var names: Array = actions.map(func(option: Dictionary): return option["action"])
 				names.append("Cancel")
@@ -185,6 +189,8 @@ func card_clicked(card: Card):
 					for option: Dictionary in actions:
 						if option["action"] == choice:
 							answer(option))
+				return true
+	return false
 
 func card_dropped_to_play(card: Card) -> bool:
 	if _decision == null or _decision.type != Decision.Type.ACTION_WINDOW:

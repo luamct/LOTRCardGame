@@ -376,7 +376,7 @@ func activate(engine: GameEngine, card: CardState, _action: String) -&gt; void:
 <p>Cada <code>tests/**/test_*.gd</code> estende <code>TestCase</code>; cada método <code>test_*</code> é um teste. Um teste falha por assert ou por qualquer erro da engine durante ele. <code>GameFixture.solo()</code> monta uma partida com seed fixa e <code>advance_to_phase()</code> / <code>advance_to_decision()</code> avançam respondendo com <code>ScriptedPlayer</code>. Para montar uma situação: <code>put_encounter()</code>, <code>stack_encounter()</code>, <code>setup_attack()</code>, <code>quiet_encounter_deck()</code>.</p>
 <h3>Bot contra o jogo</h3>
 <pre><code>Godot --headless --path . -s tools/bot_games.gd -- 500 1 0.0      # partidas, seed, aleatoriedade
-Godot --headless --path . -s tools/bot_games.gd -- 1 7 0.0 log    # transcrição de uma partida</code></pre>
+godot --headless --path . -s tools/bot_games.gd -- 1 7 0.0 log    # transcrição de uma partida</code></pre>
 <p><code>BotMatch</code> joga uma partida inteira com <code>BotPlayer</code>; o script conta vitórias e motivos e sai com erro se alguma partida der erro da engine, travar ou passar do limite de decisões.</p>
 </div>
 <div>

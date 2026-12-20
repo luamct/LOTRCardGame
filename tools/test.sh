@@ -6,7 +6,7 @@
 # game over ENet on localhost; the audits run in the background meanwhile. And two
 # processes play a network game through a local relay, the client crashing midway
 # and coming back.
-GODOT="${GODOT:-$HOME/GameDev/GodotEngine/current/Contents/MacOS/Godot}"
+GODOT="${GODOT:-godot}"
 cd "$(dirname "$0")/.." || exit 1
 # Registers new class_name scripts before running
 "$GODOT" --headless --path . --import >/dev/null 2>&1

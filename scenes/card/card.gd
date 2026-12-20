@@ -108,6 +108,20 @@ static func get_card_art_texture(card: CardData, side: String = ""):
 	return load("res://assets/cards/%s/%d%s.webp" % [card.set_, card.id, side])
 
 static var _portrait_cache: Dictionary = {}
+static var _landscape_cache: Dictionary = {}
+
+# A side of a quest card as it reads on a flat screen: landscape. The one scan that came
+# already turned (1A) is portrait, its text running upward: a quarter right levels it
+static func quest_art_texture(card: CardData, side: String) -> Texture2D:
+	var texture: Texture2D = get_card_art_texture(card, side)
+	if texture == null or texture.get_width() >= texture.get_height():
+		return texture
+	if not _landscape_cache.has(texture.resource_path):
+		var image := texture.get_image()
+		image.decompress()
+		image.rotate_90(CLOCKWISE)
+		_landscape_cache[texture.resource_path] = ImageTexture.create_from_image(image)
+	return _landscape_cache[texture.resource_path]
 
 # The card mesh maps its texture upright. Quest scans are mostly landscape (one
 # side came already turned): turn those a quarter left, so the card, lying at

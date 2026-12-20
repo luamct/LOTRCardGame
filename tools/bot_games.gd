@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Plays solo games with BotPlayer, headless, and reports results and problems.
-# Usage: Godot --headless --path . -s tools/bot_games.gd -- [games] [first_seed] [randomness] [log] [deck=<name>]
+# Usage: godot --headless --path . -s tools/bot_games.gd -- [games] [first_seed] [randomness] [log] [deck=<name>]
 # deck=<name> plays with assets/resources/decks/<name>.tres instead of the default deck.
 # players=<n> seats n bots; with "interleave" they answer open decisions in random order,
 # as people choosing at the same time, and each game is replayed from its save to check

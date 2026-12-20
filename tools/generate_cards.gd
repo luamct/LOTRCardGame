@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Regenerates the card resources from the scraped JSON plus the curated extras.
-# Usage: Godot --headless --path . -s tools/generate_cards.gd
+# Usage: godot --headless --path . -s tools/generate_cards.gd
 # Existing resource UIDs are preserved.
 
 const SET_NAME := "Revised Core Set"

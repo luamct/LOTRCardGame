@@ -2,7 +2,7 @@ extends SceneTree
 
 # Runs the relay alone, for the server it is deployed to (see net/relay/Dockerfile) or
 # for testing online games on this machine:
-#   Godot --headless --path . -s net/relay/relay_main.gd [-- port=<n>]
+#   godot --headless --path . -s net/relay/relay_main.gd [-- port=<n>]
 # The port comes from the command line, else from $PORT (set by the host platform),
 # else RelayServer.DEFAULT_PORT.
 

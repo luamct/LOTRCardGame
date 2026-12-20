@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Headless test runner.
-# Usage: Godot --headless --path . -s tests/runner.gd [-- <filter>]
+# Usage: godot --headless --path . -s tests/runner.gd [-- <filter>]
 # Runs every tests/**/test_*.gd whose path contains <filter>; each test_* method
 # is a test. A test fails on a failed assertion or on any engine/script error.
 

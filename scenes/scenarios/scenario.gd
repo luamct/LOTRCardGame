@@ -167,6 +167,19 @@ func _input(event):
 		_save_game()
 		get_tree().quit()
 
+# A click on the encounter deck shows what is left in it. Unhandled, so a click on a
+# panel or button drawn over the deck stays theirs
+func _unhandled_input(event):
+	var click := event as InputEventMouseButton
+	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if ScenarioUI.viewing_pile or ui.picker_panel.visible:
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera != null and encounter_deck.is_hit(camera.project_ray_origin(click.position), camera.project_ray_normal(click.position)):
+		view.show_encounter_deck()
+		get_viewport().set_input_as_handled()
+
 const COINS_LAYER := 4
 
 func _coin_at(screen_position: Vector2) -> ResourceToken:
@@ -178,8 +191,11 @@ func _coin_at(screen_position: Vector2) -> ResourceToken:
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	return hit.get("collider") as ResourceToken
 
+# The click that opens a pile is spent here: else the GUI gets it next, and the dimmed
+# backdrop the pile has just put up takes it for a click that closes the pile
 func on_pile_clicked(card: Card):
 	view.show_pile_of(card)
+	get_viewport().set_input_as_handled()
 
 func _load_game(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
@@ -203,8 +219,13 @@ func _save_game():
 # ---------------------------------------------------------------- Entry points
 # Called by cards, the UI and tools (tools/table_audit.gd, probes)
 
+# A click the open decision doesn't use, on the quest card, shows the quest's stages
 func on_card_clicked(card: Card):
-	controller.card_clicked(card)
+	if controller.card_clicked(card):
+		return
+	if engine.state.card(card.card_id).zone == GameState.Zone.QUEST:
+		view.show_quest_deck(card)
+		get_viewport().set_input_as_handled()
 
 func takes_click(card: Card) -> bool:
 	return controller.takes_click(card)

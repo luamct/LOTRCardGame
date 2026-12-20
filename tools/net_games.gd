@@ -3,8 +3,8 @@ extends SceneTree
 # One side of a network game played by a bot, headless and without the table: run
 # it twice, as host and as client, in two processes (or on two machines).
 #
-#   Godot --headless --path . -s tools/net_games.gd -- host [port=7777] [seed=<n>] [deck=<name>]
-#   Godot --headless --path . -s tools/net_games.gd -- join=<address>[:<port>] [name=Bia] [deck=<name>] [crash_at=<answers>]
+#   godot --headless --path . -s tools/net_games.gd -- host [port=7777] [seed=<n>] [deck=<name>]
+#   godot --headless --path . -s tools/net_games.gd -- join=<address>[:<port>] [name=Bia] [deck=<name>] [crash_at=<answers>]
 #
 # Online, through a relay (net/relay/relay_main.gd): `relay=<url>` on both sides, the
 # host with `room=<code>` (or a code from the relay, printed) and the client with

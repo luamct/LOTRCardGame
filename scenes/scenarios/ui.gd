@@ -611,7 +611,8 @@ func _build_picker():
 # ---------------------------------------------------------------- Pile viewer
 
 # Clicking a discard pile lays its cards out over the dimmed table, newest first, as
-# digital card games show a graveyard. A click off the cards, ESC or the X closes it.
+# digital card games show a graveyard. The encounter deck (sorted, never in order) and
+# the quest (the stage in play and the ones ahead) open the same way. A click off the cards, ESC or the X closes it.
 # While it is open the table under it takes no mouse or keys
 static var viewing_pile := false
 var pile_viewer: Control
@@ -621,13 +622,14 @@ var _pile_scroll: ScrollContainer
 const PILE_CARD_SIZE := Vector2(180, 252)
 const PILE_HOVER_SCALE := 1.12
 
-func show_pile(title: String, textures: Array) -> void:
+# count: what the number after the title says, by default how many pictures there are
+func show_pile(title: String, textures: Array, count: String = "") -> void:
 	for child in _pile_row.get_children():
 		_pile_row.remove_child(child)
 		child.queue_free()
 	for texture: Texture2D in textures:
 		_pile_row.add_child(_pile_card(texture))
-	_pile_title.text = "%s  (%d)" % [title, textures.size()]
+	_pile_title.text = "%s  (%s)" % [title, count if count != "" else str(textures.size())]
 	_pile_scroll.scroll_horizontal = 0
 	pile_viewer.visible = true
 	viewing_pile = true
@@ -641,7 +643,9 @@ func _pile_card(texture: Texture2D) -> TextureRect:
 	rect.texture = texture
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	rect.custom_minimum_size = PILE_CARD_SIZE
+	# As tall as any other card, as wide as the picture: quest sides lie in landscape
+	rect.custom_minimum_size = Vector2(PILE_CARD_SIZE.y * texture.get_width() / texture.get_height(), PILE_CARD_SIZE.y) \
+		if texture != null else PILE_CARD_SIZE
 	# Wheel events go on to the scroll; a click on a card is kept from closing the view
 	rect.mouse_filter = Control.MOUSE_FILTER_PASS
 	rect.gui_input.connect(func(event: InputEvent):

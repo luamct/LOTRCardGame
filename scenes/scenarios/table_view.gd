@@ -610,10 +610,45 @@ func show_pile_of(card: Card):
 	var textures := []
 	for card_id: int in ids:
 		textures.append(Card.get_card_art_texture(engine.state.card(card_id).definition))
+	_unhover(card)
+	ui.show_pile(title, textures)
+
+# The enlarged view of the clicked card goes away under a pile shown over the table
+func _unhover(card: Card):
 	if card.state == Card.State.HIGHLIGHT:
 		card.leave_highlight()
 		card.state = Card.State.REST
-	ui.show_pile(title, textures)
+
+const ENCOUNTER_TYPE_ORDER := ["Enemy", "Location", "Treachery", "Objective"]
+
+# What is left in the encounter deck, grouped by type and then by name: never in deck
+# order, which no player may know
+func show_encounter_deck():
+	var ids: Array = engine.state.zone(GameState.Zone.ENCOUNTER_DECK).duplicate()
+	var rank := func(card_id: int) -> Array:
+		var data: CardData = engine.state.card(card_id).definition
+		var type_rank := ENCOUNTER_TYPE_ORDER.find(data.type)
+		return [type_rank if type_rank >= 0 else ENCOUNTER_TYPE_ORDER.size(), data.name]
+	ids.sort_custom(func(a: int, b: int) -> bool:
+		var first: Array = rank.call(a)
+		var second: Array = rank.call(b)
+		return first[0] < second[0] or (first[0] == second[0] and first[1] < second[1]))
+	var textures := []
+	for card_id: int in ids:
+		textures.append(Card.get_card_art_texture(engine.state.card(card_id).definition))
+	ui.show_pile("Encounter deck, by type (the order stays secret)", textures)
+
+# The quest: the stage in play and then the stages still to come, in order, each by
+# both of its sides. clicked: the quest card the click came from
+func show_quest_deck(clicked: Card):
+	_unhover(clicked)
+	var ids: Array = engine.state.zone(GameState.Zone.QUEST) + engine.state.zone(GameState.Zone.QUEST_DECK)
+	var textures := []
+	for card_id: int in ids:
+		var data: CardData = engine.state.card(card_id).definition
+		textures.append(Card.quest_art_texture(data, "A"))
+		textures.append(Card.quest_art_texture(data, "B"))
+	ui.show_pile("Quest: the current stage and the ones ahead", textures, "%d stages" % ids.size())
 
 func release_peek():
 	if _peeked != null and is_instance_valid(_peeked):

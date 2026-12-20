@@ -10,7 +10,7 @@ extends Control
 # passes on (the host asks for its last code again, so a host that restarts gets its
 # room and its guests back); or directly, by the host's address and port.
 #
-# Open it with: Godot --path . res://scenes/lobby/lobby.tscn
+# Open it with: godot --path . res://scenes/lobby/lobby.tscn
 # Command line, after `--`, to skip the clicking (testing two windows on one machine):
 #   name=<name>  deck=<deck file name>  ready  start
 #   online: [relay=<url>]  host[=<code>]  join=<code>

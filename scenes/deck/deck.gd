@@ -39,6 +39,21 @@ func set_count(value: int):
 func height() -> float:
 	return count * CARD_THICKNESS
 
+# Whether a ray (from the camera, in world space) falls on the pile's top. The pile has
+# no collision shape: a click on it is found by this test, so it never stands in the
+# way of the cards' own picking
+func is_hit(from: Vector3, direction: Vector3) -> bool:
+	var to_local := global_transform.affine_inverse()
+	var origin := to_local * from
+	var along := to_local.basis * direction
+	if is_zero_approx(along.y):
+		return false
+	var t := (height() - origin.y) / along.y
+	if t < 0:
+		return false
+	var point := origin + along * t
+	return absf(point.x) <= CARD_SIZE.x * 0.5 and absf(point.z) <= CARD_SIZE.y * 0.5
+
 # A card node for the top card, face down where the card was in the pile
 func take(card: Card):
 	set_count(count - 1)

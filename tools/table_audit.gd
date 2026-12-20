@@ -3,7 +3,7 @@ extends SceneTree
 # Plays on the real table, headless, checking that it shows the state: after every
 # batch of events, and after undo, phase undo and redo thrown in at random. The
 # BotPlayer answers through the scenario's own `_answer`, like the mouse does.
-# Usage: Godot --headless --path . --fixed-fps 30 -s tools/table_audit.gd -- [decisions] [randomness] [seed=<n>] [players=<n>] [net=host|client]
+# Usage: godot --headless --path . --fixed-fps 30 -s tools/table_audit.gd -- [decisions] [randomness] [seed=<n>] [players=<n>] [net=host|client]
 # The game's seed is printed; pass it back as seed=<n> to replay a failure.
 # players=<n> seats more players at the table; bots answer for all of them.
 # net=host or net=client plays a network game of two over ENet on localhost: the

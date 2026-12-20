@@ -3,8 +3,8 @@ extends SceneTree
 # A partner for testing a network game with one person: a bot that joins a game
 # hosted from the lobby and plays its seat, headless, at a pace that can be followed.
 #
-#   Godot --headless --path . -s tools/net_partner.gd -- [join=<address>[:<port>]] [name=Bia] [deck=<name>] [think=<seconds>]
-#   Godot --headless --path . -s tools/net_partner.gd -- room=<code> [relay=<url>] ...     (online, through the relay)
+#   godot --headless --path . -s tools/net_partner.gd -- [join=<address>[:<port>]] [name=Bia] [deck=<name>] [think=<seconds>]
+#   godot --headless --path . -s tools/net_partner.gd -- room=<code> [relay=<url>] ...     (online, through the relay)
 #
 # It can start before the host: it keeps trying. It stays for undos, new games and a
 # host that closes and opens again, until it is stopped (Ctrl+C). Prints the game log,
