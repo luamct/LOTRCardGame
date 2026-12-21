@@ -513,12 +513,17 @@ var _selected := false
 var _selectable := false
 var _selectable_color := SELECTABLE_COLOR
 
-# Bright outline: chosen (committed, or picked in the current decision)
+# The glow (highlight.gdshader): full and steady for a chosen card, fainter and
+# breathing for one that can be clicked
+const SELECTED_INTENSITY := 1.0
+const SELECTABLE_INTENSITY := 0.6
+
+# Bright glow: picked in the current decision
 func set_selected(on: bool):
 	_selected = on
 	_update_highlight()
 
-# Faint outline: can be clicked to answer the current decision
+# Faint glow: can be clicked to answer the current decision
 func set_selectable(on: bool, color: Color = SELECTABLE_COLOR):
 	_selectable = on
 	_selectable_color = color
@@ -526,7 +531,10 @@ func set_selectable(on: bool, color: Color = SELECTABLE_COLOR):
 
 func _update_highlight():
 	highlight_mesh.visible = _selected or _selectable
-	highlight_mesh.set_instance_shader_parameter("aura_color", SELECTED_COLOR if _selected else _selectable_color)
+	var color := SELECTED_COLOR if _selected else Color(_selectable_color, 1.0)
+	highlight_mesh.set_instance_shader_parameter("aura_color", color)
+	highlight_mesh.set_instance_shader_parameter("intensity", SELECTED_INTENSITY if _selected else SELECTABLE_INTENSITY)
+	highlight_mesh.set_instance_shader_parameter("seed", fmod(card_id * 0.618, 1.0))
 
 # Turning over lifts the card clear of what lies on it (a shadow is tucked under its
 # enemy), grows it a little, flips it over its long side and lays it back down.

@@ -107,11 +107,10 @@ shadow_mesh = SubResource("ArrayMesh_asr5u")
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ln43p"]
 render_priority = 0
 shader = ExtResource("4_jcm74")
-shader_parameter/glow_strength = 2.0
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_n6y2x"]
 material = SubResource("ShaderMaterial_ln43p")
-size = Vector2(5.3, 7.3)
+size = Vector2(6.9, 8.9)
 
 [node name="Card" type="Node3D"]
 script = ExtResource("1_yegit")
