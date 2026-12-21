@@ -347,6 +347,13 @@ func _build() -> void:
 	_status_label.add_theme_color_override("font_color", Color(0.75, 0.8, 0.9))
 	box.add_child(_status_label)
 
+	# Friends compare it when the host turns someone away for a different version
+	var version := Label.new()
+	version.text = "Rules version %s" % RulesVersion.fingerprint()
+	version.add_theme_font_size_override("font_size", 12)
+	version.add_theme_color_override("font_color", Color(0.55, 0.58, 0.65))
+	box.add_child(version)
+
 func _field(form: GridContainer, label_text: String, control: Control) -> Variant:
 	var label := Label.new()
 	label.text = label_text

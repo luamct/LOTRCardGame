@@ -22,7 +22,9 @@ signal game_ready(label: String)
 # A line for the game log (who joined, who left, who undid)
 signal note(text: String)
 
-const PROTOCOL := 2
+# 3: the hello carries the rules' fingerprint. A host of 2 doesn't compare it, so it
+# has to turn a client of 3 away by the number
+const PROTOCOL := 3
 # The host's own peer id, as ENet numbers the server
 const LOCAL := 1
 const MAX_SEATS := 4
@@ -35,6 +37,9 @@ var drop: Callable
 # One per player, in seat order: {"name", "deck", "ready", "peer"}; peer 0 = disconnected
 var seats: Array[Dictionary] = []
 var engine: GameEngine
+# The fingerprint of the host's rules: a client with another one would replay the same
+# answers into a different game (tests change it)
+var rules := RulesVersion.fingerprint()
 var _redo := UndoStack.new()
 
 func _init(host_name: String, deck: String) -> void:
@@ -125,6 +130,10 @@ func _hello(peer: int, message: Dictionary) -> void:
 	var player_name := str(message.get("name", "")).strip_edges()
 	if int(message.get("protocol", 0)) != PROTOCOL:
 		_turn_away(peer, "different game version (protocol %s, host has %d)" % [message.get("protocol"), PROTOCOL])
+		return
+	var theirs := str(message.get("rules", ""))
+	if theirs != rules:
+		_turn_away(peer, "different game version (rules %s, host has %s): update both to the same commit" % [theirs, rules])
 		return
 	if player_name == "":
 		_turn_away(peer, "a name is needed")

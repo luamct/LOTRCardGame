@@ -29,6 +29,8 @@ var engine: GameEngine
 var desyncs := 0
 # Whether the host has undone answers to bring back
 var can_redo := false
+# The fingerprint of this machine's rules, sent in the hello (tests change it)
+var rules := RulesVersion.fingerprint()
 var _resyncing := false
 
 func _init(client_name: String, client_deck: String) -> void:
@@ -40,7 +42,7 @@ var in_game: bool:
 
 # The connection is up: introduce yourself. Also after a reconnect
 func connected() -> void:
-	send.call({"t": "hello", "name": player_name, "deck": deck, "protocol": NetHost.PROTOCOL})
+	send.call({"t": "hello", "name": player_name, "deck": deck, "protocol": NetHost.PROTOCOL, "rules": rules})
 	if ready and not in_game:
 		send.call({"t": "ready", "ready": true})
 

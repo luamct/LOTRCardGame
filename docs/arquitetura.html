@@ -401,7 +401,7 @@ godot --headless --path . -s tools/bot_games.gd -- 1 7 0.0 log    # transcriçã
 <p>A mesa do cliente é a mesma de sempre: escuta os eventos da cópia. Por isso não passa evento nenhum pela rede, só respostas e saves.</p>
 <h3>Mensagens</h3>
 <table class="stack"><tbody>
-<tr><td>cliente → host</td><td><code>hello</code> (nome, deck), <code>deck</code>, <code>ready</code>, <code>answer</code> (com <code>decision</code>, o <code>id</code> da decisão respondida: uma resposta atrasada é recusada, duas simultâneas não), <code>undo</code> (<code>undo</code> / <code>phase</code> / <code>redo</code>), <code>resync</code>, <code>new_game</code></td></tr>
+<tr><td>cliente → host</td><td><code>hello</code> (nome, deck, protocolo e a impressão digital das regras: o host recusa quem chega com outra), <code>deck</code>, <code>ready</code>, <code>answer</code> (com <code>decision</code>, o <code>id</code> da decisão respondida: uma resposta atrasada é recusada, duas simultâneas não), <code>undo</code> (<code>undo</code> / <code>phase</code> / <code>redo</code>), <code>resync</code>, <code>new_game</code></td></tr>
 <tr><td>host → cliente</td><td><code>seats</code>, <code>game</code> (save + hash + rótulo), <code>answer</code> (índice, resposta, hash), <code>refused</code>, <code>note</code></td></tr>
 </tbody></table>
 </div>

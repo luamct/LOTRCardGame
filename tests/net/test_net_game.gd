@@ -31,6 +31,36 @@ func test_three_players_with_random_answers() -> void:
 	for client: NetClient in table.clients.values():
 		assert_eq(client.desyncs, 0)
 
+# Machines with different rules would replay the same answers into different games:
+# the host turns such a client away for good, saying both versions, before it sits
+func test_a_client_with_other_rules_is_turned_away() -> void:
+	var table := NetTable.new()
+	table.host.rules = "0ther000"
+	var refused: Array = []
+	var peer := table.join("Bia")
+	table.clients[peer].refused.connect(func(reason: String, fatal: bool): refused.append([reason, fatal]))
+	table.clients[peer].connected()
+	table.pump()
+	assert_eq(table.host.seats.size(), 1, "Bia doesn't sit")
+	assert_true(refused.size() > 0 and refused[0][1], "and is told it is fatal")
+	assert_true("0ther000" in refused[0][0] and RulesVersion.fingerprint() in refused[0][0], refused[0][0])
+	table.host.rules = RulesVersion.fingerprint()
+	table.clients[peer].connected()
+	table.pump()
+	assert_eq(table.host.seats.size(), 2, "with the same rules she sits")
+
+func test_the_rules_fingerprint_covers_rules_and_cards_but_not_the_table() -> void:
+	var files := RulesVersion.files()
+	assert_true("res://core/engine/game_engine.gd" in files)
+	assert_true("res://cards/scripts/gandalf.gd" in files)
+	assert_true("res://net/net_host.gd" in files)
+	assert_false("res://net/relay/relay_server.gd" in files)
+	assert_false(Array(files).any(func(path: String): return path.begins_with("res://scenes")))
+	assert_true(Array(files).any(func(path: String): return path.begins_with("res://assets/resources/cards/")))
+	var one := RulesVersion.of_files(files)
+	assert_eq(one, RulesVersion.fingerprint())
+	assert_ne(RulesVersion.of_files(files.slice(1)), one, "a file less is another version")
+
 func test_lobby_needs_everyone_ready_and_unique_names() -> void:
 	var table := NetTable.new()
 	table.join("Bia")
