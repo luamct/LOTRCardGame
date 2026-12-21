@@ -8,7 +8,6 @@ extends Node3D
 
 @onready var heroes_area: PlayArea = $HeroesArea
 @onready var allies_area: PlayArea = $AlliesArea
-@onready var ui_threat: Label = $UI.find_child("ThreatValue")
 @onready var camera: Camera3D = %Camera3D
 @onready var deck: Deck = $Deck
 
@@ -35,6 +34,8 @@ const HAND_LAYER := 0.03
 # The hand card under the mouse, picked by column so overlapping corners never compete
 var _focused: Card
 var discard_pile: Node3D
+# The threat, top left of the screen
+var threat_dial := ThreatDial.new()
 
 func _ready():
 	assert(decklist)
@@ -43,6 +44,9 @@ func _ready():
 	discard_pile.name = "DiscardPile"
 	add_child(discard_pile)
 	discard_pile.position = deck.position + Vector3(-6, 0, 0)
+	threat_dial.name = "ThreatDial"
+	threat_dial.position = Vector2(20, 14)
+	$UI.add_child(threat_dial)
 
 # Flies the card from the deck into the hand. Returns how long the caller should
 # wait before the next animation.
@@ -155,7 +159,7 @@ func adjust_cards_in_hand():
 		card.follow(new_position, Vector3(0, (i - middle) * max_card_rotation, 0))
 
 func set_threat(value: int):
-	ui_threat.text = str(value)
+	threat_dial.set_threat(value)
 
 func dragging(enabled: bool):
 	dragging_surface_collision.disabled = !enabled

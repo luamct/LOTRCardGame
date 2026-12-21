@@ -140,7 +140,7 @@ func _add_players_panel():
 		view.players_panel = PlayersPanel.new()
 		ui.add_child(view.players_panel)
 		view.players_panel.player_clicked.connect(view.table_camera.go_to)
-		player.ui_threat.get_parent().get_parent().get_parent().visible = false
+		player.threat_dial.visible = false
 
 func player_names() -> Array:
 	if net != null:

@@ -369,7 +369,7 @@ func _show_event(event: Dictionary) -> float:
 			cards[event["card"]].set_progress(event["progress"])
 		&"threat_changed":
 			if event["player"] == Scenario.local_player:
-				if event["threat"] > int(player.ui_threat.text) and engine.state.round_number > 0:
+				if event["threat"] > player.threat_dial.value and engine.state.round_number > 0:
 					sounds.play(&"threat")
 				player.set_threat(event["threat"])
 		&"committed_changed":
@@ -757,8 +757,8 @@ func audit() -> Array[String]:
 			problems.append("deck of player %d shows %d, state has %d" % [index + 1, deck.count, s.zone(GameState.Zone.DECK, index).size()])
 	if scenario.encounter_deck.count != s.zone(GameState.Zone.ENCOUNTER_DECK).size():
 		problems.append("encounter deck shows %d, state has %d" % [scenario.encounter_deck.count, s.zone(GameState.Zone.ENCOUNTER_DECK).size()])
-	if player.ui_threat.text != str(s.players[local].threat):
-		problems.append("threat shows %s, state has %d" % [player.ui_threat.text, s.players[local].threat])
+	if player.threat_dial.value != s.players[local].threat:
+		problems.append("threat shows %d, state has %d" % [player.threat_dial.value, s.players[local].threat])
 	var in_hand := player.hand_cards.size() + (1 if _awaiting != null else 0)
 	if in_hand != s.zone(GameState.Zone.HAND, local).size():
 		problems.append("hand shows %d cards, state has %d" % [in_hand, s.zone(GameState.Zone.HAND, local).size()])
