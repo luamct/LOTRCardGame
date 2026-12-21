@@ -120,6 +120,8 @@ A ordem é fixa. Entre os passos de cada fase, os jogadores podem jogar **açõe
 
 ### Fase 3 — Quest (Missão)
 
+**Janela de abertura.** Pela tabela de passos da Rules Reference do Revised Core (3.1), a fase abre com uma janela de ação **antes** de comprometer. O livro em PDF desta pasta (página 30) não tem essa janela; o engine segue a Rules Reference. É nela que um aliado posto em jogo pelo Sneak Attack pode ser comprometido (e volta pra mão no fim da fase de missão).
+
 **Passo 1 — Comprometer personagens.** Cada jogador pode comprometer personagens à missão. **Comprometer exaure o personagem.**
 
 **Passo 2 — Staging.** Revela-se **1 carta de encontro por jogador**, uma de cada vez, resolvendo cada uma antes de revelar a próxima. Inimigos e locais vão para a staging area; traições resolvem e são descartadas.
@@ -200,7 +202,7 @@ Onde cada regra vive no projeto (ver também o [CLAUDE.md](../CLAUDE.md) na raiz
 
 | Regra | Código | Estado |
 |---|---|---|
-| Fases do turno e passos | `GameEngine._begin_phase()` | as 7, com janelas de ação entre os passos |
+| Fases do turno e passos | `GameEngine._begin_phase()` | as 7, com as janelas de ação da Rules Reference: inclusive a de abertura da missão (`quest_start`, antes de comprometer) e a entre engajamento opcional e testes de engajamento (`after_optional_engagement`); as janelas depois dos ataques dos inimigos e dos jogadores são do engine |
 | Setup (heróis, mão de 6, setup da missão) | `GameEngine._setup_game()`, `cards/scripts/flies_and_spiders.gd` | ok |
 | Mulligan | `GameEngine._setup_game()` (`kind` mulligan) | ok |
 | Ameaça inicial pelos heróis | `GameEngine._setup_game()` (`threat_cost`) | ok |

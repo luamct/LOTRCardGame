@@ -910,6 +910,11 @@ func _begin_phase(phase: GameState.Phase) -> void:
 	phase_marks.append({"at": history.size(), "round": state.round_number, "phase": phase})
 	emit(&"phase_started", {"phase": phase, "round": state.round_number})
 
+	# The framework steps and action windows of the Rules Reference's timing chart. The
+	# quest phase opens with a window before anyone commits (an ally put into play
+	# there, by Sneak Attack, can quest); the encounter phase has one between the
+	# optional engagements and the engagement checks. The windows after the enemy and
+	# the player attacks are this engine's own
 	var steps: Array[Callable] = []
 	match phase:
 		GameState.Phase.RESOURCE:
@@ -917,12 +922,13 @@ func _begin_phase(phase: GameState.Phase) -> void:
 		GameState.Phase.PLANNING:
 			steps = [_action_windows.bind(&"planning")]
 		GameState.Phase.QUEST:
-			steps = [quest.commit_characters, _action_windows.bind(&"after_commit"), quest.staging,
+			steps = [_action_windows.bind(&"quest_start"), quest.commit_characters, _action_windows.bind(&"after_commit"), quest.staging,
 				_action_windows.bind(&"after_staging"), quest.resolve, _action_windows.bind(&"after_quest")]
 		GameState.Phase.TRAVEL:
 			steps = [quest.travel, _action_windows.bind(&"travel")]
 		GameState.Phase.ENCOUNTER:
-			steps = [encounter.optional_engagement, encounter.engagement_checks, _action_windows.bind(&"encounter")]
+			steps = [encounter.optional_engagement, _action_windows.bind(&"after_optional_engagement"),
+				encounter.engagement_checks, _action_windows.bind(&"encounter")]
 		GameState.Phase.COMBAT:
 			steps = [combat.deal_shadows, _action_windows.bind(&"after_shadows"), combat.enemy_attacks,
 				_action_windows.bind(&"after_enemy_attacks"), combat.player_attacks, _action_windows.bind(&"after_player_attacks")]

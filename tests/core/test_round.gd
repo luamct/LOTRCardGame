@@ -15,7 +15,8 @@ func test_phases_in_order() -> void:
 
 func test_refresh_readies_and_raises_threat() -> void:
 	var threat := game.state.players[0].threat
-	game.players[0].answers = [{"type": "pass"}, {"type": "pass"}, game.state.heroes(0).map(func(c): return c.id)]
+	# Resource, planning and the window that opens the quest phase pass; then all heroes commit
+	game.players[0].answers = [{"type": "pass"}, {"type": "pass"}, {"type": "pass"}, game.state.heroes(0).map(func(c): return c.id)]
 	game.advance_to_phase(GameState.Phase.RESOURCE, 2)
 	for hero in game.state.heroes(0):
 		assert_false(hero.exhausted)
@@ -37,7 +38,8 @@ func test_wrong_player_cannot_answer() -> void:
 	assert_ne(game.engine.submit(1, {"type": "pass"}), "")
 
 func test_save_and_replay_rebuild_the_same_state() -> void:
-	game.players[0].answers = [{"type": "pass"}, {"type": "pass"}, game.state.heroes(0).map(func(c): return c.id)]
+	# Resource, planning and the window that opens the quest phase pass; then all heroes commit
+	game.players[0].answers = [{"type": "pass"}, {"type": "pass"}, {"type": "pass"}, game.state.heroes(0).map(func(c): return c.id)]
 	game.advance_to_phase(GameState.Phase.PLANNING, 3)
 	var save: Dictionary = str_to_var(var_to_str(game.engine.to_save()))
 	var copy := GameEngine.from_save(save)

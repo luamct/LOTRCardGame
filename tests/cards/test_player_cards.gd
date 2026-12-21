@@ -89,6 +89,30 @@ func test_sneak_attack_gandalf_comes_back_to_hand_at_end_of_phase() -> void:
 	game.advance_to_phase(GameState.Phase.QUEST)
 	assert_eq(gandalf.zone, GameState.Zone.HAND)
 
+# The quest phase opens with an action window before anyone commits (Rules Reference,
+# 3.1): an ally Sneak Attack puts into play there can quest, and goes back to the hand
+# at the end of the quest phase
+func test_sneak_attack_gandalf_at_the_start_of_the_quest_phase_can_quest() -> void:
+	var sneak := game.put_in_hand("Sneak Attack")
+	var gandalf := game.put_in_hand("Gandalf")
+	game.engine.add_resources(game.hero("Théodred"), 1)
+	assert_true(game.advance_until(func(): return game.pending_kind() == &"action_window" \
+		and game.state.phase == GameState.Phase.QUEST))
+	assert_eq(game.engine.pending.context["step"], &"quest_start", "the first window of the quest phase")
+	assert_eq(_play(sneak), "")
+	if game.pending_kind() == &"sneak_attack":
+		game.answer_cards(["Gandalf"])
+	game.answer("Reduce your threat by 5")
+	assert_eq(gandalf.zone, GameState.Zone.PLAY_AREA)
+	assert_eq(game.answer({"type": "pass"}), "")
+	assert_eq(game.pending_kind(), &"commit")
+	assert_eq(game.answer([gandalf.id]), "")
+	assert_true(gandalf.committed, "Gandalf quests")
+	assert_true(game.advance_to_phase(GameState.Phase.TRAVEL))
+	var resolved := game.events_of(&"quest_resolved")
+	assert_eq(resolved[-1]["willpower"], 4, "his willpower counted")
+	assert_eq(gandalf.zone, GameState.Zone.HAND, "back to the hand at the end of the quest phase")
+
 func test_gandalf_leaves_at_the_end_of_the_round() -> void:
 	var gandalf := game.put_in_play("Gandalf")
 	game.advance_to_phase(GameState.Phase.RESOURCE, 2)
