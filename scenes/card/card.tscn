@@ -110,7 +110,7 @@ shader = ExtResource("4_jcm74")
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_n6y2x"]
 material = SubResource("ShaderMaterial_ln43p")
-size = Vector2(6.9, 8.9)
+size = Vector2(6.3, 8.3)
 
 [node name="Card" type="Node3D"]
 script = ExtResource("1_yegit")

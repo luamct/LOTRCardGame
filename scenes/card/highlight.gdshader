@@ -1,48 +1,29 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 
-// The glow of a card that answers the decision on screen: a bright rim hugging the
-// card's rounded edge, a soft halo outside it, and wisps of light running around the
-// card. Drawn on a plane larger than the card, just under it, so only what lies
-// outside the card shows. `intensity` sets how strong it is: faint and breathing for a
-// card that can be clicked, full and steady for one already chosen.
+// The glow of a card that answers the decision on screen, like a digital card game's:
+// a solid band of colour hugging the card's rounded edge, crisp on both sides, and a
+// short pale haze outside it. Drawn on a plane larger than the card, just under it, so
+// only what lies outside the card shows. `intensity` tells a card that can be clicked
+// (below 1: its haze breathes) from one already chosen (1: steady).
 
-instance uniform vec4 aura_color : source_color = vec4(0.5, 1.0, 1.0, 1.0);
+instance uniform vec4 aura_color : source_color = vec4(0.46, 0.98, 0.99, 1.0);
 instance uniform float intensity = 1.0;
-// Each card starts its wisps somewhere else, so a row of choices doesn't move in step
+// Each card breathes at its own moment, so a row of choices doesn't pulse in step
 instance uniform float seed = 0.0;
 
-uniform vec2 plane_size = vec2(6.9, 8.9);
+uniform vec2 plane_size = vec2(6.3, 8.3);
 uniform vec2 card_half = vec2(2.5, 3.5);
 uniform float corner_radius = 0.3;
-uniform float glow_strength = 2.2;
+// In the card's units (5 wide), with a floor in pixels so a small card on the table
+// still shows a band
+uniform float band_width = 0.085;
+uniform float band_min_pixels = 2.5;
+uniform float haze_width = 0.18;
+uniform float haze_min_pixels = 7.0;
+uniform float haze_strength = 0.55;
 
-float hash(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
-
-float noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-
-float fbm(vec2 p) {
-	float value = 0.0;
-	float amplitude = 0.5;
-	for (int i = 0; i < 4; i++) {
-		value += amplitude * noise(p);
-		p = p * 2.03 + vec2(1.7, 9.2);
-		amplitude *= 0.5;
-	}
-	return value;
-}
-
-// Signed distance to the card's rounded rectangle: negative inside, in world units
+// Signed distance to the card's rounded rectangle: negative inside, in card units
 float card_distance(vec2 p) {
 	vec2 q = abs(p) - card_half + corner_radius;
 	return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner_radius;
@@ -51,38 +32,24 @@ float card_distance(vec2 p) {
 void fragment() {
 	vec2 p = (UV - 0.5) * plane_size;
 	float d = card_distance(p);
-	float outside = max(d, 0.0);
-	float t = TIME + seed * 17.0;
+	float pixel = max(fwidth(d), 1e-5);
 
-	// Where around the card this is, as a direction: an angle would jump from π to −π
-	// on one side and leave a seam in the noise
-	vec2 dir = p / card_half;
-	dir /= max(length(dir), 1e-4);
-	float spin = t * 0.35;
-	vec2 around = vec2(dir.x * cos(spin) - dir.y * sin(spin), dir.x * sin(spin) + dir.y * cos(spin));
+	float band = max(band_width, band_min_pixels * pixel);
+	float haze_reach = max(haze_width, haze_min_pixels * pixel);
 
-	// Wisps: noise carried around the card and drifting outward, so the halo reaches
-	// further where they pass
-	float wisps = fbm(around * 2.6 + vec2(-outside * 2.5 + t * 0.7, t * 0.3));
-	float reach = mix(0.07, 0.5, smoothstep(0.38, 0.72, wisps));
-	float halo = exp(-outside / reach);
-	// A short even glow all around, so the edge reads where no wisp passes
-	float band = exp(-outside * 9.0);
-	float rim = exp(-outside * 40.0);
+	// The band: solid from just under the card's edge to its outer edge, antialiased
+	// over a pixel
+	float solid = (1.0 - smoothstep(band - pixel, band + pixel, d)) * smoothstep(-0.05, -0.05 + pixel, d);
 
-	// Sparks: small bright points slipping along the rim
-	float sparks = smoothstep(0.78, 0.95, noise(around * 9.0 + vec2(t * 1.3, -t * 0.7)));
-	sparks *= exp(-outside * 9.0);
+	// The haze: pale, fading out past the band
+	float t = TIME + seed * 6.28;
+	float breathe = mix(0.7 + 0.3 * sin(t * 1.6), 1.0, step(0.99, intensity));
+	float beyond = max(d - band, 0.0);
+	float haze = exp(-3.0 * beyond / haze_reach) * (1.0 - smoothstep(haze_reach * 0.9, haze_reach * 1.4, beyond));
+	haze *= haze_strength * breathe * step(0.0, d);
 
-	// The faint glow of a clickable card breathes; a chosen one holds steady
-	float breathe = mix(0.75 + 0.25 * sin(t * 2.6), 1.0, step(0.99, intensity));
-
-	vec3 hot = mix(aura_color.rgb, vec3(1.0), 0.35);
-	vec3 color = aura_color.rgb * (halo * 1.1 + band * 0.6) + hot * rim * 1.6 + hot * sparks;
-	// Nothing over the card itself, and nothing at the plane's edge
-	float mask = smoothstep(-0.06, 0.02, d) * (1.0 - smoothstep(0.6, 0.95, outside));
-	float strength = glow_strength * intensity * breathe * aura_color.a * mask;
-
-	ALBEDO = color * strength;
-	ALPHA = 1.0;
+	vec3 pale = mix(aura_color.rgb, vec3(1.0), 0.6);
+	float alpha = max(solid, haze);
+	ALBEDO = mix(pale, aura_color.rgb, solid / max(alpha, 1e-4));
+	ALPHA = alpha * aura_color.a;
 }

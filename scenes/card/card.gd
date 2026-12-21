@@ -506,7 +506,7 @@ func set_fighting(on: bool):
 func rest_rotation_y() -> float:
 	return -90.0 if exhausted else float(rotation_at_rest)
 
-const SELECTED_COLOR := Color(0.5, 1.0, 1.0, 1.0)
+const SELECTED_COLOR := Color(0.46, 0.98, 0.99, 1.0)
 const SELECTABLE_COLOR := Color(1.0, 0.85, 0.35, 0.45)
 
 var _selected := false
@@ -535,6 +535,8 @@ func _update_highlight():
 	highlight_mesh.set_instance_shader_parameter("aura_color", color)
 	highlight_mesh.set_instance_shader_parameter("intensity", SELECTED_INTENSITY if _selected else SELECTABLE_INTENSITY)
 	highlight_mesh.set_instance_shader_parameter("seed", fmod(card_id * 0.618, 1.0))
+	if reading_viewport != null:
+		reading_viewport.show_glow(self)
 
 # Turning over lifts the card clear of what lies on it (a shadow is tucked under its
 # enemy), grows it a little, flips it over its long side and lays it back down.

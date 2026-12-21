@@ -13,6 +13,10 @@ const SCREEN_TO_BATTLEFIELD := 1.5
 # The card's modified stats, drawn over the enlarged copy like on the card itself
 var _badge_holder := Node3D.new()
 var _badges: Dictionary = {}
+# The card's selection glow, on the copy too: a plane like the card's own, in the
+# badges' pose, so it grows and shrinks with the copy
+var _glow := MeshInstance3D.new()
+var _shown: Card
 
 # The copy grows into place when shown and shrinks away when hidden. The mesh and its
 # badges move together, as one pose: a position and a scale over the mesh's own
@@ -28,6 +32,9 @@ func _ready():
 	mesh.visible = false
 	$CardMesh.add_child(_badge_holder)
 	_badge_holder.visible = false
+	_glow.position.y = Card.OUTLINE_HEIGHT
+	_glow.visible = false
+	_badge_holder.add_child(_glow)
 
 func sample_curve(x: float):
 	if x > 0: return x_position_curve.sample(x)
@@ -63,6 +70,7 @@ func hide_card():
 	var from_scale := mesh.scale.x / _base_scale.x
 	var at := mesh.position
 	_animate_pose(func(t: float): _set_pose(at, lerpf(from_scale, POP_SCALE, t)), SHRINK_DURATION, Tween.EASE_IN)
+	_shown = null
 	_pose_tween.tween_callback(func():
 		mesh.visible = false
 		_badge_holder.visible = false)
@@ -73,6 +81,8 @@ func _show(card: Card, spot: Vector3, start_scale: float, start: Vector3):
 	material.albedo_texture = card.get_texture()
 	_set_pose(start, start_scale)
 	_show_badges(card)
+	_shown = card
+	show_glow(card)
 	_animate_pose(func(t: float): _set_pose(start.lerp(spot, t), lerpf(start_scale, 1.0, t)), GROW_DURATION, Tween.EASE_OUT)
 
 func _animate_pose(pose: Callable, duration: float, easing: Tween.EaseType):
@@ -103,6 +113,16 @@ func shown_badges() -> Dictionary:
 			if _badges[stat_name].visible:
 				shown[stat_name] = int(_badges[stat_name].get_node("Label").text)
 	return shown
+
+# Called again by the card when its glow changes while its copy is shown (a click picks it)
+func show_glow(card: Card):
+	if card != _shown:
+		return
+	var source := card.highlight_mesh
+	_glow.mesh = source.mesh
+	_glow.visible = source.visible
+	for parameter in ["aura_color", "intensity", "seed"]:
+		_glow.set_instance_shader_parameter(parameter, source.get_instance_shader_parameter(parameter))
 
 func _show_badges(card: Card):
 	_badge_holder.rotation = mesh.rotation
