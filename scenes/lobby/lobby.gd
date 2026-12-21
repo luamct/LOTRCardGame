@@ -150,6 +150,11 @@ func _refresh() -> void:
 			state = "offline"
 		lines.append("%d. [b]%s[/b]  —  %s  —  %s%s" % [i + 1, seat["name"], _deck_name(seat["deck"]), state,
 			"  (you)" if i == Net.seat else ""])
+	# Every seat sees it, so whoever has the repeated hero can pick another deck
+	var shared: Array[String] = GameSetup.shared_heroes(seats.map(func(seat: Dictionary): return load(seat["deck"])))
+	if not shared.is_empty():
+		lines.append("[color=#f96]%s in more than one deck: a unique hero can't be in play twice. Pick another deck to start[/color]"
+			% " and ".join(shared))
 	_seats_label.text = "\n".join(lines) if not lines.is_empty() else "[color=#888]No game yet: host one, or join one[/color]"
 	if _auto_start and Net.is_host and Net.host.can_start() and Net.seats.size() > 1:
 		Net.start_game()

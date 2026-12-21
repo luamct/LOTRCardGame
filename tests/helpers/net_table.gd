@@ -21,7 +21,10 @@ func _init(host_name: String = "Ana") -> void:
 	host.send = func(peer: int, message: Dictionary): _queue.append([peer, _wire(message)])
 
 # A new machine joining: returns its peer id
-func join(client_name: String, deck: String = DECK) -> int:
+# deck: by default the next of GameSetup.SEAT_DECKS, so no two seats share a hero
+func join(client_name: String, deck: String = "") -> int:
+	if deck == "":
+		deck = GameSetup.SEAT_DECKS[(_next_peer - 1) % GameSetup.SEAT_DECKS.size()]
 	var peer := _next_peer
 	_next_peer += 1
 	var client := NetClient.new(client_name, deck)

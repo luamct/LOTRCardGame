@@ -15,7 +15,7 @@ const PASS_SECONDS := 0.15
 const REJOIN_SECONDS := 3.0
 
 var _net: Node
-var _options := {"address": "127.0.0.1", "port": "7777", "name": "Bia", "deck": "mirkwood_muralha", "think": "1.2",
+var _options := {"address": "127.0.0.1", "port": "7777", "name": "Bia", "deck": "mirkwood_tatico", "think": "1.2",
 	"room": "", "relay": ""}
 var _game_log: GDScript
 var _bot_script: GDScript

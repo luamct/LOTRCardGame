@@ -53,37 +53,35 @@ func test_a_choice_with_nothing_left_is_closed() -> void:
 	assert_true(game.engine.pending_for(0) == null or game.engine.pending_for(0).kind != &"optional_engage")
 	assert_eq(game.engine.history.size(), before + 1, "closed by the engine, not answered")
 
-# Hasty Stroke in the second player's hand answers the shadow of an attack on the
-# first player: while they decide, the others wait, their own attack included
+# Hasty Stroke in the first player's hand answers the shadow of an attack on the
+# second player: while they decide, the others wait, their own attack included
 func test_a_response_by_another_player_holds_everyone() -> void:
 	var game := GameFixture.multi(2)
 	assert_true(game.advance_to_phase(GameState.Phase.TRAVEL))
 	game.clear_encounter_area()
 	game.put_encounter("King Spider", GameState.Zone.ENGAGED, 0)
 	game.put_encounter("Hummerhorns", GameState.Zone.ENGAGED, 1)
-	game.stack_encounter("Forest Gate")
+	# Dealt in turn order: the shadow with an effect goes to the second player's enemy
 	game.stack_encounter("East Bight Patrol")
-	for card in game.state.zone_cards(GameState.Zone.HAND, 0):
-		if card.definition.name == "Hasty Stroke":
-			game.engine.move_card(card, GameState.Zone.DECK)
-	game.put_in_hand("Hasty Stroke", 1)
+	game.stack_encounter("Forest Gate")
+	game.put_in_hand("Hasty Stroke", 0)
 	assert_true(game.advance_to_decision(&"defend"))
 	assert_eq(game.engine.pendings().map(func(d: Decision): return d.kind), [&"defend", &"defend"])
-	assert_eq(game.engine.submit(0, []), "")
+	assert_eq(game.engine.submit(1, []), "")
 	var open := game.engine.pendings()
 	assert_eq(open.size(), 1, "only the response can be answered")
-	assert_eq(open[0].player, 1)
+	assert_eq(open[0].player, 0)
 	assert_eq(open[0].kind, &"response")
-	assert_ne(game.engine.submit(1, []), "", "the second player's own attack waits")
-	assert_eq(game.engine.submit(1, "Pass"), "")
-	assert_eq(game.engine.pending_for(1).kind, &"defend")
-	assert_eq(game.engine.pending_for(0).kind, &"undefended_damage")
+	assert_ne(game.engine.submit(0, []), "", "the first player's own attack waits")
+	assert_eq(game.engine.submit(0, "Pass"), "")
+	assert_eq(game.engine.pending_for(0).kind, &"defend")
+	assert_eq(game.engine.pending_for(1).kind, &"undefended_damage")
 
 func test_undo_takes_back_only_my_answer_in_a_parallel_step() -> void:
 	var game := GameFixture.multi(2)
 	assert_true(game.advance_to_decision(&"commit"))
 	var mine := game.hero("Beravor")
-	var theirs := game.card_named("Beravor", GameState.Zone.PLAY_AREA, 1)
+	var theirs := game.card_named("Legolas", GameState.Zone.PLAY_AREA, 1)
 	assert_eq(game.engine.submit(0, [mine.id]), "")
 	assert_eq(game.engine.submit(1, [theirs.id]), "")
 	var undone := game.engine.undone(0)
@@ -94,7 +92,7 @@ func test_undo_takes_back_only_my_answer_in_a_parallel_step() -> void:
 func test_undo_drops_what_others_did_in_later_steps() -> void:
 	var game := GameFixture.multi(2)
 	assert_true(game.advance_to_decision(&"commit"))
-	var theirs := game.card_named("Beravor", GameState.Zone.PLAY_AREA, 1)
+	var theirs := game.card_named("Legolas", GameState.Zone.PLAY_AREA, 1)
 	assert_eq(game.engine.submit(0, [game.hero("Beravor").id]), "")
 	assert_eq(game.engine.submit(1, [theirs.id]), "")
 	assert_eq(game.engine.pending_for(1).context["step"], &"after_commit")

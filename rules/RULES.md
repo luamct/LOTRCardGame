@@ -206,7 +206,7 @@ Onde cada regra vive no projeto (ver também o [CLAUDE.md](../CLAUDE.md) na raiz
 | Ameaça inicial pelos heróis | `GameEngine._setup_game()` (`threat_cost`) | ok |
 | 1 recurso por herói e 1 compra | `GameEngine._resource_gain()` | ok |
 | Resource match ao jogar | `GameEngine.payers_for()`, `_auto_payment()`, `_validate_payment()` | ok, combinando heróis |
-| Únicos não se repetem em jogo | `GameEngine.can_play()` | ok |
+| Únicos não se repetem em jogo, nem entre jogadores | `GameEngine.can_play()`; heróis no `_setup_game` (a cópia de um assento posterior fica fora) e `NetHost.can_start` (o lobby não começa com herói repetido, `GameSetup.shared_heroes`) | ok |
 | Anexos e restrição "Restricted" | `GameEngine._play_card()`, `attach()`, `cards/attachments.gd` | ok |
 | Eventos e respostas | `GameEngine._play_card()`, `trigger()` | ok; A Test of Will e Hasty Stroke |
 | Comprometer exaurindo | `QuestRules._ask_commit()` | ok |

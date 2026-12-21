@@ -22,7 +22,7 @@ func test_three_players_with_random_answers() -> void:
 	var table := NetTable.new()
 	table.randomness = 0.3
 	table.join("Bia")
-	table.join("Caio", "res://assets/resources/decks/mirkwood_muralha.tres")
+	table.join("Caio")
 	table.start(8)
 	assert_eq(table.host.engine.state.players.size(), 3)
 	assert_eq(table.play(8000), "")
@@ -49,10 +49,23 @@ func test_lobby_needs_everyone_ready_and_unique_names() -> void:
 func test_deck_choice_reaches_the_game() -> void:
 	var table := NetTable.new()
 	table.join("Bia")
-	table.client_at(1).set_deck("res://assets/resources/decks/mirkwood_muralha.tres")
+	table.client_at(1).set_deck("res://assets/resources/decks/leadership_denethor.tres")
 	table.start(5)
 	var heroes := table.host.engine.state.heroes(1).map(func(c: CardState): return c.definition.name)
-	assert_true("Beravor" in heroes, "mirkwood_muralha has Beravor: %s" % [heroes])
+	assert_true("Denethor" in heroes, "leadership_denethor has Denethor: %s" % [heroes])
+
+# A unique hero can't be in play twice, even at different players: the host waits
+# until the decks share none
+func test_decks_sharing_a_hero_dont_start() -> void:
+	var table := NetTable.new()
+	table.join("Bia", "res://assets/resources/decks/mirkwood_muralha.tres")
+	table.client_at(1).set_ready(true)
+	table.pump()
+	assert_eq(table.host.shared_heroes(), ["Beravor", "Éowyn", "Théodred"] as Array[String])
+	assert_false(table.host.can_start(), "both decks have Beravor, Éowyn and Théodred")
+	table.client_at(1).set_deck("res://assets/resources/decks/mirkwood_tatico.tres")
+	table.pump()
+	assert_true(table.host.can_start())
 
 func test_reconnect_rebuilds_the_game_in_progress() -> void:
 	var table := NetTable.new()

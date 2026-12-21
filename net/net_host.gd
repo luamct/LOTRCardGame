@@ -55,7 +55,13 @@ func set_deck(deck: String) -> void:
 	_set_seat(LOCAL, "deck", deck)
 
 func can_start() -> bool:
-	return not in_game and seats.all(func(seat: Dictionary): return seat["ready"] and seat["peer"] != 0)
+	return not in_game and seats.all(func(seat: Dictionary): return seat["ready"] and seat["peer"] != 0) \
+		and shared_heroes().is_empty()
+
+# The unique heroes in more than one seat's deck: the game waits until someone picks
+# another deck, since only the first seat's copy could enter play
+func shared_heroes() -> Array[String]:
+	return GameSetup.shared_heroes(seats.map(func(seat: Dictionary): return load(seat["deck"])))
 
 func start_game(seed: int) -> void:
 	var decklists: Array[DeckList] = []

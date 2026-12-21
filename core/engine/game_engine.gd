@@ -842,6 +842,10 @@ func _setup_game() -> void:
 		var decklist := setup.decklists[player.index]
 		decklist.load()
 		for hero in decklist.heroes:
+			# A unique hero another player already has stays out of play (rules, Unique
+			# Cards). The lobby doesn't start such a game: this is for saves made before
+			if hero.is_unique and find_in_play(hero.name) != null:
+				continue
 			create_card(hero, player.index, GameState.Zone.PLAY_AREA)
 			player.threat += hero.threat_cost
 		emit(&"threat_changed", {"player": player.index, "threat": player.threat})

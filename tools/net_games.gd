@@ -42,6 +42,10 @@ func _initialize() -> void:
 				options["port"] = address.get_slice(":", 1)
 		elif arg.contains("="):
 			options[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
+	# The one joining plays a deck that shares no hero with the host's default, or the
+	# host would not start
+	if role == "join" and not Array(OS.get_cmdline_user_args()).any(func(arg: String): return arg.begins_with("deck=")):
+		options["deck"] = "mirkwood_tatico"
 	if role == "":
 		print("Usage: -- host [port=<n>] [seed=<n>]  or  -- join=<address>[:<port>] [name=<name>]")
 		quit(2)

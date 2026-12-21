@@ -91,9 +91,8 @@ func _ready():
 
 	engine.event_emitted.connect(view.enqueue)
 	engine.answered.connect(view.on_answered)
-	var decklists: Array[DeckList] = []
-	for i in player_count:
-		decklists.append(player.decklist)
+	# The other seats get decks that share no hero with this one
+	var decklists := GameSetup.seat_decks(player.decklist.resource_path, player_count)
 	engine.start(GameSetup.new(seed, scenario_data, decklists))
 	_add_players_panel()
 	for card_name in engine.excluded_cards:

@@ -18,9 +18,9 @@ var problem := ""
 var interleave: RandomNumberGenerator
 
 func _init(seed: int, randomness: float = 0.0, player_count: int = 1, decklist_path: String = DECKLIST) -> void:
-	var decklists: Array[DeckList] = []
+	# The other seats get decks that share no hero with it
+	var decklists := GameSetup.seat_decks(decklist_path, player_count)
 	for i in player_count:
-		decklists.append(load(decklist_path))
 		bots.append(BotPlayer.new(engine, i, randomness, seed * 31 + i))
 	engine.start(GameSetup.new(seed, load(SCENARIO), decklists))
 

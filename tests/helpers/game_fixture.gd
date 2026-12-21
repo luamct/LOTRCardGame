@@ -15,9 +15,9 @@ static func solo(seed: int = 1) -> GameFixture:
 
 static func multi(player_count: int, seed: int = 1, keep_hands: bool = true) -> GameFixture:
 	var fixture := GameFixture.new()
-	var decklists: Array[DeckList] = []
+	# One deck per seat, none sharing a hero with another
+	var decklists := GameSetup.seat_decks(DECKLIST, player_count)
 	for i in player_count:
-		decklists.append(load(DECKLIST))
 		fixture.players.append(ScriptedPlayer.new())
 	fixture.engine.record_events = true
 	fixture.engine.start(GameSetup.new(seed, load(SCENARIO), decklists))

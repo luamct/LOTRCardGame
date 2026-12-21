@@ -9,7 +9,8 @@ extends Control
 const NUMBER_FONT := preload("res://assets/fonts/LOTRHeader.ttf")
 const EYE_SHADER := preload("res://scenes/player/threat_eye.gdshader")
 const EYE_SIZE := 96.0
-const NUMBER_SIZE := Vector2(92, 64)
+const NUMBER_SIZE := Vector2(72, 52)
+const NUMBER_FONT_SIZE := 42
 const ROLL_DURATION := 0.35
 const FLARE_DURATION := 0.9
 # The threat at which the eye starts to warm, and the one that loses the game
@@ -37,20 +38,12 @@ func _init():
 	_eye.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(_eye)
 
-	var column := VBoxContainer.new()
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_theme_constant_override("separation", -6)
-	row.add_child(column)
-	var caption := Label.new()
-	caption.text = "Threat"
-	caption.label_settings = _settings(20, GOLD.darkened(0.15))
-	column.add_child(caption)
 	# The numbers roll inside a window: the old one leaves up, the new comes from below
 	_numbers.custom_minimum_size = NUMBER_SIZE
+	_numbers.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_numbers.clip_contents = true
 	_numbers.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(_numbers)
+	row.add_child(_numbers)
 	_label = _number_label("")
 	_numbers.add_child(_label)
 
@@ -93,7 +86,7 @@ func _number_label(text: String) -> Label:
 	label.text = text
 	label.size = NUMBER_SIZE
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.label_settings = _settings(56, GOLD)
+	label.label_settings = _settings(NUMBER_FONT_SIZE, GOLD)
 	return label
 
 func _settings(font_size: int, color: Color) -> LabelSettings:

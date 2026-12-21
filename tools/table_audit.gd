@@ -141,10 +141,12 @@ func _start_network(role: String, game_seed: int):
 	other.name = "Net"
 	side.add_child(other)
 	var deck := "res://assets/resources/decks/decklist_1.tres"
+	# The other machine's deck shares no hero with this one: the host wouldn't start
+	var other_deck := "res://assets/resources/decks/mirkwood_tatico.tres"
 	var port := 17000 + randi() % 2000
 	var host = net if role == "host" else other
 	var client = other if role == "host" else net
-	if host.host_game("Ana", deck, port) != OK or client.join_game("Bia", deck, "127.0.0.1", port) != OK:
+	if host.host_game("Ana", other_deck if host == other else deck, port) != OK or client.join_game("Bia", other_deck if client == other else deck, "127.0.0.1", port) != OK:
 		return null
 	for i in 600:
 		await process_frame

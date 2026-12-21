@@ -6,6 +6,8 @@ extends TestCase
 # again, and the client gets its seat and the game back both times.
 
 const DECK := "res://assets/resources/decks/decklist_1.tres"
+# The client's deck shares no hero with the host's: the host wouldn't start otherwise
+const OTHER_DECK := "res://assets/resources/decks/mirkwood_tatico.tres"
 const MAX_FRAMES := 100000
 
 var tree: SceneTree
@@ -56,7 +58,7 @@ func test_two_sessions_play_a_game_through_the_relay_and_reconnect() -> void:
 	assert_eq(host.host_online("Ana", DECK, url), OK)
 	assert_true(await _wait(func(): return codes.size() == 1), "the relay gives the host a room")
 	assert_eq(codes[0].length(), RelayServer.CODE_LENGTH)
-	assert_eq(client.join_online("Bia", DECK, codes[0].to_lower(), url), OK)
+	assert_eq(client.join_online("Bia", OTHER_DECK, codes[0].to_lower(), url), OK)
 	assert_true(await _wait(func(): return host.seats.size() == 2), "Bia reaches the lobby with the code")
 	client.set_ready(true)
 	assert_true(await _wait(func(): return host.host.can_start()), "Bia is ready")
@@ -71,14 +73,14 @@ func test_two_sessions_play_a_game_through_the_relay_and_reconnect() -> void:
 		var engine := host.engine
 		if engine.state.game_over:
 			break
-		if not dropped and engine.history.size() > 80:
+		if not dropped and engine.history.size() > 40:
 			dropped = true
 			host.kick(1)
 			assert_true(await _wait(func(): return not client.connected), "the client notices it was dropped")
 			assert_true(await _wait(func(): return client.connected and client.engine.history.size() == host.engine.history.size()),
 				"the client joins the room again and gets the game back")
 			continue
-		if not host_left and engine.history.size() > 160:
+		if not host_left and engine.history.size() > 90:
 			host_left = true
 			host._link.close()
 			host._on_relay_closed()
@@ -106,7 +108,7 @@ func test_two_sessions_play_a_game_through_the_relay_and_reconnect() -> void:
 func test_a_guest_waits_in_the_room_until_its_host_opens_it() -> void:
 	var host := _session("Host")
 	var client := _session("Client")
-	assert_eq(client.join_online("Bia", DECK, "K7PX", url), OK)
+	assert_eq(client.join_online("Bia", OTHER_DECK, "K7PX", url), OK)
 	await _wait(func(): return false, 0.5)
 	assert_false(client.connected)
 	assert_eq(relay.room_count(), 1)
@@ -119,7 +121,7 @@ func test_a_code_of_the_wrong_length_is_refused_for_good() -> void:
 	var client := _session("Client")
 	var reasons: Array[String] = []
 	client.refused.connect(func(reason: String): reasons.append(reason))
-	assert_eq(client.join_online("Bia", DECK, "K7", url), OK)
+	assert_eq(client.join_online("Bia", OTHER_DECK, "K7", url), OK)
 	assert_true(await _wait(func(): return reasons.size() == 1), "the relay turns the code away")
 	assert_false(client.active, "and the client stops trying")
 	await _wait(func(): return false, 0.3)

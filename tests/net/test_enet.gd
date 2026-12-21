@@ -6,6 +6,8 @@ extends TestCase
 # reconnects by itself and gets its seat and the game back.
 
 const DECK := "res://assets/resources/decks/decklist_1.tres"
+# The client's deck shares no hero with the host's: the host wouldn't start otherwise
+const OTHER_DECK := "res://assets/resources/decks/mirkwood_tatico.tres"
 const MAX_FRAMES := 100000
 
 var tree: SceneTree
@@ -46,7 +48,7 @@ func test_two_sessions_play_a_game_over_enet_and_reconnect() -> void:
 	client.retry_seconds = 0.3
 	var port := 17000 + randi() % 2000
 	assert_eq(host.host_game("Ana", DECK, port), OK)
-	assert_eq(client.join_game("Bia", DECK, "127.0.0.1", port), OK)
+	assert_eq(client.join_game("Bia", OTHER_DECK, "127.0.0.1", port), OK)
 	assert_true(await _wait(func(): return host.seats.size() == 2), "Bia reaches the lobby")
 	client.set_ready(true)
 	assert_true(await _wait(func(): return host.host.can_start()), "Bia is ready")
@@ -91,7 +93,7 @@ func test_a_client_that_was_waiting_gets_in_soon_after_the_host_opens() -> void:
 	client.retry_seconds = 0.1
 	client.connect_timeout = 0.3
 	var port := 19000 + randi() % 2000
-	assert_eq(client.join_game("Bia", DECK, "127.0.0.1", port), OK)
+	assert_eq(client.join_game("Bia", OTHER_DECK, "127.0.0.1", port), OK)
 	await _wait(func(): return false, 2.0)
 	assert_eq(host.host_game("Ana", DECK, port), OK)
 	assert_true(await _wait(func(): return host.seats.size() == 2, 1.0), "Bia gets in on her next try")
