@@ -27,7 +27,13 @@ const SHRINK_DURATION := 0.07
 # Where a table card's copy starts growing from, and where any copy shrinks to
 const POP_SCALE := 0.88
 
+# The table's one light comes from the left, and a shinier copy mirrors it into the
+# camera only on that side: at the model's 0.5, a card on the left was washed out by
+# eight times the glare of one on the right. At 0.9 the sheen is faint and even
+const ROUGHNESS := 0.9
+
 func _ready():
+	material.roughness = ROUGHNESS
 	_base_scale = mesh.scale
 	mesh.visible = false
 	$CardMesh.add_child(_badge_holder)

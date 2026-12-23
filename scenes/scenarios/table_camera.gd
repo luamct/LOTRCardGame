@@ -19,14 +19,16 @@ const SLIDE_DURATION := 0.35
 # A new swipe often starts before the last one's momentum ends, with no pause between
 const PAN_THRESHOLD := 1.5
 const PAN_PAUSE_MS := 150
-# How far the hand sinks below the screen's edge in the overview, in the rig's units
-const HAND_DROP := 40.0
-# In the overview the encounter band leaves the boards for the dark table above them,
-# in the middle of the row, so it is not read as one player's
-const OVERVIEW_BAND_Z := -36.0
-# The part of the table the overview shows (z from the band to the decks), and the room
-# around the row of boards
-const OVERVIEW_DEPTH := Vector2(-52, 32)
+# How far the hand sinks below the screen's edge in the overview, in the rig's units:
+# far enough for its shadow on the table to leave the screen too
+const HAND_DROP := 80.0
+# In the overview the encounter band moves up to the empty top of the boards, clear of
+# the engaged enemies. Its cards lie mostly right of its origin, so it also moves left,
+# to the middle of the row: between two boards, not on one player's
+const OVERVIEW_BAND_SHIFT := Vector2(-11, -14)
+# The part of the table the overview shows (z, the boards from top to bottom), and the
+# room around the row of boards
+const OVERVIEW_DEPTH := Vector2(-36, 36)
 const OVERVIEW_MARGIN := 1.04
 
 var scenario: Scenario
@@ -39,6 +41,8 @@ var _view_base: Vector3
 var _view_rotation: Vector3
 # Where the camera sits in the rig
 var _camera_in_view: Vector3
+# Where the band is, in x and z, from its place in front of the camera
+var _band_shift := Vector2.ZERO
 var _hand_base: Vector3
 var _tween: Tween
 var _panned := 0.0
@@ -63,7 +67,7 @@ func setup(encounter_band: Node3D):
 
 func _process(_delta):
 	if band != null and _view != null:
-		band.position.x = _view.position.x - _view_base.x
+		band.position = Vector3(_view.position.x - _view_base.x + _band_shift.x, 0, _band_shift.y)
 
 # ---------------------------------------------------------------- Moving
 
@@ -105,22 +109,22 @@ func show_overview():
 	var height := maxf((last - first) * 0.5 / half_width, (OVERVIEW_DEPTH.y - OVERVIEW_DEPTH.x) * 0.5 / half_height) * OVERVIEW_MARGIN
 	var over := Vector3((first + last) * 0.5, height, (OVERVIEW_DEPTH.x + OVERVIEW_DEPTH.y) * 0.5)
 	# With the rig level, the camera looks straight down from its place in the rig
-	_slide(over - _camera_in_view, Vector3.ZERO, _hand_base + Vector3(0, 0, HAND_DROP), OVERVIEW_BAND_Z)
+	_slide(over - _camera_in_view, Vector3.ZERO, _hand_base + Vector3(0, 0, HAND_DROP), OVERVIEW_BAND_SHIFT)
 
-func _slide(to: Vector3, rotation: Vector3, hand_to: Vector3, band_z := 0.0):
+func _slide(to: Vector3, rotation: Vector3, hand_to: Vector3, band_shift := Vector2.ZERO):
 	if _tween:
 		_tween.kill()
 	if Card.instant_moves:
 		_view.position = to
 		_view.rotation = rotation
 		scenario.player.cards_container.position = hand_to
-		band.position.z = band_z
+		_band_shift = band_shift
 	else:
 		_tween = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_tween.tween_property(_view, "position", to, SLIDE_DURATION)
 		_tween.tween_property(_view, "rotation", rotation, SLIDE_DURATION)
 		_tween.tween_property(scenario.player.cards_container, "position", hand_to, SLIDE_DURATION)
-		_tween.tween_property(band, "position:z", band_z, SLIDE_DURATION)
+		_tween.tween_property(self, "_band_shift", band_shift, SLIDE_DURATION)
 	scenario.view.refresh_seat_tabs()
 
 # A decision of the local player opened: show it, unless the cards it asks about are on
