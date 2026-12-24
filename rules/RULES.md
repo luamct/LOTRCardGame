@@ -210,7 +210,8 @@ Onde cada regra vive no projeto (ver também o [CLAUDE.md](../CLAUDE.md) na raiz
 | Resource match ao jogar | `GameEngine.payers_for()`, `_auto_payment()`, `_validate_payment()` | ok, combinando heróis |
 | Únicos não se repetem em jogo, nem entre jogadores | `GameEngine.can_play()`; heróis no `_setup_game` (a cópia de um assento posterior fica fora) e `NetHost.can_start` (o lobby não começa com herói repetido, `GameSetup.shared_heroes`) | ok |
 | Anexos e restrição "Restricted" | `GameEngine._play_card()`, `attach()`, `cards/attachments.gd` | ok |
-| Eventos e respostas | `GameEngine._play_card()`, `trigger()` | ok; A Test of Will e Hasty Stroke |
+| Eventos | `GameEngine._play_card()` | ok |
+| Respostas: opcionais, depois dos forçados, em ordem de jogador até todos passarem em seguida | `GameEngine.trigger()`, `_offer_response()` | ok; cada carta uma vez por gatilho |
 | Comprometer exaurindo | `QuestRules._ask_commit()` | ok |
 | Staging: 1 carta por jogador, surge, doomed | `QuestRules.reveal_encounter_card()` | ok |
 | When Revealed de traições, locais e inimigos | scripts em `cards/scripts/` | ok |
@@ -227,12 +228,18 @@ Onde cada regra vive no projeto (ver também o [CLAUDE.md](../CLAUDE.md) na raiz
 | Dano e morte | `GameEngine.deal_damage()`, `destroy()` | ok |
 | Eliminação em 50 de ameaça ou sem heróis | `GameEngine.raise_threat()`, `eliminate()` | ok |
 | Vitória e derrota | `GameEngine.end_game()`, `QuestRules.advance()` | ok |
-| Pontuação | `GameEngine.score()` | ok |
+| Pontuação | `GameEngine.score()` | ok; 10 por rodada completa (a rodada em que o jogo acaba não conta), eliminado conta 50 e todos os heróis mortos |
+| Deck legal (1 a 3 heróis, 50 cartas, 3 cópias) | `DeckList.problems()` | avisa no lobby e no log, não impede |
+| Controle de anexos: de quem controla o personagem | `GameEngine._play_card()`, `give_control()` | ok |
+| Herói morto não vai do descarte pra mão nem pro deck | `dwarven_tomb.gd`, `will_of_the_west.gd` | ok |
+| Baralho de encontro vazio só é refeito na fase de missão | `QuestRules.reveal_encounter_card()` | ok |
 | Deck respeitando `Nx` | `decklist.gd::parse_card()` | ok |
 | Refresh: renovar, +1 de ameaça, primeiro jogador | `GameEngine._refresh()` | ok |
 
 ### Divergências conhecidas
 
-**Janelas de resposta simplificadas.** Respostas são oferecidas nos gatilhos que as cartas implementadas usam (carta revelada, efeito de sombra, personagem comprometido...), não em todo ponto de resposta do jogo.
+**Respostas só nos gatilhos usados.** Respostas são oferecidas nos gatilhos que as cartas implementadas usam (carta revelada, efeito de sombra, personagem comprometido, aliado que entra em jogo...), não em todo ponto de resposta do jogo; com as 122 cartas do core set, não falta nenhum. Personagens comprometidos juntos abrem uma janela cada um, na ordem em que foram escolhidos, em vez de dividir uma só. As respostas das cartas de encontro (Mountains of Mirkwood, Forest Gate, Old Forest Road) são oferecidas antes das dos jogadores, fora da janela. Ver [PLAN.md](../PLAN.md#janelas-de-resposta).
+
+**Eliminação de jogador.** O livro manda mão, deck e tudo o que ele controla pro descarte dos donos; o engine só tira a área de jogo, pra fora do jogo.
 
 **Wandering Took em solo.** A ação troca de controle com outro jogador, então em solo nunca fica disponível.

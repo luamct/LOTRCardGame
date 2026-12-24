@@ -13,7 +13,7 @@ func activate(engine: GameEngine, card: CardState, _action: String) -> void:
 	var giver := card.controller
 	engine.choose_player(giver, "Give Wandering Took to which player?", func(player: int):
 		engine.reduce_threat(giver, 3)
-		engine.move_card(card, GameState.Zone.PLAY_AREA, false, player)
+		engine.give_control(card, player)
 		engine.raise_threat(player, 3)
 	, _others(engine, card))
 

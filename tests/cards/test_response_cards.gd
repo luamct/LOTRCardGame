@@ -99,3 +99,25 @@ func test_brok_ignores_heroes_that_are_not_dwarves() -> void:
 	game.answer({"type": "pass"})
 	if game.pending_kind() == &"response":
 		assert_false("Put Brok Ironfist into play" in game.engine.pending.options)
+
+# Cancelling takes away the "when revealed" text only: Doomed and Surge still happen, and
+# the cost stays paid
+func test_cancelling_leaves_the_keywords_alone() -> void:
+	var bats := game.stack_encounter("Black Forest Bats")
+	bats.definition = bats.definition.duplicate()
+	bats.definition.keywords = {"doomed": 2, "surge": true}
+	var next := game.state.card(game.state.zone(GameState.Zone.ENCOUNTER_DECK)[1])
+	game.create("A Test of Will")
+	var eowyn := game.hero("Éowyn")
+	game.engine.add_resources(eowyn, 1)
+	var resources := eowyn.resources
+	var threat := game.state.players[0].threat
+	game.advance_to_decision(&"commit")
+	game.answer([eowyn.id])
+	assert_true(game.advance_to_decision(&"response"))
+	game.answer("Play A Test of Will")
+	assert_true(eowyn.committed, "the effect was cancelled")
+	assert_eq(game.state.players[0].threat, threat + 2)
+	assert_eq(next.zone, GameState.Zone.STAGING_AREA)
+	assert_not_null(game.card_named("A Test of Will", GameState.Zone.DISCARD, 0))
+	assert_eq(eowyn.resources, resources - 1)

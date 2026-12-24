@@ -86,6 +86,10 @@ func show_decision(decision: Decision):
 				_decision = decision
 				_show_picker(decision)
 		Decision.Type.CHOOSE_OPTION:
+			# A response that only helps needs no click
+			if takes_by_itself(decision):
+				answer(decision.automatic, true)
+				return
 			_decision = decision
 			ui.show_options(decision.prompt, decision.options, func(option: String): answer(option), decision.kind)
 		Decision.Type.CHOOSE_PLAYER:
@@ -96,6 +100,10 @@ func show_decision(decision: Decision):
 	_shown_version = decision.version
 	scenario.view.table_camera.follow_decision(decision)
 	scenario.view.refresh_seat_tabs()
+
+# Whether the table answers with the decision's `automatic` option instead of asking
+static func takes_by_itself(decision: Decision) -> bool:
+	return decision.automatic != null and not full_control
 
 # One button per player, in the order of `options`, the local one marked
 static func player_labels(options: Array, names: Array, local: int) -> Array[String]:

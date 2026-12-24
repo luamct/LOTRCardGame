@@ -47,4 +47,25 @@ func test_score_counts_threat_damage_rounds_and_victory_points() -> void:
 	game.engine.deal_damage(game.hero("Beravor"), 2)
 	var ufthak := game.put_encounter("Chieftan Ufthak", GameState.Zone.ENGAGED, 0)
 	game.engine.deal_damage(ufthak, 6)
-	assert_eq(game.engine.score(), threat + 2 + 10 * game.state.round_number - 4)
+	assert_eq(game.engine.score(), threat + 2 - 4, "round 1 is not completed")
+	game.state.round_number = 3
+	assert_eq(game.engine.score(), threat + 2 + 20 - 4)
+
+func test_a_dead_hero_scores_its_threat_cost() -> void:
+	var threat := game.state.players[0].threat
+	var beravor := game.hero("Beravor")
+	game.engine.deal_damage(beravor, 9)
+	assert_eq(beravor.zone, GameState.Zone.DISCARD)
+	assert_eq(game.engine.score(), threat + beravor.definition.threat_cost)
+
+# "When a player is eliminated, his threat is considered to be 50, and all of his
+# heroes are considered dead" (rules, Scoring)
+func test_an_eliminated_player_scores_50_and_every_hero_dead() -> void:
+	game = GameFixture.multi(2)
+	var costs := 0
+	for hero in game.state.heroes(1):
+		costs += hero.definition.threat_cost
+	game.engine.deal_damage(game.state.heroes(1)[0], 9)
+	game.engine.raise_threat(1, 60)
+	assert_true(game.state.players[1].eliminated)
+	assert_eq(game.engine.score(), game.state.players[0].threat + 50 + costs)

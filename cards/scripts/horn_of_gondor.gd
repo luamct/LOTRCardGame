@@ -2,11 +2,18 @@ extends CardScript
 
 # Attach to a hero. Restricted.
 # Response: After a character is destroyed, add 1 resource to attached hero's pool.
-# (after_card_left_play only runs for destroyed cards and explored locations.)
 
 func attach_targets(engine: GameEngine, _card: CardState) -> Array[CardState]:
 	return Attachments.heroes_with_restricted_room(engine)
 
-func after_card_left_play(engine: GameEngine, card: CardState, gone: CardState) -> void:
-	if card.zone == GameState.Zone.ATTACHED and gone.is_character() and gone.id != card.attached_to:
-		engine.add_resources(engine.state.card(card.attached_to), 1)
+func responds_to(_engine: GameEngine, card: CardState, trigger: StringName, context: Dictionary) -> bool:
+	return trigger == &"destroyed" and card.zone == GameState.Zone.ATTACHED and context["card"].is_character()
+
+func response_text(engine: GameEngine, card: CardState, _context: Dictionary) -> String:
+	return "Add 1 resource to %s" % engine.state.card(card.attached_to).definition.name
+
+func only_helps(_engine: GameEngine, _card: CardState, _context: Dictionary) -> bool:
+	return true
+
+func respond(engine: GameEngine, card: CardState, _context: Dictionary) -> void:
+	engine.add_resources(engine.state.card(card.attached_to), 1)

@@ -743,12 +743,16 @@ func audit() -> Array[String]:
 	var problems: Array[String] = []
 	var s := engine.state
 	var local := Scenario.local_player
-	# The table only passes by itself: every other answer is the player's
+	# By itself the table only passes, or accepts a response that only helps (the engine
+	# marks those): every other answer is the player's
 	for entry: Dictionary in engine.history:
-		if entry.get("auto", false) and str(entry["answer"]) != str({"type": "pass"}):
+		if entry.get("auto", false) and not entry.get("only_helps", false) and str(entry["answer"]) != str({"type": "pass"}):
 			problems.append("the table answered %s by itself with %s" % [entry["kind"], entry["answer"]])
 			break
 	var choosing := engine.pending_for(local)
+	# In a network game the answer may still be on its way to the host
+	if choosing != null and LocalController.takes_by_itself(choosing) and not Net.in_game:
+		problems.append("the table asks about %s instead of taking it" % choosing.automatic)
 	if LocalController.card_awaiting(choosing) != (_awaiting.card_id if _awaiting != null else -1):
 		problems.append("the card waiting for a choice is not the one held up")
 	for index in boards:

@@ -31,6 +31,7 @@ func test_longbeard_orc_slayer_damages_only_orcs() -> void:
 	var slayer := game.create("Longbeard Orc Slayer")
 	_pay("Théodred", 4)
 	assert_eq(_play(slayer), "")
+	game.answer("Use Longbeard Orc Slayer")
 	assert_eq(slayer.zone, GameState.Zone.PLAY_AREA)
 	assert_eq(orcs.damage, 1)
 	assert_eq(spider.damage, 0)
@@ -103,6 +104,7 @@ func test_lorien_guide_puts_progress_on_the_active_location() -> void:
 	game.advance_to_decision(&"commit")
 	var guide := game.card_named("Lórien Guide", GameState.Zone.PLAY_AREA, 0)
 	game.answer([guide.id])
+	game.answer("Use Lórien Guide")
 	assert_eq(road.progress, 1)
 
 func test_favor_of_the_lady_adds_willpower() -> void:
