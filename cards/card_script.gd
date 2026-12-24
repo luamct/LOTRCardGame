@@ -149,6 +149,11 @@ func after_card_left_play(_engine: GameEngine, _card: CardState, _gone: CardStat
 func modify_stat(_engine: GameEngine, _card: CardState, _target: CardState, _stat: StringName) -> int:
 	return 0
 
+# Constant abilities that give `target` a trait while this card is in play (Steward of
+# Gondor). Read through engine.has_trait()
+func grants_trait(_engine: GameEngine, _card: CardState, _target: CardState, _trait_name: String) -> bool:
+	return false
+
 # Constant abilities that forbid something: &"draw" (target is a player index),
 # &"attack" (an enemy), &"defeat_stage" (a quest card)
 func prevents(_engine: GameEngine, _card: CardState, _what: StringName, _target: Variant) -> bool:

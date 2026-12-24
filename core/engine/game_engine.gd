@@ -408,6 +408,16 @@ func stat(card: CardState, stat_name: StringName) -> int:
 		value += script_of(source).modify_stat(self, source, card, stat_name)
 	return maxi(value, 0)
 
+# Printed traits plus the ones given by cards in play (Steward of Gondor). Rules and card
+# text always ask here, never the definition
+func has_trait(card: CardState, trait_name: String) -> bool:
+	if card.definition.has_trait(trait_name):
+		return true
+	for source in in_play_with_scripts():
+		if script_of(source).grants_trait(self, source, card, trait_name):
+			return true
+	return false
+
 func prevents(what: StringName, target: Variant) -> bool:
 	if target is CardState:
 		var key := _prevention_key(what)

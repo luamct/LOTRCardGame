@@ -113,6 +113,34 @@ func test_for_gondor_gives_attack_to_all_and_defense_to_gondor() -> void:
 	assert_eq(game.engine.stat(faramir, &"attack"), 1 + 1)
 	assert_eq(game.engine.stat(faramir, &"defense"), 2 + 1)
 
+func test_for_gondor_gives_defense_to_a_hero_with_steward_of_gondor() -> void:
+	var beravor := game.hero("Beravor")
+	var eowyn := game.hero("Éowyn")
+	var steward := game.create("Steward of Gondor")
+	assert_false(game.engine.has_trait(beravor, "Gondor"))
+	game.engine.attach(steward, beravor, 0)
+	assert_true(game.engine.has_trait(beravor, "Gondor"))
+	assert_false(game.engine.has_trait(eowyn, "Gondor"), "only the attached hero gains it")
+	assert_false(game.engine.has_trait(beravor, "Dwarf"), "only the Gondor trait is given")
+	var gondor := game.create("For Gondor!")
+	_pay("Théodred", 2)
+	assert_eq(_play(gondor), "")
+	assert_eq(game.engine.stat(beravor, &"defense"), 2 + 1)
+	assert_eq(game.engine.stat(eowyn, &"defense"), 1)
+
+func test_hero_loses_the_gondor_trait_when_steward_leaves_play() -> void:
+	var beravor := game.hero("Beravor")
+	var steward := game.create("Steward of Gondor")
+	game.engine.attach(steward, beravor, 0)
+	assert_true(game.engine.has_trait(beravor, "Gondor"))
+	game.engine.discard(steward)
+	assert_false(game.engine.has_trait(beravor, "Gondor"))
+	var gondor := game.create("For Gondor!")
+	_pay("Théodred", 2)
+	assert_eq(_play(gondor), "")
+	assert_eq(game.engine.stat(beravor, &"attack"), 2 + 1)
+	assert_eq(game.engine.stat(beravor, &"defense"), 2)
+
 func test_rain_of_arrows_needs_a_ranged_character_and_hits_engaged_enemies() -> void:
 	var spider := game.put_encounter("Forest Spider", GameState.Zone.ENGAGED, 0)
 	var orcs := game.put_encounter("Dol Guldur Orcs", GameState.Zone.ENGAGED, 0)

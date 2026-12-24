@@ -6,6 +6,6 @@ extends CardScript
 
 func after_enter_play(engine: GameEngine, card: CardState) -> void:
 	var conditions := engine.state.zone_cards(GameState.Zone.ATTACHED).filter(func(c: CardState):
-		return c.has_trait("Condition") or c.definition.text.contains("Condition attachment"))
+		return engine.has_trait(c, "Condition") or c.definition.text.contains("Condition attachment"))
 	engine.select_cards(card.controller, &"discard_condition", "Miner of the Iron Hills: discard a Condition", conditions, 1, 1, func(chosen: Array):
 		engine.discard(chosen[0]))
