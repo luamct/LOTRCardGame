@@ -404,14 +404,16 @@ O contrapeso considerado: se jogar online não fosse prioridade, adiar custa pou
 - [ ] Música
 
 **Jogo**
-- [ ] Menu principal, escolha de cenário e de deck, configurações
-- [ ] Salvar e carregar partida (a serialização já vem do M0)
+- [x] Menu principal: continuar, jogo solo, lobby, abrir um save, sair; o ESC da mesa e do lobby volta pra ele
+- [ ] Escolha de cenário e de deck, e configurações, no menu
+- [x] Salvar e carregar partida solo pelo menu (a serialização já vem do M0)
 - [ ] Tutorial ou partida guiada
 
 **Distribuição**
 - [x] Compressão de texturas e tamanho dos scans: WebP de 1400 px em `assets/cards/`, originais fora do git
 - [ ] Tempo de carregamento (o `CardDatabase` carrega tudo no boot)
-- [ ] Builds de exportação para macOS e Windows
+- [x] Presets de exportação para macOS, Windows e Linux, e `tools/build.sh`
+- [ ] Abrir e jogar os builds de macOS e de Windows em máquinas de verdade
 
 ---
 

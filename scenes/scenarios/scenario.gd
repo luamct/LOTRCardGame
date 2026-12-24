@@ -12,7 +12,6 @@ extends Node3D
 # when the network replaces the engine (undo, reconnect, new game) the scene reloads
 # and the table is rebuilt from it, as after a solo undo.
 
-const SAVE_PATH := "user://last_game.save"
 # The panel under the phases with every player's threat, hand and deck, off for now:
 # without it the local threat counter shows instead
 const SHOW_PLAYERS_PANEL := false
@@ -54,6 +53,7 @@ func _ready():
 	ui.undo_requested.connect(undo)
 	ui.redo_requested.connect(redo)
 	ui.new_game_requested.connect(new_game)
+	ui.menu_requested.connect(open_menu)
 	ui.full_control_toggled.connect(controller.toggle_full_control)
 	ui.pass_phase_requested.connect(controller.pass_phase)
 	ui.seat_tab_pressed.connect(func(direction: int): view.table_camera.step(direction))
@@ -70,7 +70,7 @@ func _ready():
 	# `-- players=<n>` seats more players at this table; only player 1 is answered here
 	# (tools/table_audit.gd answers the others)
 	var player_count := 1
-	for arg in OS.get_cmdline_user_args():
+	for arg in LaunchArgs.current():
 		if arg.begins_with("seed="):
 			seed = int(arg.trim_prefix("seed="))
 		elif arg.begins_with("players="):
@@ -81,10 +81,13 @@ func _ready():
 		# `-- load` reopens the last game where it stopped, from the replay saved on disk;
 		# `-- load=<path>` opens another saved replay
 		elif arg == "load" or arg.begins_with("load="):
-			var saved := _load_game(arg.trim_prefix("load=") if arg.begins_with("load=") else SAVE_PATH)
+			var path := arg.trim_prefix("load=") if arg.begins_with("load=") else SavedGame.LAST
+			var saved := SavedGame.read(path)
 			if not saved.is_empty():
-				_restore(saved)
+				UndoHistory.resume_from(saved, "Saved game")
+				_restore(UndoHistory.take_resume())
 				return
+			push_warning("No saved game at %s" % path)
 	if seed == 0:
 		seed = randi()
 	print("Seed: %d" % seed)
@@ -152,7 +155,7 @@ func connected_players() -> Array:
 		return net.seats.map(func(seat: Dictionary): return seat["connected"])
 	return []
 
-# ESC quits, saving the replay; while a pile is shown it only closes the pile (the UI does).
+# ESC goes back to the main menu, saving the replay; while a pile is shown it only closes the pile (the UI does).
 # A click on a resource coin picks it for the next payment
 func _input(event):
 	var click := event as InputEventMouseButton
@@ -163,8 +166,8 @@ func _input(event):
 			return
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and not ScenarioUI.viewing_pile:
-		_save_game()
-		get_tree().quit()
+		get_viewport().set_input_as_handled()
+		open_menu()
 
 # A click on the encounter deck shows what is left in it. Unhandled, so a click on a
 # panel or button drawn over the deck stays theirs
@@ -196,24 +199,11 @@ func on_pile_clicked(card: Card):
 	view.show_pile_of(card)
 	get_viewport().set_input_as_handled()
 
-func _load_game(path: String) -> Dictionary:
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		push_warning("No saved game at %s" % path)
-		return {}
-	var saved = str_to_var(file.get_as_text())
-	return saved if saved is Dictionary else {}
-
 # Written after every answer too, so a game still open can be replayed elsewhere. Not
 # headless: the tests and the table audit play this scene and would overwrite the save
 func save_game():
 	if DisplayServer.get_name() != "headless":
-		_save_game()
-
-func _save_game():
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if file != null:
-		file.store_string(var_to_str(engine.to_save()))
+		SavedGame.write(SavedGame.LAST, engine.to_save())
 
 # ---------------------------------------------------------------- Entry points
 # Called by cards, the UI and tools (tools/table_audit.gd, probes)
@@ -261,6 +251,11 @@ func new_game():
 		net.request_new_game()
 	else:
 		get_tree().reload_current_scene()
+
+# Leaves the game, saved, for the main menu; in a network game, leaves that too
+func open_menu():
+	save_game()
+	MainMenu.open.call_deferred(get_tree())
 
 # Sends an answer to the engine, or to the host in a network game. "" when accepted
 # (or sent), else why not

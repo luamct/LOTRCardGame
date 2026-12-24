@@ -156,8 +156,9 @@ html{scroll-padding-top:72px}
 <tr><td><code>core/decisions/</code></td><td>Pedidos de escolha e quem responde sem a mesa: script em teste, bot em partidas headless</td><td><code>decision.gd</code>, <code>scripted_player.gd</code>, <code>bot_player.gd</code>, <code>bot_match.gd</code></td></tr>
 <tr><td><code>core/log/</code></td><td>Eventos viram linhas de texto</td><td><code>game_log.gd</code></td></tr>
 <tr><td><code>cards/</code></td><td>Texto de carta como código, um script por carta, mais ajudantes compartilhados</td><td><code>card_script.gd</code>, <code>card_scripts.gd</code>, <code>attachments.gd</code>, <code>encounter.gd</code>, <code>scripts/*.gd</code> (48)</td></tr>
-<tr><td><code>scenes/</code></td><td>A mesa 3D: só mostra estado e coleta input</td><td><code>scenarios/scenario.gd</code>, <code>table_view.gd</code>, <code>table_sounds.gd</code>, <code>local_controller.gd</code>, <code>undo_history.gd</code>, <code>card/card.gd</code>, <code>player/player.gd</code>, <code>scenarios/play_area.gd</code>, <code>deck/deck.gd</code></td></tr>
-<tr><td><code>scenes/global/</code></td><td>Autoloads</td><td><code>card_database.gd</code> (carrega as cartas), <code>enums.gd</code>, <code>debug.gd</code></td></tr>
+<tr><td><code>scenes/</code></td><td>A mesa 3D: só mostra estado e coleta input</td><td><code>scenarios/scenario.gd</code>, <code>table_view.gd</code>, <code>table_sounds.gd</code>, <code>local_controller.gd</code>, <code>undo_history.gd</code>, <code>saved_game.gd</code>, <code>card/card.gd</code>, <code>player/player.gd</code>, <code>scenarios/play_area.gd</code>, <code>deck/deck.gd</code></td></tr>
+<tr><td><code>scenes/global/</code></td><td>Autoloads</td><td><code>card_database.gd</code> (carrega as cartas), <code>enums.gd</code>, <code>debug.gd</code>; e <code>launch_args.gd</code>, que não é autoload</td></tr>
+<tr><td><code>scenes/menu/</code></td><td>A primeira tela: continuar, jogo solo, lobby, abrir um save. As opções da linha de comando (<code>LaunchArgs</code>) pulam o menu</td><td><code>main_menu.tscn</code>, <code>main_menu.gd</code></td></tr>
 <tr><td><code>scenes/lobby/</code></td><td>Antes da partida em rede: hospedar, entrar por código de sala (online) ou por IP:porta (direto), deck, pronto</td><td><code>lobby.tscn</code>, <code>lobby.gd</code></td></tr>
 <tr><td><code>net/</code></td><td>A partida em rede: o protocolo, sem sockets, e o nó que o leva pelo ENet ou pelo relay (autoload <code>Net</code>)</td><td><code>net_host.gd</code>, <code>net_client.gd</code>, <code>net_session.gd</code></td></tr>
 <tr><td><code>net/relay/</code></td><td>O relay das partidas online: salas por código, repassa mensagens, não sabe nada do jogo. Roda no Fly.io (<code>lotr-relay</code>)</td><td><code>relay_server.gd</code>, <code>relay_link.gd</code>, <code>relay_main.gd</code>, <code>Dockerfile</code>, <code>fly.toml</code></td></tr>
@@ -166,8 +167,8 @@ html{scroll-padding-top:72px}
 <tr><td><code>assets/database/</code></td><td>Fontes brutas: JSON scrapeado e extras curados</td><td><code>jsons/Revised Core Set.json</code>, <code>jsons/Revised Core Set - extras.json</code></td></tr>
 <tr><td><code>assets/audio/</code></td><td>Efeitos sonoros, gerados por <code>tools/generate_sounds.py</code></td><td><code>hit.wav</code>, <code>card.wav</code>, <code>threat.wav</code></td></tr>
 <tr><td><code>assets/cards/</code></td><td>Artes das cartas em WebP (os originais em alta ficam fora do git)</td><td><code>Revised Core Set/&lt;id&gt;.webp</code>, <code>player_back.webp</code>, <code>encounter_back.webp</code></td></tr>
-<tr><td><code>tests/</code></td><td>Runner headless e testes</td><td><code>runner.gd</code>, <code>test_case.gd</code>, <code>helpers/game_fixture.gd</code>, <code>helpers/net_table.gd</code>, <code>core/</code>, <code>cards/</code>, <code>data/</code>, <code>net/</code></td></tr>
-<tr><td><code>tools/</code></td><td>Scripts de linha de comando</td><td><code>test.sh</code>, <code>bot_games.gd</code>, <code>table_audit.gd</code>, <code>net_games.gd</code>, <code>generate_cards.gd</code>, <code>build_plan_html.py</code></td></tr>
+<tr><td><code>tests/</code></td><td>Runner headless e testes</td><td><code>runner.gd</code>, <code>test_case.gd</code>, <code>helpers/game_fixture.gd</code>, <code>helpers/net_table.gd</code>, <code>core/</code>, <code>cards/</code>, <code>data/</code>, <code>net/</code>, <code>ui/</code></td></tr>
+<tr><td><code>tools/</code></td><td>Scripts de linha de comando</td><td><code>test.sh</code>, <code>build.sh</code>, <code>bot_games.gd</code>, <code>table_audit.gd</code>, <code>net_games.gd</code>, <code>generate_cards.gd</code>, <code>build_plan_html.py</code></td></tr>
 <tr><td><code>rules/</code>, <code>docs/</code></td><td>Regras do jogo e estas páginas</td><td><code>RULES.md</code>, <code>LOTR Rules.pdf</code>, <code>plano.html</code>, <code>arquitetura.html</code></td></tr>
 </tbody></table></div>
 </div></section>
@@ -382,7 +383,7 @@ godot --headless --path . -s tools/bot_games.gd -- 1 7 0.0 log    # transcriçã
 <div>
 <h3>Salvar é gravar as respostas</h3>
 <p>Uma partida é a seed, o setup e a lista de respostas aceitas (<code>engine.history</code>). <code>GameEngine.from_save()</code> reconstrói o estado rodando tudo de novo. Por isso toda aleatoriedade passa por <code>state.rng</code>.</p>
-<p>Na mesa, a seed sai no console a cada partida e ESC grava <code>user://last_game.save</code>. Bug achado jogando vira um arquivo que roda headless.</p>
+<p>Na mesa, a seed sai no console a cada partida e cada resposta grava <code>user://last_game.save</code>; ESC grava e volta pro menu, que continua a partida dali. Bug achado jogando vira um arquivo que roda headless.</p>
 <h3>Desfazer é jogar de novo com menos respostas</h3>
 <p><code>engine.undo_save(player)</code> tira a última resposta do jogador, pulando as que a mesa deu sozinha (<code>submit(..., auto = true)</code>, gravadas com <code>"auto"</code> no histórico), e o que veio depois, menos as respostas dos outros no mesmo passo simultâneo (o <code>block</code> no histórico); <code>GameEngine.from_save(save, true)</code> reconstrói pulando as que não cabem mais. O <code>UndoStack</code> guarda o que o refazer devolve, enquanto ninguém escolher nada. <code>phase_start_point(player)</code> usa <code>engine.phase_marks</code>, gravadas em cada início de fase. <code>engine.rewound(count)</code> devolve a partida reconstruída.</p>
 <p>A mesa guarda o save cortado numa variável estática e recarrega a cena; a cena nova reconstrói o engine e se monta do estado (<code>TableView.rebuild</code>), sem animação. Refazer guarda o histórico de antes de desfazer enquanto a partida repetir as mesmas respostas.</p>
@@ -432,6 +433,7 @@ godot --headless --path . -s tools/bot_games.gd -- 1 7 0.0 log    # transcriçã
 <tr><td>Animar algo que já acontece</td><td>Handler em <code>Scenario._apply_event()</code></td><td>Render com <code>--write-movie</code></td></tr>
 <tr><td>Uma linha nova no log</td><td><code>core/log/game_log.gd</code></td><td><code>tools/bot_games.gd -- 1 7 0.0 log</code></td></tr>
 <tr><td>Corrigir dado de carta</td><td><code>Revised Core Set - extras.json</code> + gerador</td><td><code>tests/data/</code></td></tr>
+<tr><td>Gerar um executável</td><td><code>export_presets.cfg</code> + <code>tools/build.sh</code></td><td><code>tests/data/test_export_presets.gd</code>; abrir o build</td></tr>
 <tr><td>Atualizar esta página do plano</td><td><code>PLAN.md</code> + <code>python3 tools/build_plan_html.py</code></td><td>Abrir <code>docs/plano.html</code></td></tr>
 </tbody></table></div>
 </div></section>

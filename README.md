@@ -1,2 +1,21 @@
 # LOTRCardGame
- 
+
+Implementação digital de *The Lord of the Rings: The Card Game* em Godot 4.8, solo ou em rede.
+
+Rodar do código (comando `godot` no PATH):
+
+```
+godot --path .                  # abre no menu principal
+godot --path . -- windowed      # numa janela, em vez de tela cheia
+```
+
+Gerar executáveis em `build/` (pede os export templates da mesma versão do Godot):
+
+```
+./tools/build.sh                # macOS, Windows e Linux
+./tools/build.sh macos          # só uma
+```
+
+O build de macOS não é notarizado: na primeira abertura, libere em Ajustes do Sistema > Privacidade e Segurança.
+
+Testes: `./tools/test.sh`. Detalhes do projeto em [CLAUDE.md](CLAUDE.md) e [PLAN.md](PLAN.md).

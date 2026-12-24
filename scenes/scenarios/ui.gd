@@ -6,6 +6,7 @@ signal action_pressed
 signal undo_requested
 signal redo_requested
 signal new_game_requested
+signal menu_requested
 # Ctrl or Cmd pressed and let go alone
 signal full_control_toggled
 # Shift+Space: pass every chance to act until the phase ends
@@ -744,4 +745,11 @@ func _build_game_over():
 	again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	again.pressed.connect(func(): new_game_requested.emit())
 	box.add_child(again)
+	var menu := Button.new()
+	menu.focus_mode = Control.FOCUS_NONE
+	menu.text = "Main menu"
+	menu.custom_minimum_size = Vector2(200, 44)
+	menu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	menu.pressed.connect(func(): menu_requested.emit())
+	box.add_child(menu)
 	game_over_panel.visible = false

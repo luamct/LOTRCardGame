@@ -22,6 +22,13 @@ static func take_resume() -> Dictionary:
 		_redo.clear()
 	return save
 
+# Has the next table open `save`, a game from the disk, instead of starting a new one
+static func resume_from(save: Dictionary, label: String):
+	_redo.clear()
+	_resume = save
+	_resume_log.clear()
+	_resume_label = label
+
 # The log lines to show again, and the line saying where the game went back to
 static func restored_log(engine: GameEngine) -> Array[String]:
 	var lines := _resume_log.duplicate()

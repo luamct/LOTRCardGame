@@ -63,8 +63,8 @@ func _ready() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		Net.leave()
-		get_tree().quit()
+		get_viewport().set_input_as_handled()
+		MainMenu.open.call_deferred(get_tree())
 
 # ---------------------------------------------------------------- Actions
 
@@ -206,7 +206,7 @@ func _select_deck(path_or_name: String) -> void:
 func _apply_command_line() -> void:
 	var act := ""
 	var join_to := ""
-	for arg in OS.get_cmdline_user_args():
+	for arg in LaunchArgs.current():
 		var value := arg.get_slice("=", 1)
 		match arg.get_slice("=", 0):
 			"name":
@@ -323,6 +323,7 @@ func _build() -> void:
 	_join_button = _button(buttons, "Join", func(): _save_settings(); join())
 	_button(buttons, "Leave", func(): Net.leave(); _status(""); _refresh())
 	_button(buttons, "Play alone", func(): Net.leave(); get_tree().change_scene_to_file(SCENARIO_SCENE))
+	_button(buttons, "Main menu", func(): MainMenu.open.call_deferred(get_tree()))
 
 	var players_title := Label.new()
 	players_title.text = "Players"
