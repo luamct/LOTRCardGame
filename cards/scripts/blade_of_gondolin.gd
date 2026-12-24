@@ -12,7 +12,7 @@ func modify_stat(engine: GameEngine, card: CardState, target: CardState, stat: S
 	if stat != &"attack" or card.zone != GameState.Zone.ATTACHED or target.id != card.attached_to:
 		return 0
 	var attacked := engine.state.attack_target
-	return 1 if attacked >= 0 and engine.state.card(attacked).has_trait("Orc") else 0
+	return 1 if attacked >= 0 and engine.has_trait(engine.state.card(attacked), "Orc") else 0
 
 func responds_to(engine: GameEngine, card: CardState, trigger: StringName, context: Dictionary) -> bool:
 	return trigger == &"attack_destroyed" and card.zone == GameState.Zone.ATTACHED \
