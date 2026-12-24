@@ -71,9 +71,7 @@ func _ask_commit(player: int) -> void:
 			e.exhaust(card)
 			commit(card)
 		for card: CardState in chosen:
-			var script := e.script_of(card)
-			if script != null:
-				e.later(script.after_committed.bind(e, card))
+			e.trigger(&"committed", {"card": card, "player": player})
 	)
 
 func commit(card: CardState) -> void:
@@ -193,6 +191,7 @@ func explore(location: CardState) -> void:
 	if script != null:
 		e.later(script.after_explored.bind(e, location))
 	e.notify_left_play(location)
+	e.trigger(&"explored", {"card": location})
 
 func locations_in_play() -> Array[CardState]:
 	var result: Array[CardState] = []

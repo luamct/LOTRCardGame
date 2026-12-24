@@ -86,6 +86,7 @@ func test_erebor_hammersmith_returns_the_topmost_attachment() -> void:
 		game.engine.discard(card)
 	game.engine.add_resources(game.hero("Beravor"), 2)
 	assert_eq(_play(hammersmith), "")
+	game.answer("Use Erebor Hammersmith")
 	assert_eq(hammersmith.zone, GameState.Zone.PLAY_AREA)
 	assert_eq(above.zone, GameState.Zone.HAND, "the event above it is skipped")
 	assert_eq(below.zone, GameState.Zone.DISCARD)
@@ -99,7 +100,8 @@ func test_erebor_hammersmith_does_nothing_when_put_into_play() -> void:
 	if game.pending_kind() == &"sneak_attack":
 		game.answer([hammersmith.id])
 	assert_eq(hammersmith.zone, GameState.Zone.PLAY_AREA)
-	assert_eq(plate.zone, GameState.Zone.DISCARD, "put into play is not played")
+	assert_ne(game.pending_kind(), &"response", "put into play is not played")
+	assert_eq(plate.zone, GameState.Zone.DISCARD)
 
 func test_erebor_hammersmith_may_help_another_player() -> void:
 	_two_players()
@@ -108,6 +110,7 @@ func test_erebor_hammersmith_may_help_another_player() -> void:
 	var theirs := game.create("Dwarven Axe", GameState.Zone.DISCARD, 1)
 	game.engine.add_resources(game.hero("Beravor"), 2)
 	assert_eq(_play(hammersmith), "")
+	game.answer("Use Erebor Hammersmith")
 	assert_eq(game.pending_kind(), &"choose_player")
 	assert_eq(game.engine.pending.options, [0, 1])
 	game.answer(1)

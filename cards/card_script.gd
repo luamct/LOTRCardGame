@@ -54,6 +54,16 @@ func responds_to(_engine: GameEngine, _card: CardState, _trigger: StringName, _c
 func respond(_engine: GameEngine, _card: CardState, _context: Dictionary) -> void:
 	pass
 
+# What the response does, for the question put to the player, without the final "?"
+# ("Spend 1 resource to ready him"). Empty asks a plain "Respond?"
+func response_text(_engine: GameEngine, _card: CardState, _context: Dictionary) -> String:
+	return ""
+
+# The response costs nothing, asks nothing and is never worth declining: the table
+# accepts it by itself, except under full control (Decision.automatic)
+func only_helps(_engine: GameEngine, _card: CardState, _context: Dictionary) -> bool:
+	return false
+
 # Extra rule on how the card is paid for (Thicket of Spears), given {hero_id: amount}
 func valid_payment(_engine: GameEngine, _card: CardState, _payment: Dictionary) -> bool:
 	return true
@@ -75,17 +85,6 @@ func attacks_into_staging(_engine: GameEngine, _card: CardState) -> bool:
 # Ironfist): no cost is paid, and `respond` puts it into play
 func enters_play_as_response() -> bool:
 	return false
-
-func after_enter_play(_engine: GameEngine, _card: CardState) -> void:
-	pass
-
-# Allies: only when the card was played from the hand, paying for it. An effect that puts
-# it into play (Sneak Attack, Stand and Fight) runs after_enter_play alone
-func after_played(_engine: GameEngine, _card: CardState) -> void:
-	pass
-
-func after_committed(_engine: GameEngine, _card: CardState) -> void:
-	pass
 
 # ------------------------------------------------------------ Encounter and quest cards
 

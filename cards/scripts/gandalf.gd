@@ -8,12 +8,18 @@ const DRAW := "Draw 3 cards"
 const DAMAGE := "Deal 4 damage to 1 enemy in play"
 const THREAT := "Reduce your threat by 5"
 
-func after_enter_play(engine: GameEngine, card: CardState) -> void:
+func responds_to(_engine: GameEngine, card: CardState, trigger: StringName, context: Dictionary) -> bool:
+	return trigger == &"entered_play" and context["card"] == card
+
+func response_text(_engine: GameEngine, _card: CardState, _context: Dictionary) -> String:
+	return "Draw 3 cards, deal 4 damage to an enemy or reduce your threat by 5"
+
+func respond(engine: GameEngine, card: CardState, _context: Dictionary) -> void:
 	var options := [DRAW, THREAT]
 	if not engine.state.enemies_in_play().is_empty():
 		options.insert(1, DAMAGE)
 	var player := card.controller
-	engine.choose_option(player, &"gandalf", "Gandalf enters play: choose 1", options, func(choice: String):
+	engine.choose_option(player, &"gandalf", "Gandalf: choose 1", options, func(choice: String):
 		match choice:
 			DRAW:
 				engine.draw(player, 3)

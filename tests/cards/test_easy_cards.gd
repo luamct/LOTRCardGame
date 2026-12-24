@@ -45,8 +45,9 @@ func test_aragorn_spends_a_resource_to_ready_after_committing() -> void:
 	game.answer({"type": "pass"})
 	game.advance_to_decision(&"commit")
 	game.answer([aragorn.id])
-	assert_eq(game.pending_kind(), &"aragorn")
-	game.answer("Spend 1 resource to ready Aragorn")
+	assert_eq(game.pending_kind(), &"response")
+	assert_eq(game.engine.pending.prompt, "Aragorn committed to the quest. Spend 1 resource to ready him?")
+	game.answer("Use Aragorn")
 	assert_false(aragorn.exhausted)
 	assert_true(aragorn.committed)
 	assert_eq(aragorn.resources, 0)
@@ -56,7 +57,7 @@ func test_aragorn_without_resources_stays_exhausted() -> void:
 	game.answer({"type": "pass"})
 	game.advance_to_decision(&"commit")
 	game.answer([aragorn.id])
-	assert_true(game.pending_kind() != &"aragorn")
+	assert_ne(game.pending_kind(), &"response")
 	assert_true(aragorn.exhausted)
 
 func test_denethor_moves_the_top_encounter_card_to_the_bottom() -> void:
@@ -86,6 +87,7 @@ func test_son_of_arnor_engages_an_enemy_from_the_staging_area() -> void:
 	var son := game.create("Son of Arnor")
 	_pay("Théodred", 3)
 	assert_eq(_play(son), "")
+	game.answer("Use Son of Arnor")
 	assert_eq(spider.zone, GameState.Zone.ENGAGED)
 	assert_eq(spider.controller, 0)
 
@@ -178,6 +180,8 @@ func test_horn_of_gondor_pays_when_a_character_is_destroyed() -> void:
 	var before := beravor.resources
 	game.engine.deal_damage(ally, 2)
 	assert_eq(ally.zone, GameState.Zone.DISCARD)
+	game.answer({"type": "pass"})
+	game.answer("Use Horn of Gondor")
 	assert_eq(beravor.resources, before + 1)
 
 func test_a_light_in_the_dark_returns_an_enemy_to_the_staging_area() -> void:
@@ -204,6 +208,7 @@ func test_miner_of_the_iron_hills_discards_a_condition() -> void:
 	var miner := game.create("Miner of the Iron Hills")
 	_pay("Beravor", 2)
 	assert_eq(_play(miner), "")
+	game.answer("Use Miner of the Iron Hills")
 	assert_eq(web.zone, GameState.Zone.ENCOUNTER_DISCARD)
 
 func test_radagasts_cunning_removes_an_enemy_threat_for_the_quest() -> void:

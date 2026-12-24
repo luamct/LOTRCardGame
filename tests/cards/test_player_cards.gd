@@ -83,6 +83,7 @@ func test_sneak_attack_gandalf_comes_back_to_hand_at_end_of_phase() -> void:
 	if game.pending_kind() == &"sneak_attack":
 		game.answer_cards(["Gandalf"])
 	assert_eq(gandalf.zone, GameState.Zone.PLAY_AREA)
+	game.answer("Use Gandalf")
 	assert_eq(game.pending_kind(), &"gandalf")
 	game.answer("Reduce your threat by 5")
 	assert_eq(game.state.players[0].threat, threat - 5)
@@ -102,6 +103,7 @@ func test_sneak_attack_gandalf_at_the_start_of_the_quest_phase_can_quest() -> vo
 	assert_eq(_play(sneak), "")
 	if game.pending_kind() == &"sneak_attack":
 		game.answer_cards(["Gandalf"])
+	game.answer("Use Gandalf")
 	game.answer("Reduce your threat by 5")
 	assert_eq(gandalf.zone, GameState.Zone.PLAY_AREA)
 	assert_eq(game.answer({"type": "pass"}), "")
@@ -156,6 +158,7 @@ func test_northern_tracker_puts_progress_on_staging_locations() -> void:
 	game.advance_to_decision(&"commit")
 	var tracker := game.card_named("Northern Tracker", GameState.Zone.PLAY_AREA, 0)
 	game.answer([tracker.id])
+	game.answer("Use Northern Tracker")
 	assert_eq(road.progress, 1)
 
 func test_any_player_may_trigger_eowyn_once_a_round_from_their_own_hand() -> void:

@@ -210,7 +210,8 @@ Onde cada regra vive no projeto (ver também o [CLAUDE.md](../CLAUDE.md) na raiz
 | Resource match ao jogar | `GameEngine.payers_for()`, `_auto_payment()`, `_validate_payment()` | ok, combinando heróis |
 | Únicos não se repetem em jogo, nem entre jogadores | `GameEngine.can_play()`; heróis no `_setup_game` (a cópia de um assento posterior fica fora) e `NetHost.can_start` (o lobby não começa com herói repetido, `GameSetup.shared_heroes`) | ok |
 | Anexos e restrição "Restricted" | `GameEngine._play_card()`, `attach()`, `cards/attachments.gd` | ok |
-| Eventos e respostas | `GameEngine._play_card()`, `trigger()` | ok; A Test of Will e Hasty Stroke |
+| Eventos | `GameEngine._play_card()` | ok |
+| Respostas: opcionais, depois dos forçados, em ordem de jogador até todos passarem em seguida | `GameEngine.trigger()`, `_offer_response()` | ok; cada carta uma vez por gatilho |
 | Comprometer exaurindo | `QuestRules._ask_commit()` | ok |
 | Staging: 1 carta por jogador, surge, doomed | `QuestRules.reveal_encounter_card()` | ok |
 | When Revealed de traições, locais e inimigos | scripts em `cards/scripts/` | ok |
@@ -237,7 +238,7 @@ Onde cada regra vive no projeto (ver também o [CLAUDE.md](../CLAUDE.md) na raiz
 
 ### Divergências conhecidas
 
-**Janelas de resposta simplificadas.** Respostas são oferecidas nos gatilhos que as cartas implementadas usam (carta revelada, efeito de sombra, personagem comprometido...), não em todo ponto de resposta do jogo. Parte delas é obrigatória hoje (as dos ganchos `after_*`), e quem passou não volta à janela. Comparação e proposta em [PLAN.md](../PLAN.md#janelas-de-resposta-proposta).
+**Respostas só nos gatilhos usados.** Respostas são oferecidas nos gatilhos que as cartas implementadas usam (carta revelada, efeito de sombra, personagem comprometido, aliado que entra em jogo...), não em todo ponto de resposta do jogo; com as 122 cartas do core set, não falta nenhum. Personagens comprometidos juntos abrem uma janela cada um, na ordem em que foram escolhidos, em vez de dividir uma só. As respostas das cartas de encontro (Mountains of Mirkwood, Forest Gate, Old Forest Road) são oferecidas antes das dos jogadores, fora da janela. Ver [PLAN.md](../PLAN.md#janelas-de-resposta).
 
 **Eliminação de jogador.** O livro manda mão, deck e tudo o que ele controla pro descarte dos donos; o engine só tira a área de jogo, pra fora do jogo.
 
