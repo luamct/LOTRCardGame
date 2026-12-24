@@ -99,11 +99,12 @@ func staging() -> void:
 
 # Reveals the top encounter card: enemies and locations go to the staging area,
 # treacheries resolve and go to the discard pile. Handles doomed, surge and
-# "when revealed" (which players may cancel with a response).
+# "when revealed" (which players may cancel with a response). An empty encounter deck is
+# reshuffled only during the quest phase; in another one (a travel cost) nothing is revealed
 func reveal_encounter_card() -> void:
 	var e := engine
 	var deck := state.zone(GameState.Zone.ENCOUNTER_DECK)
-	if deck.is_empty():
+	if deck.is_empty() and state.phase == GameState.Phase.QUEST:
 		for card in state.zone_cards(GameState.Zone.ENCOUNTER_DISCARD):
 			e.move_card(card, GameState.Zone.ENCOUNTER_DECK)
 		e.shuffle(GameState.Zone.ENCOUNTER_DECK)

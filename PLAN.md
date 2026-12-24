@@ -25,7 +25,7 @@ Referências: [CLAUDE.md](CLAUDE.md) (arquitetura atual e convenções) e [rules
 
 M0 concluído; M1 implementado e esperando uma partida de verdade com o mouse para fechar; [Desfazer](#desfazer) pronto; M2 (rede, com ENet) implementado num branch próprio e esperando uma partida em duas máquinas. O que existe:
 
-- **Núcleo de regras** em `core/`, testado headless (`./tools/test.sh`: 235 testes, 30 partidas do bot por deck e a auditoria da mesa, ~17 s): as 7 fases completas, mulligan, viagem e local ativo, engajamento, sombras, combate, dano e morte, os 3 estágios da missão (com o 3A/3B aleatório), vitória, derrota e eliminação, gatilhos e respostas genéricos (`engine.trigger`), regras para N jogadores. Replay por seed + respostas, que também é o desfazer
+- **Núcleo de regras** em `core/`, testado headless (`./tools/test.sh`: 287 testes, 30 partidas do bot por deck e a auditoria da mesa, ~17 s): as 7 fases completas, mulligan, viagem e local ativo, engajamento, sombras, combate, dano e morte, os 3 estágios da missão (com o 3A/3B aleatório), vitória, derrota e eliminação, gatilhos e respostas genéricos (`engine.trigger`), regras para N jogadores. Replay por seed + respostas, que também é o desfazer
 - **Todas as 122 cartas do Revised Core Set funcionam**: as 73 de jogador, as de *Passage Through Mirkwood* e as de encontro dos outros dois cenários (117 scripts em `cards/scripts/`; as demais só têm keywords). Cartas sem script ficariam fora dos baralhos automaticamente
 - **Bot** (`core/decisions/bot_player.gd`) e `tools/bot_games.gd`: 1000 partidas headless sem nenhum problema, ~14 ms cada
 - **Apresentação** em `scenes/`, só consumindo eventos e dividida em `TableView` (eventos e onde cada carta aparece), `LocalController` (decisões e input) e `UndoHistory`: mesa 3D, mão em leque com foco por coluna, arrastar para jogar, inimigos engajados, local ativo, anexos e sombras debaixo das cartas, fichas físicas de recurso, dano e progresso, atributos modificados repintados na carta, caixa de ação colorida pelo tipo de decisão, escolhas feitas clicando onde as cartas estão, animações de voo, hover e virada, log e tela de fim de jogo
@@ -210,7 +210,7 @@ O ciclo de trabalho com LLM depende de verificar sozinho que algo funciona:
 - **Cartas**: o deck montado (`decklist_1`: Beravor, Éowyn, Théodred + 50 cartas) e as 36 cartas de encontro do cenário têm script; nenhuma carta fica de fora. Ganchos de `CardScript` em `cards/card_script.gd`
 - **Decisões novas**: `CHOOSE_OPTION` (botões), e cada decisão tem `kind` (`commit`, `defend`, `travel`, `mulligan`, `response`...) e `context`, que o bot e a UI usam
 - **Respostas**: A Test of Will e Hasty Stroke são oferecidas no momento certo (carta revelada, efeito de sombra). As ações de Response de cartas em jogo (Théodred, Gléowine...) entram como gatilhos dos scripts
-- **Pontuação**: `engine.score()` segue a regra oficial (ameaça + dano nos heróis + 10 por rodada − pontos de vitória)
+- **Pontuação**: `engine.score()` segue a regra oficial (ameaça + custo de ameaça dos heróis mortos + dano nos heróis + 10 por rodada completa − pontos de vitória; jogador eliminado conta 50 e todos os heróis mortos)
 
 ### Limitações conhecidas do M1
 
@@ -370,14 +370,37 @@ O contrapeso considerado: se jogar online não fosse prioridade, adiar custa pou
 ### Tarefas
 
 - [x] Keywords: Sentinel, Ranged, Surge, Doomed X, Restricted, Guarded
-- [ ] Janelas de ação e de resposta completas, inclusive fora da sua vez
-- [ ] Cancelamento de efeitos (ex.: *A Test of Will*)
-- [ ] Limites por fase/rodada
+- [ ] Janelas de ação e de resposta completas, inclusive fora da sua vez: proposta em [Janelas de resposta](#janelas-de-resposta-proposta), esperando decisão
+- [x] Cancelamento de efeitos: *A Test of Will*, Eleanor e *Hasty Stroke*, pelo `cancelled` do gatilho. Cancela só o "when revealed": Doomed e Surge continuam, e o custo fica pago
+- [x] Limites por fase/rodada: `used_this_round` / `used_this_phase` em cada cópia (Beravor, Glorfindel, Beorn, Éowyn por jogador, Wandering Took, Protector of Lórien)
 - [x] Cartas de jogador, em lotes por esfera (Leadership, Tactics, Spirit, Lore, Neutral). A seção **Cartas** do `docs/plano.html` lista todas, com status, dificuldade e as tags do que cada uma precisa do engine; os dados ficam em `cards/catalog.json`
 - [x] Cartas de encontro restantes do cenário, com sombras (e também as cartas de encontro dos outros dois cenários, com objetivos, Orc Guards e Iron Shackles)
-- [ ] Pontuação final e victory points
-- [ ] Carregar decklists (formato RingsDB, que já é suportado) e validar deck legal
-- [ ] Remover a flag de filtro de cartas dos decks padrão
+- [x] Pontuação final e victory points
+- [x] Carregar decklists (formato RingsDB) e validar deck legal: `DeckList.problems()` (1 a 3 heróis diferentes, 50 cartas ou mais, até 3 cópias por título, só aliados, anexos e eventos). O lobby e o log da mesa avisam, sem impedir a partida: `leadership` e `leadership_denethor` têm 16 cartas. Importar um deck pela interface fica com o menu do M4
+- [x] Remover a flag de filtro de cartas dos decks padrão: nenhum deck perde carta, e um teste garante que as 122 estão implementadas. O filtro do engine (`excluded_cards`) fica como proteção pra cartas novas
+- [ ] Eliminação de jogador como no livro (página 22): mão, deck e tudo o que ele controla vão pro descarte dos donos. Hoje só a área de jogo sai, pra fora do jogo (`REMOVED`)
+
+### Janelas de resposta (proposta)
+
+O que a Rules Reference pede e o que o engine faz hoje:
+
+| Regra oficial | Hoje |
+|---|---|
+| Resposta é sempre opcional | As respostas em ganchos (`after_enter_play`, `after_committed`, `after_card_left_play`, `after_travel`) são obrigatórias quando há alvo. O caso que machuca é Son of Arnor, forçado a engajar um inimigo |
+| O primeiro jogador responde primeiro, depois os outros, um de cada vez, até todos passarem em seguida | Cada jogador responde tudo o que quer e passa; quem passou não volta, mesmo que outro responda depois |
+| Efeitos forçados antes das respostas | Certo dentro de `engine.trigger`; os ganchos rodam fora dessa ordem |
+| Várias respostas ao mesmo acontecimento dividem uma janela | Os ganchos resolvem em fila, sem o jogador escolher a ordem |
+| Resposta possível em qualquer acontecimento | Só nos gatilhos que alguma carta usa. Com as 122 cartas do core set, não falta nenhum momento |
+
+**Recomendação: corrigir sem criar paradas novas.**
+
+1. Gatilhos novos `entered_play`, `played`, `committed` e `explored`, e as cartas com "Response:" que hoje usam ganchos passam pra `responds_to` / `respond`: ficam opcionais e entram na mesma janela, depois dos forçados
+2. A janela roda em ordem de jogador até todos passarem em seguida
+3. Continua sem perguntar nada quando ninguém pode responder. Respostas que só ajudam e não pedem escolha (Northern Tracker, Horn of Gondor, Glóin) podem ser aceitas sozinhas pela mesa, menos no controle total
+
+Custa mais um clique em cartas como Snowbourn Scout, e os replays salvos antes deixam de abrir. As janelas de **ação** ficam como estão: "quem passou não ganha outra chance" foi escolhido em [Menos espera](#menos-espera).
+
+Alternativas: só tornar opcionais as que podem prejudicar (Son of Arnor), bem menor; ou parar em todo ponto de resposta do livro, fiel mas lento, sem ganho com as cartas atuais.
 
 **Fora de escopo:** os outros dois cenários do core set (*Journey Along the Anduin*, *Escape from Dol Guldur*): as cartas de encontro deles já têm script e teste, faltam as cartas de missão (dados e regras, como o prisioneiro de Escape from Dol Guldur) e o `ScenarioData`; modo campanha (boons e burdens), expansões. São candidatos naturais para depois do M4.
 

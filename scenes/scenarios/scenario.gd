@@ -95,6 +95,8 @@ func _ready():
 	var decklists := GameSetup.seat_decks(player.decklist.resource_path, player_count)
 	engine.start(GameSetup.new(seed, scenario_data, decklists))
 	_add_players_panel()
+	for problem in player.decklist.problems():
+		ui.add_log("[color=#fc6]Not a legal deck: %s[/color]" % problem)
 	for card_name in engine.excluded_cards:
 		ui.add_log("[color=#888]Left out (not implemented): %s[/color]" % card_name)
 

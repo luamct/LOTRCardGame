@@ -1,9 +1,9 @@
 extends CardScript
 
 # Response: After you play Erebor Hammersmith, return the topmost attachment in any
-# player's discard pile to his hand.
+# player's discard pile to his hand. (Not when an effect puts him into play.)
 
-func after_enter_play(engine: GameEngine, card: CardState) -> void:
+func after_played(engine: GameEngine, card: CardState) -> void:
 	var candidates: Array = []
 	for player in engine.state.turn_order():
 		if _topmost_attachment(engine, player) != null:

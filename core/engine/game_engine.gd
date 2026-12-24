@@ -616,6 +616,12 @@ func put_into_play(card: CardState, player: int) -> void:
 	if script != null:
 		later(script.after_enter_play.bind(self, card))
 
+# `player` takes control of a character in play, as it is, and of what is attached to it
+func give_control(card: CardState, player: int) -> void:
+	move_card(card, GameState.Zone.PLAY_AREA, false, player)
+	for attachment in state.attachments(card.id):
+		attachment.controller = player
+
 func draw(player: int, amount: int) -> void:
 	if amount <= 0:
 		return
@@ -819,18 +825,20 @@ func end_game(result: GameState.Result, reason: String) -> void:
 	_tracks.clear()
 	emit(&"game_over", {"result": result, "reason": reason, "score": score()})
 
-# Official scoring: lower is better
+# Official scoring, lower is better: threat, threat cost of the dead heroes, damage on the
+# others and 10 per completed round (the game ends during one, which doesn't count), less
+# the victory points. An eliminated player counts as 50 threat with every hero dead
 func score() -> int:
-	var total := 10 * state.round_number
+	var total := 10 * maxi(state.round_number - 1, 0)
 	for player in state.players:
-		if player.eliminated:
+		total += MAX_THREAT if player.eliminated else player.threat
+	for card: CardState in state.cards.values():
+		if card.owner < 0 or not card.is_type("Hero"):
 			continue
-		total += player.threat
-		for hero in state.heroes(player.index):
-			total += hero.damage
-		for card in state.zone_cards(GameState.Zone.DISCARD, player.index):
-			if card.is_type("Hero"):
-				total += card.definition.threat_cost
+		if state.players[card.owner].eliminated or card.zone == GameState.Zone.DISCARD:
+			total += card.definition.threat_cost
+		else:
+			total += card.damage
 	for card in state.zone_cards(GameState.Zone.VICTORY_DISPLAY):
 		total -= card.definition.victory_points
 	return total
@@ -1025,7 +1033,9 @@ func _play_card(player: int, card: CardState, payment: Dictionary) -> void:
 		"Attachment":
 			var on_target := func(chosen: Array):
 				_pay_for(player, card, payment)
-				attach(card, chosen[0], player)
+				# On someone else's character, they take control of it (rules, Control and Ownership)
+				var host: CardState = chosen[0]
+				attach(card, host, host.controller if host.is_character() else player)
 				emit(&"card_played", {"card": card.id, "player": player})
 			select_cards(player, &"attach_target", "Choose where to attach %s" % card.definition.name,
 				attach_targets(card), 1, 1, on_target, {"card": card.id})
@@ -1039,6 +1049,8 @@ func _play_card(player: int, card: CardState, payment: Dictionary) -> void:
 			_pay_for(player, card, payment)
 			emit(&"card_played", {"card": card.id, "player": player})
 			put_into_play(card, player)
+			if script != null:
+				later(script.after_played.bind(self, card))
 
 # An event leaves the hand while it resolves but its text still refers to the
 # player who played it ("your hand", "your discard pile")

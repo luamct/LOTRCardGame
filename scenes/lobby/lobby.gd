@@ -150,6 +150,9 @@ func _refresh() -> void:
 			state = "offline"
 		lines.append("%d. [b]%s[/b]  —  %s  —  %s%s" % [i + 1, seat["name"], _deck_name(seat["deck"]), state,
 			"  (you)" if i == Net.seat else ""])
+		# A warning only: the game can be played with an illegal deck
+		for problem in (load(seat["deck"]) as DeckList).problems():
+			lines.append("    [color=#fc6]Not a legal deck: %s[/color]" % problem)
 	# Every seat sees it, so whoever has the repeated hero can pick another deck
 	var shared: Array[String] = GameSetup.shared_heroes(seats.map(func(seat: Dictionary): return load(seat["deck"])))
 	if not shared.is_empty():

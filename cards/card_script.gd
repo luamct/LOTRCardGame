@@ -79,6 +79,11 @@ func enters_play_as_response() -> bool:
 func after_enter_play(_engine: GameEngine, _card: CardState) -> void:
 	pass
 
+# Allies: only when the card was played from the hand, paying for it. An effect that puts
+# it into play (Sneak Attack, Stand and Fight) runs after_enter_play alone
+func after_played(_engine: GameEngine, _card: CardState) -> void:
+	pass
+
 func after_committed(_engine: GameEngine, _card: CardState) -> void:
 	pass
 

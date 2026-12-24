@@ -227,12 +227,18 @@ Onde cada regra vive no projeto (ver também o [CLAUDE.md](../CLAUDE.md) na raiz
 | Dano e morte | `GameEngine.deal_damage()`, `destroy()` | ok |
 | Eliminação em 50 de ameaça ou sem heróis | `GameEngine.raise_threat()`, `eliminate()` | ok |
 | Vitória e derrota | `GameEngine.end_game()`, `QuestRules.advance()` | ok |
-| Pontuação | `GameEngine.score()` | ok |
+| Pontuação | `GameEngine.score()` | ok; 10 por rodada completa (a rodada em que o jogo acaba não conta), eliminado conta 50 e todos os heróis mortos |
+| Deck legal (1 a 3 heróis, 50 cartas, 3 cópias) | `DeckList.problems()` | avisa no lobby e no log, não impede |
+| Controle de anexos: de quem controla o personagem | `GameEngine._play_card()`, `give_control()` | ok |
+| Herói morto não vai do descarte pra mão nem pro deck | `dwarven_tomb.gd`, `will_of_the_west.gd` | ok |
+| Baralho de encontro vazio só é refeito na fase de missão | `QuestRules.reveal_encounter_card()` | ok |
 | Deck respeitando `Nx` | `decklist.gd::parse_card()` | ok |
 | Refresh: renovar, +1 de ameaça, primeiro jogador | `GameEngine._refresh()` | ok |
 
 ### Divergências conhecidas
 
-**Janelas de resposta simplificadas.** Respostas são oferecidas nos gatilhos que as cartas implementadas usam (carta revelada, efeito de sombra, personagem comprometido...), não em todo ponto de resposta do jogo.
+**Janelas de resposta simplificadas.** Respostas são oferecidas nos gatilhos que as cartas implementadas usam (carta revelada, efeito de sombra, personagem comprometido...), não em todo ponto de resposta do jogo. Parte delas é obrigatória hoje (as dos ganchos `after_*`), e quem passou não volta à janela. Comparação e proposta em [PLAN.md](../PLAN.md#janelas-de-resposta-proposta).
+
+**Eliminação de jogador.** O livro manda mão, deck e tudo o que ele controla pro descarte dos donos; o engine só tira a área de jogo, pra fora do jogo.
 
 **Wandering Took em solo.** A ação troca de controle com outro jogador, então em solo nunca fica disponível.
