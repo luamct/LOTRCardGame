@@ -8,7 +8,8 @@ func before_each() -> void:
 func _commit_all_heroes() -> void:
 	game.advance_to_decision(&"commit")
 	game.answer(game.state.heroes(0).map(func(c): return c.id))
-	if game.pending_kind() == &"theodred":
+	if game.pending_kind() == &"response":
+		game.answer("Use Théodred")
 		game.answer([game.hero("Beravor").id])
 
 func test_progress_fills_the_active_location_first() -> void:
@@ -53,7 +54,19 @@ func test_forest_gate_draws_2_after_travel() -> void:
 	game.advance_to_decision(&"travel")
 	var hand := game.state.zone(GameState.Zone.HAND, 0).size()
 	game.answer([gate.id])
+	assert_eq(game.engine.pending.automatic, "Draw 2 cards", "the table takes it by itself")
+	game.answer("Draw 2 cards")
 	assert_eq(game.state.zone(GameState.Zone.HAND, 0).size(), hand + 2)
+
+func test_forest_gate_may_be_declined() -> void:
+	game.advance_to_decision(&"commit")
+	game.quiet_encounter_deck()
+	var gate := game.put_encounter("Forest Gate", GameState.Zone.STAGING_AREA)
+	game.advance_to_decision(&"travel")
+	var hand := game.state.zone(GameState.Zone.HAND, 0).size()
+	game.answer([gate.id])
+	assert_eq(game.answer("Pass"), "")
+	assert_eq(game.state.zone(GameState.Zone.HAND, 0).size(), hand)
 
 func test_enchanted_stream_stops_card_draw() -> void:
 	game.advance_to_phase(GameState.Phase.TRAVEL)

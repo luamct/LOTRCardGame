@@ -5,6 +5,9 @@ extends CardScript
 # player may search the top 5 cards of his deck for 1 card and add it to his hand.
 # Shuffle the rest of the searched cards back into their owners' decks.
 
+func can_travel(engine: GameEngine, _card: CardState) -> bool:
+	return not engine.state.zone(GameState.Zone.ENCOUNTER_DECK).is_empty()
+
 func pay_travel_cost(engine: GameEngine, _card: CardState) -> void:
 	engine.quest.reveal_encounter_card()
 

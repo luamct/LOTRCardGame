@@ -1,7 +1,13 @@
 extends CardScript
 
 # Response: After you travel to Forest Gate the first player may draw 2 cards.
-# Always taken: drawing never hurts in this scenario.
+# Drawing never hurts in this scenario, so the table takes it by itself.
+
+const DRAW := "Draw 2 cards"
 
 func after_travel(engine: GameEngine, _card: CardState) -> void:
-	engine.draw(engine.state.first_player, 2)
+	var player := engine.state.first_player
+	engine.choose_option(player, &"response", "You traveled to Forest Gate. Draw 2 cards?", ["Pass", DRAW], func(choice: String):
+		if choice == DRAW:
+			engine.draw(player, 2)
+	, {}, DRAW)

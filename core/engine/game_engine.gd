@@ -36,7 +36,8 @@ var pending: Decision:
 		return open[0] if not open.is_empty() else null
 # Every accepted answer, in order: {"player": int, "answer": Variant, "kind": the
 # decision's kind}, plus "auto": true for answers the table gave by itself (a window
-# the player let pass) and "block": the parallel step it was given in, if any
+# the player let pass) and "block": the parallel step it was given in, if any.
+# "only_helps": true marks an automatic answer that was the decision's `automatic` one
 var history: Array = []
 # Where each phase began, as {"at": history index, "round": int, "phase": Phase}.
 # Recorded while the game runs, so a replay rebuilds them too
@@ -112,6 +113,8 @@ func submit(player: int, answer: Variant, auto: bool = false) -> String:
 	var entry := {"player": player, "answer": normalized, "kind": decision.kind}
 	if auto:
 		entry["auto"] = true
+		if decision.automatic != null and normalized == decision.automatic:
+			entry["only_helps"] = true
 	if track.block >= 0:
 		entry["block"] = track.block
 	history.append(entry)
@@ -352,14 +355,16 @@ func select_cards(player: int, kind: StringName, prompt: String, cards: Array, m
 			return source.call().map(func(card: CardState): return card.id)
 	ask(decision)
 
-# Asks `player` to pick one of the strings in `options`; skipped when there is only one
-func choose_option(player: int, kind: StringName, prompt: String, options: Array, callback: Callable, context: Dictionary = {}) -> void:
+# Asks `player` to pick one of the strings in `options`; skipped when there is only one.
+# `automatic`, when given, is the option a table may take by itself (Decision.automatic)
+func choose_option(player: int, kind: StringName, prompt: String, options: Array, callback: Callable, context: Dictionary = {}, automatic: Variant = null) -> void:
 	if options.size() == 1:
 		later(callback.bind(options[0]))
 		return
 	var decision := Decision.new(Decision.Type.CHOOSE_OPTION, player, prompt, options, callback)
 	decision.kind = kind
 	decision.context = context
+	decision.automatic = automatic
 	ask(decision)
 
 # Asks `chooser` to pick a player still in the game; skipped when there is only one
@@ -622,9 +627,13 @@ func attach(attachment: CardState, host: CardState, controller: int = -1) -> voi
 
 func put_into_play(card: CardState, player: int) -> void:
 	move_card(card, GameState.Zone.PLAY_AREA, false, player)
-	var script := script_of(card)
-	if script != null:
-		later(script.after_enter_play.bind(self, card))
+	trigger(&"entered_play", {"card": card})
+
+# `player` takes control of a character in play, as it is, and of what is attached to it
+func give_control(card: CardState, player: int) -> void:
+	move_card(card, GameState.Zone.PLAY_AREA, false, player)
+	for attachment in state.attachments(card.id):
+		attachment.controller = player
 
 func draw(player: int, amount: int) -> void:
 	if amount <= 0:
@@ -772,10 +781,16 @@ func add_modifier(card: CardState, stat_name: StringName, amount: int, duration:
 	emit(&"stats_changed", {"card": card.id})
 
 # Something happened that cards may react to. Forced reactions of cards in play run
-# first (CardScript.on_trigger), then each player, in turn order, may answer with
-# Responses: events from their hand or abilities of cards they control in play
-# (CardScript.responds_to / respond). Nothing is asked when no card can respond.
-# Triggers and their context:
+# first (CardScript.on_trigger), then one window opens for Responses: events from a
+# player's hand or abilities of cards they control in play (CardScript.responds_to /
+# respond). The players take turns, one response at a time from the first player on,
+# until all of them pass in a row, so a response gives those who passed another chance.
+# Nothing is asked of a player when none of their cards can respond, and each card
+# responds once per trigger. Triggers and their context:
+#   &"entered_play"      {"card"}               a character was played or put into play
+#   &"played"            {"card", "player"}     an ally was played from the hand, not put into play
+#   &"committed"         {"card", "player"}     a character committed to the quest
+#   &"explored"          {"card"}               a location was explored
 #   &"when_revealed"     {"card", "cancelled"}  an encounter card with "when revealed" text
 #   &"revealed"          {"card"}               any card revealed from the encounter deck
 #   &"shadow"            {"card", "cancelled", "attack"}  a shadow effect about to resolve
@@ -796,8 +811,7 @@ func _run_trigger(name: StringName, context: Dictionary) -> void:
 	for source in in_play_with_scripts().duplicate():
 		if source.zone in GameState.IN_PLAY_ZONES:
 			script_of(source).on_trigger(self, source, name, context)
-	for player in state.turn_order():
-		later(_offer_response.bind(player, name, context))
+	later(_offer_response.bind(state.first_player, 0, name, context))
 
 func eliminate(player: int, reason: String) -> void:
 	var player_state := state.players[player]
@@ -829,18 +843,20 @@ func end_game(result: GameState.Result, reason: String) -> void:
 	_tracks.clear()
 	emit(&"game_over", {"result": result, "reason": reason, "score": score()})
 
-# Official scoring: lower is better
+# Official scoring, lower is better: threat, threat cost of the dead heroes, damage on the
+# others and 10 per completed round (the game ends during one, which doesn't count), less
+# the victory points. An eliminated player counts as 50 threat with every hero dead
 func score() -> int:
-	var total := 10 * state.round_number
+	var total := 10 * maxi(state.round_number - 1, 0)
 	for player in state.players:
-		if player.eliminated:
+		total += MAX_THREAT if player.eliminated else player.threat
+	for card: CardState in state.cards.values():
+		if card.owner < 0 or not card.is_type("Hero"):
 			continue
-		total += player.threat
-		for hero in state.heroes(player.index):
-			total += hero.damage
-		for card in state.zone_cards(GameState.Zone.DISCARD, player.index):
-			if card.is_type("Hero"):
-				total += card.definition.threat_cost
+		if state.players[card.owner].eliminated or card.zone == GameState.Zone.DISCARD:
+			total += card.definition.threat_cost
+		else:
+			total += card.damage
 	for card in state.zone_cards(GameState.Zone.VICTORY_DISPLAY):
 		total -= card.definition.victory_points
 	return total
@@ -1035,7 +1051,9 @@ func _play_card(player: int, card: CardState, payment: Dictionary) -> void:
 		"Attachment":
 			var on_target := func(chosen: Array):
 				_pay_for(player, card, payment)
-				attach(card, chosen[0], player)
+				# On someone else's character, they take control of it (rules, Control and Ownership)
+				var host: CardState = chosen[0]
+				attach(card, host, host.controller if host.is_character() else player)
 				emit(&"card_played", {"card": card.id, "player": player})
 			select_cards(player, &"attach_target", "Choose where to attach %s" % card.definition.name,
 				attach_targets(card), 1, 1, on_target, {"card": card.id})
@@ -1049,6 +1067,7 @@ func _play_card(player: int, card: CardState, payment: Dictionary) -> void:
 			_pay_for(player, card, payment)
 			emit(&"card_played", {"card": card.id, "player": player})
 			put_into_play(card, player)
+			trigger(&"played", {"card": card, "player": player})
 
 # An event leaves the hand while it resolves but its text still refers to the
 # player who played it ("your hand", "your discard pile")
@@ -1157,17 +1176,48 @@ func _validate_payment(player: int, card: CardState, payment: Dictionary) -> Str
 		return "%s can't be paid that way" % card.definition.name
 	return ""
 
-# One question per response the player takes: after answering, the player is asked
-# again with what is left, until they pass or the trigger is cancelled
-func _offer_response(player: int, trigger_name: StringName, context: Dictionary) -> void:
-	if context.get("cancelled", false) or state.players[player].eliminated:
+# One turn of a response window: `player` may take one response or pass, and the next
+# player follows. `passes` counts the players who passed in a row, those with nothing to
+# respond with included; the window closes when that is everyone, or when the trigger is
+# cancelled
+func _offer_response(player: int, passes: int, trigger_name: StringName, context: Dictionary) -> void:
+	var order := state.turn_order()
+	if context.get("cancelled", false) or passes >= order.size():
 		return
+	var next := _seat_after(player)
+	# Eliminated while the window was open: the turn goes on without counting a pass
+	if state.players[player].eliminated:
+		later(_offer_response.bind(next, passes, trigger_name, context))
+		return
+	var responders := _responders(player, trigger_name, context)
+	if responders.is_empty():
+		later(_offer_response.bind(next, passes + 1, trigger_name, context))
+		return
+	var on_choice := func(choice: String):
+		if choice == "Pass":
+			later(_offer_response.bind(next, passes + 1, trigger_name, context))
+			return
+		_respond_with(player, responders[choice], trigger_name, context)
+		later(_offer_response.bind(next, 0, trigger_name, context))
+	var cards: Array = responders.values()
+	var shown := {"trigger": trigger_name, "responders": cards.map(func(card: CardState): return card.id)}
+	var subject := _trigger_subject(context)
+	if subject != null:
+		shown["card"] = subject.id
+	var only_helps := cards.all(func(card: CardState): return script_of(card).only_helps(self, card, context))
+	choose_option(player, &"response", _response_prompt(trigger_name, context, cards), ["Pass"] + responders.keys(),
+		on_choice, shown, responders.keys()[0] if only_helps else null)
+
+func _seat_after(player: int) -> int:
+	return (player + 1) % state.players.size()
+
+# The player's cards that can answer the trigger now, by the label of their option
+func _responders(player: int, trigger_name: StringName, context: Dictionary) -> Dictionary:
 	var used: Array = context.get("_responded", [])
 	var by_label := {}
-	var options: Array = ["Pass"]
 	for card in state.zone_cards(GameState.Zone.HAND, player):
 		var script := script_of(card)
-		if script == null or not script.responds_to(self, card, trigger_name, context):
+		if card.id in used or script == null or not script.responds_to(self, card, trigger_name, context):
 			continue
 		var free := script.enters_play_as_response()
 		if not free and available_resources(player, card) < stat(card, &"cost"):
@@ -1175,7 +1225,6 @@ func _offer_response(player: int, trigger_name: StringName, context: Dictionary)
 		var label := ("Put %s into play" if free else "Play %s") % card.definition.name
 		if not by_label.has(label):
 			by_label[label] = card
-			options.append(label)
 	for card in controlled_in_play(player):
 		var script := script_of(card)
 		if card.id in used or card.face_down or script == null or not script.responds_to(self, card, trigger_name, context):
@@ -1184,33 +1233,64 @@ func _offer_response(player: int, trigger_name: StringName, context: Dictionary)
 		if by_label.has(label):
 			label = "Use %s (#%d)" % [card.definition.name, card.id]
 		by_label[label] = card
-		options.append(label)
-	if by_label.is_empty():
-		return
-	var subject: CardState = _trigger_subject(context)
-	var prompt := "%s: respond?" % subject.definition.name if subject != null else "Respond?"
-	var on_choice := func(choice: String):
-		if choice == "Pass":
-			return
-		var card: CardState = by_label[choice]
-		used.append(card.id)
-		context["_responded"] = used
-		if card.zone == GameState.Zone.HAND and script_of(card).enters_play_as_response():
-			script_of(card).respond(self, card, context)
-		elif card.zone == GameState.Zone.HAND:
-			_pay_for(player, card, {})
-			_set_aside_while_resolving(card, player)
-			emit(&"card_played", {"card": card.id, "player": player})
-			script_of(card).respond(self, card, context)
-			later(_finish_event.bind(card))
-		else:
-			emit(&"card_activated", {"card": card.id, "action": String(trigger_name)})
-			script_of(card).respond(self, card, context)
-		later(_offer_response.bind(player, trigger_name, context))
-	var shown := {"trigger": trigger_name}
-	if subject != null:
-		shown["card"] = subject.id
-	choose_option(player, &"response", prompt, options, on_choice, shown)
+	return by_label
+
+func _respond_with(player: int, card: CardState, trigger_name: StringName, context: Dictionary) -> void:
+	var used: Array = context.get("_responded", [])
+	used.append(card.id)
+	context["_responded"] = used
+	var script := script_of(card)
+	if card.zone != GameState.Zone.HAND:
+		emit(&"card_activated", {"card": card.id, "action": String(trigger_name)})
+		script.respond(self, card, context)
+	elif script.enters_play_as_response():
+		script.respond(self, card, context)
+	else:
+		_pay_for(player, card, {})
+		_set_aside_while_resolving(card, player)
+		emit(&"card_played", {"card": card.id, "player": player})
+		script.respond(self, card, context)
+		later(_finish_event.bind(card))
+
+# What happened, and what the response would do when only one card can respond and its
+# script says it: "Aragorn committed to the quest. Spend 1 resource to ready him?"
+func _response_prompt(trigger_name: StringName, context: Dictionary, cards: Array) -> String:
+	var offer := script_of(cards[0]).response_text(self, cards[0], context) if cards.size() == 1 else ""
+	return "%s. %s?" % [_what_happened(trigger_name, context), offer if offer != "" else "Respond"]
+
+static func _what_happened(trigger_name: StringName, context: Dictionary) -> String:
+	var name_of := func(key: String) -> String: return context[key].definition.name
+	match trigger_name:
+		&"entered_play":
+			return "%s entered play" % name_of.call("card")
+		&"played":
+			return "%s was played" % name_of.call("card")
+		&"committed":
+			return "%s committed to the quest" % name_of.call("card")
+		&"explored":
+			return "%s was explored" % name_of.call("card")
+		&"revealed", &"when_revealed":
+			return "%s was revealed" % name_of.call("card")
+		&"shadow":
+			return "Shadow effect of %s" % name_of.call("card")
+		&"shadow_dealt":
+			# The card is face down: only its enemy is named
+			return "A shadow card was dealt to %s" % name_of.call("enemy")
+		&"defender_declared":
+			return "%s defends against %s" % [name_of.call("defender"), name_of.call("enemy")]
+		&"attack_destroyed":
+			return "Your attack destroyed %s" % name_of.call("enemy")
+		&"damaged":
+			return "%s took %d damage" % [name_of.call("card"), context["amount"]]
+		&"destroyed":
+			return "%s was destroyed" % name_of.call("card")
+		&"left_play":
+			return "%s left play" % name_of.call("card")
+		&"traveled":
+			return "The players traveled to %s" % name_of.call("card")
+		&"quest_failed":
+			return "The quest failed"
+	return String(trigger_name).capitalize()
 
 static func _trigger_subject(context: Dictionary) -> CardState:
 	for key in ["card", "enemy", "defender"]:

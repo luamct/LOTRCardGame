@@ -32,6 +32,9 @@ var max_count: int = 0
 var kind: StringName = &""
 var context: Dictionary = {}
 var on_answer: Callable
+# The answer a table may give by itself, because it only helps the player and leaves
+# nothing to choose (CardScript.only_helps); null when the player has to decide
+var automatic: Variant = null
 # Counts the decisions opened in a game, so an answer sent over the network says which
 # one it answers (GameEngine._open)
 var id: int = -1

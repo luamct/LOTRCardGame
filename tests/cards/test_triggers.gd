@@ -56,6 +56,7 @@ func test_strength_of_will_places_progress_after_travel() -> void:
 	var gate := game.put_encounter("Forest Gate", GameState.Zone.STAGING_AREA)
 	game.advance_to_decision(&"travel")
 	game.answer([gate.id])
+	game.answer("Draw 2 cards")
 	assert_eq(game.pending_kind(), &"response")
 	game.answer("Play Strength of Will")
 	assert_true(game.hero("Éowyn").exhausted)

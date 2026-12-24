@@ -36,6 +36,7 @@ func test_faramir_boosts_willpower_until_end_of_phase() -> void:
 	game.advance_to_decision(&"commit")
 	var heroes := game.state.heroes(0)
 	assert_eq(game.answer(heroes.map(func(c): return c.id)), "")
+	game.answer("Use Théodred")
 	assert_eq(game.pending_kind(), &"theodred")
 	assert_eq(game.answer([heroes[0].id]), "")
 	var base := game.engine.committed_willpower()
