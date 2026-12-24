@@ -192,9 +192,9 @@
    "como": "`CombatRules.possible_defenders` (Sentinel defende por outro jogador) e `possible_attackers` (Ranged ataca inimigo engajado com outro)"
   },
   "traco-concedido": {
-   "pronto": false,
+   "pronto": true,
    "nome": "Traço ganho por efeito",
-   "como": "`has_trait` só lê o impresso (Steward of Gondor dá Gondor)"
+   "como": "`grants_trait` no script de quem dá o traço, lido por `engine.has_trait` (Steward of Gondor dá Gondor)"
   },
   "ataque-extra": {
    "pronto": true,
@@ -430,8 +430,7 @@
     "evento",
     "bonus-temporario",
     "traco-concedido"
-   ],
-   "nota": "Funciona com o traço impresso; o Gondor dado por Steward of Gondor ainda não conta."
+   ]
   },
   "Sneak Attack": {
    "dificuldade": 1,
@@ -462,8 +461,7 @@
     "acao",
     "recursos",
     "traco-concedido"
-   ],
-   "nota": "O traço Gondor que ele dá ainda é ignorado."
+   ]
   },
   "Celebrían's Stone": {
    "dificuldade": 0,

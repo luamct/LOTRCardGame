@@ -44,8 +44,5 @@ func is_character() -> bool:
 func is_orc_guard() -> bool:
 	return face_down and owner >= 0 and zone == GameState.Zone.ENGAGED
 
-func has_trait(trait_name: String) -> bool:
-	return definition.has_trait(trait_name)
-
 func _to_string() -> String:
 	return "%s#%d" % [definition.name, id]

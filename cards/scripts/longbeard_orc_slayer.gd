@@ -5,5 +5,5 @@ extends CardScript
 
 func after_enter_play(engine: GameEngine, _card: CardState) -> void:
 	for enemy in engine.state.enemies_in_play():
-		if enemy.has_trait("Orc"):
+		if engine.has_trait(enemy, "Orc"):
 			engine.deal_damage(enemy, 1)
