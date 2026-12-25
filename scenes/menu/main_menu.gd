@@ -6,12 +6,6 @@ extends Control
 # `-- host=ABCD`), the game goes straight there (LaunchArgs).
 
 const SCENE := "res://scenes/menu/main_menu.tscn"
-const MAP := preload("res://assets/textures/Middle Earth Map.jpeg")
-const TITLE_FONT := preload("res://assets/fonts/LOTRHeader.ttf")
-const EYE_SHADER := preload("res://scenes/player/threat_eye.gdshader")
-const GOLD := Color(1.0, 0.78, 0.3)
-const QUIET := Color(0.55, 0.5, 0.42)
-const BUTTON_SIZE := Vector2(320, 44)
 
 # Tests point it at a file of their own
 var last_save_path := SavedGame.LAST
@@ -95,55 +89,21 @@ func _show_last_game() -> void:
 # ---------------------------------------------------------------- Building
 
 func _build() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var map := TextureRect.new()
-	map.texture = MAP
-	map.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	map.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	map.modulate = Color(0.34, 0.29, 0.23)
-	map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(map)
+	var column := MenuStyle.screen(self)
+	MenuStyle.eye(column, 120)
+	MenuStyle.title(column, "The Lord of the Rings", 52)
+	MenuStyle.title(column, "The Card Game", 28)
 
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
-	center.add_child(column)
-
-	var eye := ColorRect.new()
-	eye.material = ShaderMaterial.new()
-	eye.material.shader = EYE_SHADER
-	eye.material.set_shader_parameter("heat", 0.5)
-	eye.custom_minimum_size = Vector2.ONE * 120
-	eye.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	column.add_child(eye)
-	column.add_child(_title("The Lord of the Rings", 52))
-	column.add_child(_title("The Card Game", 28))
-
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", ScenarioUI._panel_style())
-	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	column.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	panel.add_child(box)
-	continue_button = _button(box, "Continue", GOLD, _continue_last)
-	_details_label = _small_label(box)
-	solo_button = _button(box, "Solo game", GOLD, _play_solo)
-	lobby_button = _button(box, "Online lobby", GOLD, func(): get_tree().change_scene_to_file(LaunchArgs.LOBBY_SCENE))
-	load_button = _button(box, "Load a save…", GOLD, func(): _file_dialog.popup_centered_ratio(0.7))
-	quit_button = _button(box, "Quit", QUIET, func(): get_tree().quit())
-	status_label = _small_label(box)
-	status_label.add_theme_color_override("font_color", Color(1.0, 0.55, 0.5))
-
-	var hint := Label.new()
-	hint.text = "Shift+ESC quits from anywhere"
-	hint.add_theme_font_size_override("font_size", 14)
-	hint.add_theme_color_override("font_color", Color(0.85, 0.82, 0.75, 0.6))
-	add_child(hint)
-	# In the tree already: the theme's font decides its size
-	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 40)
+	var box := MenuStyle.panel(column)
+	continue_button = MenuStyle.button(box, "Continue", MenuStyle.GOLD, _continue_last)
+	_details_label = MenuStyle.small_label(box)
+	solo_button = MenuStyle.button(box, "Solo game", MenuStyle.GOLD, _play_solo)
+	lobby_button = MenuStyle.button(box, "Online lobby", MenuStyle.GOLD, func(): get_tree().change_scene_to_file(LaunchArgs.LOBBY_SCENE))
+	load_button = MenuStyle.button(box, "Load a save…", MenuStyle.GOLD, func(): _file_dialog.popup_centered_ratio(0.7))
+	quit_button = MenuStyle.button(box, "Quit", MenuStyle.QUIET, func(): get_tree().quit())
+	status_label = MenuStyle.small_label(box)
+	status_label.add_theme_color_override("font_color", MenuStyle.PROBLEM)
+	MenuStyle.corner_hint(self, "Shift+ESC quits from anywhere")
 
 	_file_dialog = FileDialog.new()
 	_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
@@ -153,42 +113,3 @@ func _build() -> void:
 	_file_dialog.filters = PackedStringArray(["*.save ; Saved games"])
 	_file_dialog.file_selected.connect(load_save)
 	add_child(_file_dialog)
-
-func _title(text: String, font_size: int) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var settings := LabelSettings.new()
-	settings.font = TITLE_FONT
-	settings.font_size = font_size
-	settings.font_color = ThreatDial.GOLD
-	settings.outline_size = 8
-	settings.outline_color = Color(0.08, 0.03, 0.01)
-	label.label_settings = settings
-	return label
-
-func _small_label(parent: Node) -> Label:
-	var label := Label.new()
-	label.custom_minimum_size = Vector2(BUTTON_SIZE.x, 0)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_size_override("font_size", 14)
-	label.add_theme_color_override("font_color", Color(0.85, 0.82, 0.75))
-	parent.add_child(label)
-	return label
-
-func _button(parent: Node, text: String, accent: Color, action: Callable) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size = BUTTON_SIZE
-	ScenarioUI._style_button(button, accent)
-	# Unlike the table's, these take the focus: arrows and Enter move around the menu
-	var focus := StyleBoxFlat.new()
-	focus.draw_center = false
-	focus.border_color = Color(1.0, 0.95, 0.8)
-	focus.set_border_width_all(2)
-	focus.set_corner_radius_all(4)
-	button.add_theme_stylebox_override("focus", focus)
-	button.pressed.connect(action)
-	parent.add_child(button)
-	return button
