@@ -157,7 +157,8 @@ func connected_players() -> Array:
 		return net.seats.map(func(seat: Dictionary): return seat["connected"])
 	return []
 
-# ESC goes back to the main menu, saving the replay; while a pile is shown it only closes the pile (the UI does).
+# ESC goes back to the main menu, saving the replay; while a pile is shown it only closes
+# the pile (the UI does). Shift+ESC closes the game (GameExit).
 # A click on a resource coin picks it for the next payment
 func _input(event):
 	var click := event as InputEventMouseButton
@@ -166,8 +167,7 @@ func _input(event):
 		if coin != null and controller.coin_clicked(coin):
 			get_viewport().set_input_as_handled()
 			return
-	var key := event as InputEventKey
-	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE and not ScenarioUI.viewing_pile:
+	if GameExit.is_back(event) and not ScenarioUI.viewing_pile:
 		get_viewport().set_input_as_handled()
 		open_menu()
 

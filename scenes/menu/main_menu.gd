@@ -43,8 +43,7 @@ func _ready() -> void:
 	(continue_button if not continue_button.disabled else solo_button).grab_focus()
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	var key := event as InputEventKey
-	if key.pressed and not key.echo and key.keycode == KEY_ESCAPE:
+	if GameExit.is_back(event):
 		get_tree().quit()
 
 # ---------------------------------------------------------------- Actions
@@ -137,6 +136,14 @@ func _build() -> void:
 	quit_button = _button(box, "Quit", QUIET, func(): get_tree().quit())
 	status_label = _small_label(box)
 	status_label.add_theme_color_override("font_color", Color(1.0, 0.55, 0.5))
+
+	var hint := Label.new()
+	hint.text = "Shift+ESC quits from anywhere"
+	hint.add_theme_font_size_override("font_size", 14)
+	hint.add_theme_color_override("font_color", Color(0.85, 0.82, 0.75, 0.6))
+	add_child(hint)
+	# In the tree already: the theme's font decides its size
+	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 40)
 
 	_file_dialog = FileDialog.new()
 	_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE

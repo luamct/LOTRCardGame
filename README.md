@@ -9,6 +9,8 @@ godot --path .                  # abre no menu principal
 godot --path . -- windowed      # numa janela, em vez de tela cheia
 ```
 
+No jogo, **ESC** volta pro menu e **Shift+ESC** fecha direto, de qualquer tela, com a partida salva.
+
 Gerar executáveis em `build/` (pede os export templates da mesma versão do Godot):
 
 ```

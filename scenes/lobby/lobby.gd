@@ -62,7 +62,7 @@ func _ready() -> void:
 	_apply_command_line()
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+	if GameExit.is_back(event):
 		get_viewport().set_input_as_handled()
 		MainMenu.open.call_deferred(get_tree())
 
