@@ -38,6 +38,10 @@ var hand_cards: Array[Card]
 # Drawn, on their way to the hand. Each lies above the ones before it
 var _arriving: Array[Card] = []
 const HAND_LAYER := 0.03
+# The hand hangs below the screen's edge, which cuts the highest card (the middle of the
+# fan) where its art ends, this far down the card; the outer cards, lower, lose some art.
+# Measured on the scans: a frame starts at about 0.56, an ally's name or the text box
+const ART_BOTTOM := 0.55
 # The hand card under the mouse, picked by column so overlapping corners never compete
 var _focused: Card
 var discard_pile: Node3D
@@ -140,6 +144,14 @@ func _card_width() -> float:
 func _hand_offset() -> float:
 	return (hand_cards.size() - 1) * (_card_width() * card_spacing) * 0.5
 
+# How far down the fan sits for its peak to meet the screen's edge at ART_BOTTOM. The
+# camera looks straight down on the hand, and its field of view is vertical, so this
+# holds for any window shape
+func _hand_drop(card_height: float) -> float:
+	var screen_edge := camera.position.z + camera.position.y * tan(deg_to_rad(camera.fov * 0.5))
+	var peak := cards_height_curve.sample(0.5) * max_card_height * card_height
+	return screen_edge - (ART_BOTTOM - 0.5) * card_height + peak
+
 func area_for(card: Card) -> PlayArea:
 	return heroes_area if card.data.type == "Hero" else allies_area
 
@@ -152,6 +164,7 @@ func adjust_cards_in_hand():
 	var n: int = hand_cards.size()
 
 	var offset = _hand_offset()
+	var drop := _hand_drop(card_height)
 
 	# When there are more than 6 cards, we need to squeeze them more
 	var height_curve_step = min(0.1, 0.5/max(n - 1, 1))
@@ -164,7 +177,7 @@ func adjust_cards_in_hand():
 		var new_position: Vector3 = Vector3(
 			card_width * card_spacing * i - offset,
 			i * HAND_LAYER,
-			- cards_height_curve.sample(x_index) * max_card_height * card_height
+			drop - cards_height_curve.sample(x_index) * max_card_height * card_height
 		)
 		var middle = (n - 1) * 0.5
 		card.follow(new_position, Vector3(0, (i - middle) * max_card_rotation, 0))

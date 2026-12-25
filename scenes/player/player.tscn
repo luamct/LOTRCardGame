@@ -76,17 +76,17 @@ x_position_curve = SubResource("Curve_ekaqf")
 [node name="CardMesh" parent="View/ReadingViewport" instance=ExtResource("4_wbqve")]
 
 [node name="Deck" parent="." instance=ExtResource("2_hnw1f")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23.7019, 0, 25.761)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23.7019, 0, 28.2)
 
 [node name="HeroesArea" parent="." instance=ExtResource("6_hwhe8")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -33.7019, 0, 9.85398)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -33.7019, 0, 14)
 material_override = SubResource("StandardMaterial3D_4b5mw")
 mesh = SubResource("ImmediateMesh_yyuxi")
 size = Vector2(20, 10)
 spacing = 0.5
 
 [node name="AlliesArea" parent="." instance=ExtResource("6_hwhe8")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.5, 0, 9.85398)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.5, 0, 14)
 material_override = SubResource("StandardMaterial3D_3i02c")
 mesh = SubResource("ImmediateMesh_w5d21")
 size = Vector2(35, 10)

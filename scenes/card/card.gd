@@ -67,7 +67,10 @@ enum Zone {
 	BATTLEFIELD = 2,
 	DISCARD = 3
 }
-var zone: Zone = Zone.DECK
+var zone: Zone = Zone.DECK:
+	set(value):
+		zone = value
+		_update_shadow()
 
 static func create(_card_id: int, _data: CardData, _player: Player = null) -> Card:
 	var card: Card = load(card_scene_path).instantiate()
@@ -144,6 +147,14 @@ func _ready():
 	camera = get_viewport().get_camera_3d()
 	highlight_mesh.position.y = OUTLINE_HEIGHT
 	set_process(false)
+	_update_shadow()
+
+# The hand floats well above the table: its shadow would be a dark band over the board,
+# far from the cards. A card picked up from it casts one again
+func _update_shadow():
+	if mesh != null:
+		var in_hand := zone == Zone.HAND and state != State.DRAGGING
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if in_hand else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 # Hand cards overlap and a neighbour's corner can stick out over the next card, so in
 # the hand the Player picks the card under the mouse by column (set_hand_focus) and the
@@ -213,6 +224,7 @@ func leave_highlight():
 func enter_dragging(mouse_position: Vector3, _camera: Camera3D):
 	camera = _camera
 	state = State.DRAGGING
+	_update_shadow()
 	stop_motion()
 	dragging_offset = mouse_position - position
 	transform_at_hand = transform
@@ -232,6 +244,7 @@ func leave_dragging(played: bool = false):
 	inside_drop_area = false
 	scenario.controller.drag_over_play(self, false)
 	state = State.REST
+	_update_shadow()
 	set_process(false)
 	if played:
 		rotation_degrees = Vector3.ZERO

@@ -19,9 +19,8 @@ const SLIDE_DURATION := 0.35
 # A new swipe often starts before the last one's momentum ends, with no pause between
 const PAN_THRESHOLD := 1.5
 const PAN_PAUSE_MS := 150
-# How far the hand sinks below the screen's edge in the overview, in the rig's units:
-# far enough for its shadow on the table to leave the screen too
-const HAND_DROP := 80.0
+# How far the hand sinks below the screen's edge in the overview, in the rig's units
+const HAND_DROP := 40.0
 # In the overview the encounter band moves up to the empty top of the boards, clear of
 # the engaged enemies. Its cards lie mostly right of its origin, so it also moves left,
 # to the middle of the row: between two boards, not on one player's

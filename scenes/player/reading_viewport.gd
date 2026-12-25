@@ -34,6 +34,8 @@ const ROUGHNESS := 0.9
 
 func _ready():
 	material.roughness = ROUGHNESS
+	# So close to the camera, its shadow would fall on the hand and the board
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_base_scale = mesh.scale
 	mesh.visible = false
 	$CardMesh.add_child(_badge_holder)

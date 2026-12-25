@@ -15,7 +15,7 @@ const AREA_SCENE := preload("res://scenes/scenarios/play_area.tscn")
 # Top left of the board, above the engaged enemies, left of the encounter cards
 # Each board's name and threat written on the table, off for now
 const SHOW_NAME_PLATES := false
-const NAME_SPOT := Vector3(-43, 0.02, -1.5)
+const NAME_SPOT := Vector3(-43, 0.02, 1.3)
 # Each player's playmat has a tint of its own, the same on every machine
 const MAT_TINTS: Array[Color] = [Color(1.0, 0.93, 0.8), Color(0.8, 0.9, 1.0), Color(0.84, 1.0, 0.84), Color(1.0, 0.84, 0.88)]
 
