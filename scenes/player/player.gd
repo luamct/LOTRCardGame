@@ -39,9 +39,9 @@ var hand_cards: Array[Card]
 var _arriving: Array[Card] = []
 const HAND_LAYER := 0.03
 # The hand hangs below the screen's edge, which cuts the highest card (the middle of the
-# fan) where its art ends, this far down the card; the outer cards, lower, lose some art.
-# Measured on the scans: a frame starts at about 0.56, an ally's name or the text box
-const ART_BOTTOM := 0.55
+# fan) just past its art, this far down the card (the art ends at about 0.56 on the
+# scans); the outer cards, lower, lose some art
+const HAND_CUT := 0.59
 # The hand card under the mouse, picked by column so overlapping corners never compete
 var _focused: Card
 var discard_pile: Node3D
@@ -144,13 +144,13 @@ func _card_width() -> float:
 func _hand_offset() -> float:
 	return (hand_cards.size() - 1) * (_card_width() * card_spacing) * 0.5
 
-# How far down the fan sits for its peak to meet the screen's edge at ART_BOTTOM. The
+# How far down the fan sits for its peak to meet the screen's edge at HAND_CUT. The
 # camera looks straight down on the hand, and its field of view is vertical, so this
 # holds for any window shape
 func _hand_drop(card_height: float) -> float:
 	var screen_edge := camera.position.z + camera.position.y * tan(deg_to_rad(camera.fov * 0.5))
 	var peak := cards_height_curve.sample(0.5) * max_card_height * card_height
-	return screen_edge - (ART_BOTTOM - 0.5) * card_height + peak
+	return screen_edge - (HAND_CUT - 0.5) * card_height + peak
 
 func area_for(card: Card) -> PlayArea:
 	return heroes_area if card.data.type == "Hero" else allies_area
