@@ -416,13 +416,22 @@ func move_to(target_position: Vector3, target_rotation: Vector3, duration: float
 # on the last one drawn. `eye` is the camera, in the same space as the card: the path is
 # straight on the screen, however fast the card rises toward it
 func fly_to_hand(target_position: Vector3, eye: Vector3, duration: float) -> Tween:
-	return _fly(func(t: float, from: Transform3D, from_rotation: Vector3):
+	var tween := _fly(func(t: float, from: Transform3D, from_rotation: Vector3):
 		var lift := sin(PI * t)
 		var height := lerpf(from.origin.y, target_position.y, smoothstep(0.0, DRAW_RISE_END, t)) + DRAW_ARC * lift
 		position = _on_screen_path(from.origin, target_position, eye, _ease_in_out(t), height)
 		rotation_degrees = from_rotation.lerp(Vector3.ZERO, smoothstep(DRAW_TURN.x, DRAW_TURN.y, t))
 		scale = Vector3.ONE * lerpf(from.basis.get_scale().x, 1.0, t) * (1.0 + FLIGHT_GROWTH * lift)
 	, duration)
+	# So high up, its shadow would sweep over the hand as a dark band
+	var shadow := mesh.cast_shadow
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shadowless = true
+	tween.tween_callback(func():
+		mesh.cast_shadow = shadow
+		_shadowless = false
+	).set_delay(duration)
+	return tween
 
 # The way back, for a mulligan: the card slides out from under its neighbours, turns over
 # and lands. `target` is a Callable because the pile grows while the card flies
@@ -434,6 +443,8 @@ func fly_to_deck(target: Callable, target_rotation: Vector3, eye: Vector3, durat
 		rotation_degrees = from_rotation.lerp(target_rotation, smoothstep(RETURN_TURN.x, RETURN_TURN.y, t))
 		scale = Vector3.ONE * lerpf(from.basis.get_scale().x, 1.0, t)
 	, duration)
+
+var _shadowless := false
 
 func _fly(pose: Callable, duration: float) -> Tween:
 	stop_motion()
@@ -530,6 +541,10 @@ func pop_text(text: String, color: Color):
 func stop_motion():
 	if _motion != null and _motion.is_valid():
 		_motion.kill()
+	if _shadowless:
+		# Taken out of the flight, to the table
+		_shadowless = false
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_follow = false
 	_velocity = Vector3.ZERO
 	_spin = Vector3.ZERO
