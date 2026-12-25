@@ -1,7 +1,8 @@
 extends SceneTree
 
 # Plays on the real table, headless, checking that it shows the state: after every
-# batch of events, and after undo, phase undo and redo thrown in at random. The
+# batch of events, and after undo, phase undo and redo thrown in at random. Every frame,
+# it checks that the cards drawn or put back don't cut through one another. The
 # BotPlayer answers through the scenario's own `_answer`, like the mouse does.
 # Usage: godot --headless --path . --fixed-fps 30 -s tools/table_audit.gd -- [decisions] [randomness] [seed=<n>] [players=<n>] [net=host|client]
 # The game's seed is printed; pass it back as seed=<n> to replay a failure.
@@ -67,6 +68,11 @@ func _initialize() -> void:
 		if other != null:
 			other_sent = _answer_for_other(other, bots, bot_script, randomness, other_sent)
 		var scenario = current_scene
+		if scenario != null and scenario.has_method("audit_table") and scenario.is_node_ready():
+			var crossing := _crossing_cards(scenario)
+			if crossing != "":
+				problems.append("after %d decisions: %s" % [decisions, crossing])
+				break
 		if scenario == null or not scenario.has_method("audit_table") or not scenario.is_settled():
 			idle_frames = 0
 			continue
@@ -128,6 +134,36 @@ func _initialize() -> void:
 		if desyncs > 0:
 			problems.append("desync")
 	quit(1 if not problems.is_empty() or not logger.errors.is_empty() else 0)
+
+# Two cards of the hand, on their way to it from the deck, or back to the deck, that cut
+# through each other in this frame: "" when none do. A dragged card goes where the mouse does
+func _crossing_cards(scenario) -> String:
+	var shown: Array = scenario.player.cards_container.get_children() + scenario.player.deck.get_children()
+	shown = shown.filter(func(node): return "card_id" in node and node.visible)
+	for i in shown.size():
+		for j in range(i + 1, shown.size()):
+			if _cross(shown[i].global_transform, shown[j].global_transform):
+				return "%s and %s cut through each other" % [shown[i].data.name, shown[j].data.name]
+	return ""
+
+# Separating axes between two boxes the size of a card, a little thinner than the mesh
+func _cross(a: Transform3D, b: Transform3D) -> bool:
+	const HALF := Vector3(2.5, 0.0095, 3.5)
+	var between := b.origin - a.origin
+	var axes: Array[Vector3] = []
+	for i in 3:
+		axes.append_array([a.basis[i], b.basis[i]])
+		for j in 3:
+			axes.append(a.basis[i].cross(b.basis[j]))
+	for axis in axes:
+		if axis.length() < 0.001:
+			continue
+		var reach := 0.0
+		for i in 3:
+			reach += (absf(axis.dot(a.basis[i])) + absf(axis.dot(b.basis[i]))) * HALF[i]
+		if absf(axis.dot(between)) >= reach:
+			return false
+	return true
 
 # Seats two over ENet on localhost: this machine (the autoload Net) as `role`, the
 # other one under its own node with its own MultiplayerAPI. Returns the other session

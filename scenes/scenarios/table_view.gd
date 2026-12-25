@@ -20,6 +20,8 @@ const DAMAGE_COLOR := Color(1.0, 0.3, 0.22)
 const HEAL_COLOR := Color(0.5, 0.95, 0.45)
 const BLOCKED_COLOR := Color(0.85, 0.88, 0.92)
 const SHORT_PAUSE := 0.3
+# Between one card and the next going from the hand back to the deck, so they never cross
+const RETURN_GAP := 0.12
 # How long a revealed treachery or a played event stays held up before it goes to the discard pile
 const RESOLVE_HOLD := 1.5
 const RESOLVE_SCALE := 1.6
@@ -234,7 +236,10 @@ func place(card: Card, zone: GameState.Zone, controller: int, attached_to: int, 
 	match at[0]:
 		Spot.DECK:
 			cards.erase(card.card_id)
-			if node != null:
+			if node != null and card.zone == Card.Zone.HAND:
+				node.put_from_hand(card, player.camera.global_position)
+				return RETURN_GAP
+			elif node != null:
 				node.put(card)
 			else:
 				# Another player's deck has no pile on the table
@@ -348,6 +353,10 @@ func _show_event(event: Dictionary) -> float:
 			return _move_card_node(_card_node(event, from_deck), event)
 		&"zone_shuffled":
 			var deck := _deck_for(event["zone"], event["owner"])
+			if deck != null and deck.is_receiving():
+				# The cards of a mulligan land before the pile is shuffled
+				_events.push_front(event)
+				return RETURN_GAP
 			if deck != null:
 				deck.shuffle()
 				return SHORT_PAUSE

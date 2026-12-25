@@ -177,7 +177,7 @@ Fim de jogo: vitória no último estágio (ou pelo texto de Don't Leave the Path
 
 - Scripts com `class_name` quando são tipo reutilizável; `extends Node` puro nos autoloads
 - `@onready` + `%UniqueName` para nós de UI
-- Movimento de carta sempre por `Card.move_to(posição, rotação, duração)` (~0.2s em interação, ~0.3-0.5s em compra/reposição), nunca por um `create_tween()` solto. A mão é a exceção: as cartas seguem o lugar delas com uma mola (`Card.follow`), porque cada carta que entra ou sai muda o lugar de todas, e um tween reiniciado a cada mudança faria a carta parar e recomeçar. Movimento curto desacelera no fim; longo (mais de `FLIGHT_DISTANCE`) voa em arco, crescendo um pouco no meio do caminho e pousando, com pelo menos `FLIGHT_DURATION`. A ampliação de leitura cresce a partir da carta e encolhe ao sair; a carta arrastada inclina no sentido do movimento e, se a jogada vale, voa de onde foi solta: `move_to` cancela o movimento anterior da carta. Um tween antigo que sobrevive à troca de pai arrasta a carta pra posição da zona velha, relativa ao pai novo (foi assim que as cartas do mulligan apareceram em pé atrás do deck)
+- Movimento de carta sempre por `Card.move_to(posição, rotação, duração)` (~0.2s em interação, ~0.3-0.5s em compra/reposição), nunca por um `create_tween()` solto. A mão é a exceção: as cartas seguem o lugar delas com uma mola (`Card.follow`), porque cada carta que entra ou sai muda o lugar de todas, e um tween reiniciado a cada mudança faria a carta parar e recomeçar. A compra e a volta pro deck no mulligan têm voos próprios (`Card.fly_to_hand`, `fly_to_deck`), em que altura, giro e percurso têm ritmos separados: a carta sobe acima da mão antes de virar e pousa por cima da comprada antes dela, e as do mulligan saem uma a uma, pra nenhuma atravessar outra (a auditoria da mesa confere a cada frame). Movimento curto desacelera no fim; longo (mais de `FLIGHT_DISTANCE`) voa em arco, crescendo um pouco no meio do caminho e pousando, com pelo menos `FLIGHT_DURATION`. A ampliação de leitura cresce a partir da carta e encolhe ao sair; a carta arrastada inclina no sentido do movimento e, se a jogada vale, voa de onde foi solta: `move_to` cancela o movimento anterior da carta. Um tween antigo que sobrevive à troca de pai arrasta a carta pra posição da zona velha, relativa ao pai novo (foi assim que as cartas do mulligan apareceram em pé atrás do deck)
 - Grafia **"exhaust"**, como no jogo
 - Mensagens de commit em português, curtas e no presente ("Resolvendo questing", "Física melhor das chips")
 
@@ -236,7 +236,7 @@ godot --headless --path . --fixed-fps 30 -s tools/table_audit.gd -- 200 0.3 play
 godot --headless --path . --fixed-fps 30 -s tools/table_audit.gd -- 200 0.3 net=client    # a mesa é de um cliente em rede (ou net=host)
 ```
 
-Joga na cena de verdade, headless, com o bot respondendo por `scenario.answer`, e desfaz, volta a fase e refaz no meio. Depois de cada lote de eventos confere a mesa contra o estado (`scenario.audit_table()`) e sai com 1 se divergir ou se a engine der erro. Rode depois de mexer em como a mesa mostra algo.
+Joga na cena de verdade, headless, com o bot respondendo por `scenario.answer`, e desfaz, volta a fase e refaz no meio. A cada frame confere que as cartas compradas ou devolvidas ao deck não se atravessam. Depois de cada lote de eventos confere a mesa contra o estado (`scenario.audit_table()`) e sai com 1 se divergir ou se a engine der erro. Rode depois de mexer em como a mesa mostra algo.
 
 ## Builds
 

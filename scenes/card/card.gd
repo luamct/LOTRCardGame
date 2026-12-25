@@ -409,6 +409,59 @@ func move_to(target_position: Vector3, target_rotation: Vector3, duration: float
 	, 0.0, 1.0, maxf(duration, FLIGHT_DURATION)).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	return _motion
 
+# Between the hand and the deck the card also turns over, and other cards are close by:
+# the ones drawn just before it, the hand under its path, the pile. Its position, height
+# and turn each keep their own pace, so that it never cuts through any of them: a drawn
+# card is lifted over the hand first, turns over in the clear, and only then comes down
+# on the last one drawn. `eye` is the camera, in the same space as the card: the path is
+# straight on the screen, however fast the card rises toward it
+func fly_to_hand(target_position: Vector3, eye: Vector3, duration: float) -> Tween:
+	return _fly(func(t: float, from: Transform3D, from_rotation: Vector3):
+		var lift := sin(PI * t)
+		var height := lerpf(from.origin.y, target_position.y, smoothstep(0.0, DRAW_RISE_END, t)) + DRAW_ARC * lift
+		position = _on_screen_path(from.origin, target_position, eye, _ease_in_out(t), height)
+		rotation_degrees = from_rotation.lerp(Vector3.ZERO, smoothstep(DRAW_TURN.x, DRAW_TURN.y, t))
+		scale = Vector3.ONE * lerpf(from.basis.get_scale().x, 1.0, t) * (1.0 + FLIGHT_GROWTH * lift)
+	, duration)
+
+# The way back, for a mulligan: the card slides out from under its neighbours, turns over
+# and lands. `target` is a Callable because the pile grows while the card flies
+func fly_to_deck(target: Callable, target_rotation: Vector3, eye: Vector3, duration: float) -> Tween:
+	return _fly(func(t: float, from: Transform3D, from_rotation: Vector3):
+		var landing: Vector3 = target.call()
+		var along := _ease_in_out(t)
+		position = _on_screen_path(from.origin, landing, eye, along, lerpf(from.origin.y, landing.y, along))
+		rotation_degrees = from_rotation.lerp(target_rotation, smoothstep(RETURN_TURN.x, RETURN_TURN.y, t))
+		scale = Vector3.ONE * lerpf(from.basis.get_scale().x, 1.0, t)
+	, duration)
+
+func _fly(pose: Callable, duration: float) -> Tween:
+	stop_motion()
+	var from := transform
+	var from_rotation := rotation_degrees
+	_motion = create_tween().set_parallel(true)
+	_motion.tween_method(pose.bind(from, from_rotation), 0.0, 1.0, 0.0 if instant_moves else duration)
+	return _motion
+
+static func _ease_in_out(t: float) -> float:
+	return 4.0 * t * t * t if t < 0.5 else 1.0 - pow(2.0 - 2.0 * t, 3.0) * 0.5
+
+# The point `along` the straight line between two points as the eye sees them, at `height`
+static func _on_screen_path(from: Vector3, to: Vector3, eye: Vector3, along: float, height: float) -> Vector3:
+	var start := (from - eye) / (eye.y - from.y)
+	var end := (to - eye) / (eye.y - to.y)
+	var point := eye + start.lerp(end, along) * (eye.y - height)
+	point.y = height
+	return point
+
+# Parts of the flight, 0 to 1: when a drawn card is above the hand, and when each one
+# turns over. The arc is taller than half a card's width, which is how far the edge of a
+# card standing on its side hangs down
+const DRAW_RISE_END := 0.35
+const DRAW_ARC := 2.8
+const DRAW_TURN := Vector2(0.26, 0.68)
+const RETURN_TURN := Vector2(0.25, 0.65)
+
 const FLIGHT_DISTANCE := 4.0
 const FLIGHT_DURATION := 0.42
 # Height of the arc per unit flown, and its cap

@@ -26,10 +26,17 @@ extends Node3D
 @export var cards_rotation_curve: Curve
 
 const DRAW_DURATION := 0.5
+# Where a drawn card is shown before it joins the hand, for how long, and how far above
+# the hand it lies
+const DRAW_SPOT := Vector3(7.5, 0, -8)
+const DRAW_HOLD := 0.2
+const DRAW_CLEARANCE := 0.3
 # Collision layer of the cards' Area3D (the scene default)
 const CARDS_LAYER := 1
 
 var hand_cards: Array[Card]
+# Drawn, on their way to the hand. Each lies above the ones before it
+var _arriving: Array[Card] = []
 const HAND_LAYER := 0.03
 # The hand card under the mouse, picked by column so overlapping corners never compete
 var _focused: Card
@@ -59,11 +66,14 @@ func add_to_hand(card: Card) -> float:
 		card.global_position = deck.global_position
 	card.zone = Card.Zone.HAND
 
-	card.move_to(Vector3(7.5, 0, -8), Vector3.ZERO, DRAW_DURATION).tween_callback(func():
+	var layer := (hand_cards.size() + _arriving.size()) * HAND_LAYER + DRAW_CLEARANCE
+	_arriving.append(card)
+	card.fly_to_hand(DRAW_SPOT + Vector3.UP * layer, camera.position, DRAW_DURATION).tween_callback(func():
+		_arriving.erase(card)
 		if card.zone == Card.Zone.HAND and card not in hand_cards:
 			hand_cards.append(card)
 			adjust_cards_in_hand()
-	).set_delay(DRAW_DURATION + 0.2)
+	).set_delay(DRAW_DURATION + DRAW_HOLD)
 	return 0.2
 
 # Straight into the hand, with no flight from the deck: the table is being rebuilt, or
@@ -79,6 +89,7 @@ func add_to_hand_now(card: Card, keep_place: bool = false):
 
 func remove_from_hand(card: Card):
 	hand_cards.erase(card)
+	_arriving.erase(card)
 	if card == _focused:
 		_focused = null
 	card.drop_hand_focus()

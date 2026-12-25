@@ -13,6 +13,7 @@ const CORNER_SEGMENTS := 6
 const SIDE_TILE_WIDTH := 4.0
 const SIDE_TILE_CARDS := 32
 const RETURN_DURATION := 0.3
+const RETURN_FROM_HAND_DURATION := 0.5
 
 @export var back_texture: Texture2D
 @export var side_texture: Texture2D
@@ -67,6 +68,17 @@ func put(card: Card):
 	set_count(count + 1)
 	_land(card)
 
+# From the hand, seen by the camera at `eye` (in world space)
+func put_from_hand(card: Card, eye: Vector3):
+	set_count(count + 1)
+	_lay_off(card)
+	card.fly_to_deck(_top, Vector3(0, card.rotation_at_rest, 180), to_local(eye), RETURN_FROM_HAND_DURATION) \
+		.finished.connect(card.queue_free)
+
+# Whether a card from the hand is still flying to the pile
+func is_receiving() -> bool:
+	return get_children().any(func(node: Node): return node is Card and node.is_moving())
+
 # A look at the top card (Henamarth Riversong): a node for it comes off the pile and
 # goes back onto it, while the card itself never leaves the deck, so the count stays
 func show_top(card: Card):
@@ -79,6 +91,14 @@ func hide_top(card: Card):
 	_land(card)
 
 func _land(card: Card):
+	_lay_off(card)
+	card.move_to(_top(), Vector3(0, card.rotation_at_rest, 180), RETURN_DURATION).finished.connect(card.queue_free)
+
+# Where a card lies as the top one, just over the pile's own top so it shows
+func _top() -> Vector3:
+	return Vector3(0, height() - CARD_THICKNESS * 0.5 + 0.002, 0)
+
+func _lay_off(card: Card):
 	if card.state == Card.State.HIGHLIGHT:
 		card.leave_highlight()
 	card.state = Card.State.REST
@@ -87,8 +107,6 @@ func _land(card: Card):
 		card.reparent(self, true)
 	else:
 		add_child(card)
-	var top := Vector3(0, height() - CARD_THICKNESS * 0.5 + 0.002, 0)
-	card.move_to(top, Vector3(0, card.rotation_at_rest, 180), RETURN_DURATION).finished.connect(card.queue_free)
 
 func shuffle():
 	var tween := create_tween()
