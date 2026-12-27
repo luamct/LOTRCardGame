@@ -87,7 +87,7 @@ func test_son_of_arnor_engages_an_enemy_from_the_staging_area() -> void:
 	var son := game.create("Son of Arnor")
 	_pay("Théodred", 3)
 	assert_eq(_play(son), "")
-	game.answer("Use Son of Arnor")
+	game.answer([spider.id])
 	assert_eq(spider.zone, GameState.Zone.ENGAGED)
 	assert_eq(spider.controller, 0)
 
@@ -208,7 +208,7 @@ func test_miner_of_the_iron_hills_discards_a_condition() -> void:
 	var miner := game.create("Miner of the Iron Hills")
 	_pay("Beravor", 2)
 	assert_eq(_play(miner), "")
-	game.answer("Use Miner of the Iron Hills")
+	game.answer([web.id])
 	assert_eq(web.zone, GameState.Zone.ENCOUNTER_DISCARD)
 
 func test_radagasts_cunning_removes_an_enemy_threat_for_the_quest() -> void:

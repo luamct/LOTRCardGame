@@ -11,15 +11,12 @@ const THREAT := "Reduce your threat by 5"
 func responds_to(_engine: GameEngine, card: CardState, trigger: StringName, context: Dictionary) -> bool:
 	return trigger == &"entered_play" and context["card"] == card
 
-func response_text(_engine: GameEngine, _card: CardState, _context: Dictionary) -> String:
-	return "Draw 3 cards, deal 4 damage to an enemy or reduce your threat by 5"
-
-func respond(engine: GameEngine, card: CardState, _context: Dictionary) -> void:
+func response_choice(engine: GameEngine, card: CardState, _context: Dictionary) -> Decision:
 	var options := [DRAW, THREAT]
 	if not engine.state.enemies_in_play().is_empty():
 		options.insert(1, DAMAGE)
 	var player := card.controller
-	engine.choose_option(player, &"gandalf", "Gandalf: choose 1", options, func(choice: String):
+	return engine.option_choice(player, &"gandalf", "Gandalf: choose 1", options, func(choice: String):
 		match choice:
 			DRAW:
 				engine.draw(player, 3)

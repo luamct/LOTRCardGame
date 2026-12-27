@@ -86,6 +86,7 @@ var _picker_selected: Array[int] = []
 var _picker_min := 0
 var _picker_max := 0
 var _picker_callback: Callable
+var _picker_none_text := ""
 var _action_style: StyleBoxFlat
 var _action_pulse: Tween
 
@@ -274,8 +275,9 @@ func hide_options():
 
 # Shows cards that are not on the table (hand, deck, discard...) as images to click.
 # `cards` holds {"id", "texture", "name"}; `callback` gets the selected ids.
-func show_picker(prompt: String, cards: Array, min_count: int, max_count: int, callback: Callable, kind: StringName = &""):
+func show_picker(prompt: String, cards: Array, min_count: int, max_count: int, callback: Callable, kind: StringName = &"", none_text: String = "Choose none"):
 	_picker_selected.clear()
+	_picker_none_text = none_text
 	picker_panel.get_theme_stylebox("panel").border_color = accent_of(kind)
 	_picker_min = min_count
 	_picker_max = max_count
@@ -319,7 +321,7 @@ func _update_picker_confirm():
 	picker_confirm.visible = not (_picker_max == 1 and _picker_min == 1)
 	var count := _picker_selected.size()
 	picker_confirm.disabled = count < _picker_min or count > _picker_max
-	picker_confirm.text = "Confirm (%d)" % count if count > 0 else ("Confirm" if _picker_min > 0 else "Choose none")
+	picker_confirm.text = "Confirm (%d)" % count if count > 0 else ("Confirm" if _picker_min > 0 else _picker_none_text)
 
 func _on_picker_confirm():
 	hide_picker()

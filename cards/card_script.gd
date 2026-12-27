@@ -54,13 +54,21 @@ func responds_to(_engine: GameEngine, _card: CardState, _trigger: StringName, _c
 func respond(_engine: GameEngine, _card: CardState, _context: Dictionary) -> void:
 	pass
 
+# For a response that asks the player to choose something, instead of `respond`: the choice,
+# from engine.card_choice() or engine.option_choice(), whose callback is the effect. The
+# engine asks it once, with "Don't use" among the answers, so using the response and
+# choosing are a single question. Null when there is nothing to choose
+func response_choice(_engine: GameEngine, _card: CardState, _context: Dictionary) -> Decision:
+	return null
+
 # What the response does, for the question put to the player, without the final "?"
 # ("Spend 1 resource to ready him"). Empty asks a plain "Respond?"
 func response_text(_engine: GameEngine, _card: CardState, _context: Dictionary) -> String:
 	return ""
 
-# The response costs nothing, asks nothing and is never worth declining: the table
-# accepts it by itself, except under full control (Decision.automatic)
+# The response costs nothing and is not worth declining: the table accepts it by itself,
+# except under full control (Decision.automatic) or when response_choice leaves more than
+# one thing to choose
 func only_helps(_engine: GameEngine, _card: CardState, _context: Dictionary) -> bool:
 	return false
 

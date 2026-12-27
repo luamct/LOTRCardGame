@@ -21,6 +21,10 @@ extends RefCounted
 # when set, gives the options again, and the engine calls it after every answer
 # (`version` counts the changes, for the UI to show them).
 
+# The option of a CHOOSE_OPTION that turns down a response asked together with its choice
+# (CardScript.response_choice); a SELECT_CARDS is turned down by choosing no card
+const DECLINE := "Don't use"
+
 enum Type { ACTION_WINDOW, SELECT_CARDS, CHOOSE_PLAYER, CHOOSE_OPTION }
 
 var type: Type
@@ -90,6 +94,10 @@ func normalize(answer: Variant) -> Variant:
 			return answer
 
 	return null
+
+# Whether choosing no card turns down the response the choice belongs to
+func declines_response() -> bool:
+	return type == Type.SELECT_CARDS and context.has("responders")
 
 func _same_action(option: Dictionary, answer: Dictionary) -> bool:
 	for key in option:

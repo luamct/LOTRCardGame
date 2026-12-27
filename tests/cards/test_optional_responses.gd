@@ -43,6 +43,11 @@ func _commit(cards: Array) -> void:
 func _is_offered(card_name: String) -> bool:
 	return game.pending_kind() == &"response" and "Use %s" % card_name in game.engine.pending.options
 
+# The question is the choice the card asks for, with a way to decline in it
+func _asks_choice(card: CardState) -> bool:
+	return game.engine.pending != null and game.engine.pending.context.get("responders", []) == [card.id] \
+		and game.pending_kind() != &"response"
+
 func _horn(host: CardState) -> CardState:
 	var horn := game.create("Horn of Gondor", GameState.Zone.HAND, host.controller)
 	game.engine.attach(horn, host, host.controller)
@@ -55,31 +60,34 @@ func _kill_an_ally() -> void:
 
 func test_gandalf_may_do_nothing() -> void:
 	var threat := game.state.players[0].threat
-	_enter("Gandalf")
-	assert_true(_is_offered("Gandalf"))
-	game.answer("Pass")
-	assert_ne(game.pending_kind(), &"gandalf")
+	assert_true(_asks_choice(_enter("Gandalf")))
+	assert_eq(game.engine.pending.options, [Decision.DECLINE, "Draw 3 cards", "Reduce your threat by 5"])
+	game.answer(Decision.DECLINE)
+	assert_ne(game.pending_kind(), &"gandalf", "asked once")
 	assert_eq(game.state.players[0].threat, threat)
 	assert_eq(game.state.zone(GameState.Zone.HAND, 0).size(), 0)
 
 func test_snowbourn_scout_places_progress_or_not() -> void:
 	var road := game.put_encounter("Old Forest Road", GameState.Zone.STAGING_AREA)
-	_enter("Snowbourn Scout")
-	assert_eq(game.engine.pending.prompt, "Snowbourn Scout entered play. Place 1 progress on a location?")
-	game.answer("Use Snowbourn Scout")
+	var bridge := game.put_encounter("Necromancer's Pass", GameState.Zone.STAGING_AREA)
+	assert_true(_asks_choice(_enter("Snowbourn Scout")))
+	assert_eq(game.engine.pending.options, [road.id, bridge.id])
+	assert_eq(game.answer([road.id]), "")
+	assert_eq(bridge.progress, 0)
 	assert_eq(road.progress, 1)
 
 func test_snowbourn_scout_may_decline() -> void:
 	var road := game.put_encounter("Old Forest Road", GameState.Zone.STAGING_AREA)
-	_enter("Snowbourn Scout")
-	assert_eq(game.answer("Pass"), "")
+	assert_true(_asks_choice(_enter("Snowbourn Scout")), "even with a single location")
+	assert_eq(game.engine.pending.automatic, null)
+	assert_eq(game.answer([]), "")
 	assert_eq(road.progress, 0)
 
 func test_son_of_arnor_may_leave_the_enemy_alone() -> void:
 	var spider := game.put_encounter("Forest Spider", GameState.Zone.STAGING_AREA)
-	_enter("Son of Arnor")
-	assert_true(_is_offered("Son of Arnor"))
-	game.answer("Pass")
+	assert_true(_asks_choice(_enter("Son of Arnor")))
+	assert_eq(game.engine.pending.automatic, null, "an enemy is not always welcome")
+	game.answer([])
 	assert_eq(spider.zone, GameState.Zone.STAGING_AREA)
 
 func test_longbeard_orc_slayer_may_decline() -> void:
@@ -92,9 +100,9 @@ func test_longbeard_orc_slayer_may_decline() -> void:
 func test_miner_of_the_iron_hills_may_keep_the_condition() -> void:
 	var favor := game.create("The Favor of the Lady")
 	game.engine.attach(favor, game.hero("Éowyn"), 0)
-	_enter("Miner of the Iron Hills")
-	assert_true(_is_offered("Miner of the Iron Hills"))
-	game.answer("Pass")
+	assert_true(_asks_choice(_enter("Miner of the Iron Hills")))
+	assert_eq(game.engine.pending.automatic, null, "the only Condition may be a good one")
+	game.answer([])
 	assert_eq(favor.zone, GameState.Zone.ATTACHED)
 
 func test_erebor_hammersmith_may_decline() -> void:
@@ -103,8 +111,9 @@ func test_erebor_hammersmith_may_decline() -> void:
 	game.engine.add_resources(game.hero("Beravor"), 2)
 	game.reopen_action_window()
 	assert_eq(game.answer({"type": "play", "card": smith.id}), "")
-	assert_true(_is_offered("Erebor Hammersmith"))
-	game.answer("Pass")
+	assert_true(_asks_choice(smith))
+	assert_eq(game.engine.pending.automatic, [plate.id], "a single attachment leaves nothing to choose")
+	game.answer([])
 	assert_eq(plate.zone, GameState.Zone.DISCARD)
 
 func test_aragorn_may_stay_exhausted() -> void:
@@ -122,8 +131,8 @@ func test_theodred_gives_a_resource_or_not() -> void:
 		var theodred := game.hero("Théodred")
 		var before := theodred.resources
 		_commit([theodred])
-		assert_true(_is_offered("Théodred"))
-		game.answer("Use Théodred" if accept else "Pass")
+		assert_true(_asks_choice(theodred))
+		game.answer([theodred.id] if accept else [])
 		assert_eq(theodred.resources, before + (1 if accept else 0))
 
 func test_northern_tracker_may_decline() -> void:
@@ -200,7 +209,7 @@ func test_sneak_attack_still_lets_an_ally_respond_to_entering_play() -> void:
 	game.reopen_action_window()
 	assert_eq(game.answer({"type": "play", "card": sneak.id}), "")
 	assert_eq(scout.zone, GameState.Zone.PLAY_AREA)
-	game.answer("Use Snowbourn Scout")
+	game.answer([road.id])
 	assert_eq(road.progress, 1)
 
 func test_an_explored_location_is_announced() -> void:
@@ -354,14 +363,16 @@ func test_only_the_cards_that_just_help_are_automatic() -> void:
 		if script != null and script.only_helps(null, null, {}):
 			automatic.append(definition.name)
 	automatic.sort()
-	assert_eq(automatic, ["Glóin", "Horn of Gondor", "Lórien Guide", "Northern Tracker"])
+	assert_eq(automatic, ["Blade of Gondolin", "Brok Ironfist", "Erebor Hammersmith", "Glóin",
+		"Gondorian Spearman", "Horn of Gondor", "Legolas", "Longbeard Orc Slayer", "Lórien Guide", "Northern Tracker", "Théodred"])
 
-# One response among them that the player may not want makes the whole question theirs
+# With another response the player may not want, the free one goes first and the question
+# left is only about the other
 class Doubtful extends CardScript:
 	func responds_to(_engine: GameEngine, _card: CardState, trigger: StringName, _context: Dictionary) -> bool:
 		return trigger == &"destroyed"
 
-func test_a_question_with_another_response_is_the_players() -> void:
+func test_the_free_response_goes_before_the_question() -> void:
 	CardScripts._cache["Doubtful Test Card"] = Doubtful.new()
 	var definition := CardData.new()
 	definition.name = "Doubtful Test Card"
@@ -370,12 +381,45 @@ func test_a_question_with_another_response_is_the_players() -> void:
 	game.engine.create_card(definition, 0, GameState.Zone.PLAY_AREA)
 	var question := _horn_question()
 	assert_eq(question.options.size(), 3)
-	assert_eq(question.automatic, null)
+	assert_eq(question.automatic, "Use Horn of Gondor")
+	game.engine.submit(0, question.automatic, true)
+	assert_eq(game.engine.pending.options, ["Pass", "Use Doubtful Test Card"])
+	assert_eq(game.engine.pending.automatic, null)
 
 func test_a_response_with_a_choice_is_the_players() -> void:
-	_commit([game.hero("Théodred")])
-	assert_true(_is_offered("Théodred"))
+	var theodred := game.hero("Théodred")
+	_commit([theodred, game.hero("Beravor")])
+	assert_true(_asks_choice(theodred))
 	assert_eq(game.engine.pending.automatic, null)
+
+func test_a_single_target_that_only_helps_is_taken_and_undo_skips_it() -> void:
+	var theodred := game.hero("Théodred")
+	var before := theodred.resources
+	_commit([theodred])
+	var question := game.engine.pending
+	assert_true(LocalController.takes_by_itself(question))
+	assert_eq(game.engine.submit(0, question.automatic, true), "")
+	assert_true(game.engine.history[-1].get("only_helps", false))
+	assert_eq(theodred.resources, before + 1)
+
+# Declining a card in the hand leaves it there, unpaid
+func test_strength_of_will_may_stay_in_the_hand() -> void:
+	var strength := game.create("Strength of Will")
+	game.advance_to_decision(&"commit")
+	var road := game.put_encounter("Old Forest Road", GameState.Zone.STAGING_AREA)
+	game.advance_to_decision(&"travel")
+	game.answer([road.id])
+	assert_true(game.advance_until(func(): return _asks_choice(strength)))
+	assert_true(game.engine.pending.declines_response())
+	game.answer([])
+	assert_eq(strength.zone, GameState.Zone.HAND)
+	assert_eq(road.progress, 0)
+	assert_false(_asks_choice(strength), "asked once")
+
+func test_a_choice_that_can_be_declined_says_so_on_the_button() -> void:
+	game.put_encounter("Old Forest Road", GameState.Zone.STAGING_AREA)
+	_enter("Snowbourn Scout")
+	assert_eq(LocalController._main_button_text(game.engine.pending), "DON'T USE")
 
 func test_undo_skips_a_response_the_table_took() -> void:
 	_horn(game.hero("Beravor"))
@@ -400,22 +444,25 @@ func _bot_answer() -> Variant:
 func test_the_bot_takes_an_enemy_with_son_of_arnor_only_when_it_can_face_it() -> void:
 	game.put_encounter("Forest Spider", GameState.Zone.STAGING_AREA)
 	_enter("Son of Arnor")
-	assert_eq(_bot_answer(), "Use Son of Arnor")
+	assert_eq(_bot_answer().size(), 1)
 	game.put_encounter("King Spider", GameState.Zone.ENGAGED, 0)
-	assert_eq(_bot_answer(), "Pass", "already busy with an enemy")
+	assert_eq(_bot_answer(), [], "already busy with an enemy")
 	before_each()
 	game.put_encounter("Forest Spider", GameState.Zone.STAGING_AREA)
 	_enter("Son of Arnor")
 	for card in game.state.characters(0):
 		game.engine.exhaust(card)
-	assert_eq(_bot_answer(), "Pass", "no one ready to defend")
+	assert_eq(_bot_answer(), [], "no one ready to defend")
 
 func test_the_bot_keeps_its_own_conditions() -> void:
 	game.engine.attach(game.create("The Favor of the Lady"), game.hero("Éowyn"), 0)
 	_enter("Miner of the Iron Hills")
-	assert_eq(_bot_answer(), "Pass")
+	assert_eq(_bot_answer(), [])
+	game = GameFixture.solo()
+	game.advance_to_phase(GameState.Phase.PLANNING)
+	_empty_table()
+	game.engine.attach(game.create("The Favor of the Lady"), game.hero("Éowyn"), 0)
 	var web := game.put_encounter("Caught in a Web", GameState.Zone.SET_ASIDE)
 	game.engine.attach(web, game.hero("Beravor"))
-	assert_eq(_bot_answer(), "Use Miner of the Iron Hills")
-	game.answer("Use Miner of the Iron Hills")
+	_enter("Miner of the Iron Hills")
 	assert_eq(_bot_answer(), [web.id])

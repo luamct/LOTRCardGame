@@ -6,11 +6,11 @@ extends CardScript
 func responds_to(engine: GameEngine, card: CardState, trigger: StringName, context: Dictionary) -> bool:
 	return trigger == &"committed" and context["card"] == card and not _heroes(engine).is_empty()
 
-func response_text(_engine: GameEngine, _card: CardState, _context: Dictionary) -> String:
-	return "Add 1 resource to a committed hero"
+func only_helps(_engine: GameEngine, _card: CardState, _context: Dictionary) -> bool:
+	return true
 
-func respond(engine: GameEngine, card: CardState, _context: Dictionary) -> void:
-	engine.select_cards(card.controller, &"theodred", "Théodred: choose a committed hero to get 1 resource", _heroes(engine), 1, 1, func(chosen: Array):
+func response_choice(engine: GameEngine, card: CardState, _context: Dictionary) -> Decision:
+	return engine.card_choice(card.controller, &"theodred", "Théodred: choose a committed hero to get 1 resource", _heroes(engine), func(chosen: Array):
 		engine.add_resources(chosen[0], 1))
 
 static func _heroes(engine: GameEngine) -> Array[CardState]:

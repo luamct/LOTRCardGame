@@ -343,17 +343,30 @@ func select_cards(player: int, kind: StringName, prompt: String, cards: Array, m
 		var chosen: Array = [] if max_count == 0 else cards.duplicate()
 		later(callback.bind(chosen))
 		return
-	var ids: Array = cards.map(func(card: CardState): return card.id)
-	var decision := Decision.new(Decision.Type.SELECT_CARDS, player, prompt, ids, func(answer: Array):
-		callback.call(answer.map(func(card_id: int): return state.card(card_id))))
+	var decision := card_choice(player, kind, prompt, cards, callback)
 	decision.min_count = min_count
 	decision.max_count = max_count
-	decision.kind = kind
 	decision.context = context
 	if source.is_valid():
 		decision.refresh = func() -> Array:
 			return source.call().map(func(card: CardState): return card.id)
 	ask(decision)
+
+# A choice of one of `cards`, built but not asked: for CardScript.response_choice
+func card_choice(player: int, kind: StringName, prompt: String, cards: Array, callback: Callable) -> Decision:
+	var ids: Array = cards.map(func(card: CardState): return card.id)
+	var decision := Decision.new(Decision.Type.SELECT_CARDS, player, prompt, ids, func(answer: Array):
+		callback.call(answer.map(func(card_id: int): return state.card(card_id))))
+	decision.min_count = 1
+	decision.max_count = 1
+	decision.kind = kind
+	return decision
+
+# The same for a choice of one of the strings in `options`
+func option_choice(player: int, kind: StringName, prompt: String, options: Array, callback: Callable) -> Decision:
+	var decision := Decision.new(Decision.Type.CHOOSE_OPTION, player, prompt, options, callback)
+	decision.kind = kind
+	return decision
 
 # Asks `player` to pick one of the strings in `options`; skipped when there is only one.
 # `automatic`, when given, is the option a table may take by itself (Decision.automatic)
@@ -361,8 +374,7 @@ func choose_option(player: int, kind: StringName, prompt: String, options: Array
 	if options.size() == 1:
 		later(callback.bind(options[0]))
 		return
-	var decision := Decision.new(Decision.Type.CHOOSE_OPTION, player, prompt, options, callback)
-	decision.kind = kind
+	var decision := option_choice(player, kind, prompt, options, callback)
 	decision.context = context
 	decision.automatic = automatic
 	ask(decision)
@@ -1179,7 +1191,8 @@ func _validate_payment(player: int, card: CardState, payment: Dictionary) -> Str
 # One turn of a response window: `player` may take one response or pass, and the next
 # player follows. `passes` counts the players who passed in a row, those with nothing to
 # respond with included; the window closes when that is everyone, or when the trigger is
-# cancelled
+# cancelled. When a single card can respond and its text asks for a choice, the choice is
+# the question, with a way to decline in it
 func _offer_response(player: int, passes: int, trigger_name: StringName, context: Dictionary) -> void:
 	var order := state.turn_order()
 	if context.get("cancelled", false) or passes >= order.size():
@@ -1193,20 +1206,65 @@ func _offer_response(player: int, passes: int, trigger_name: StringName, context
 	if responders.is_empty():
 		later(_offer_response.bind(next, passes + 1, trigger_name, context))
 		return
-	var on_choice := func(choice: String):
-		if choice == "Pass":
-			later(_offer_response.bind(next, passes + 1, trigger_name, context))
-			return
-		_respond_with(player, responders[choice], trigger_name, context)
-		later(_offer_response.bind(next, 0, trigger_name, context))
+	# `effect` is empty when the player passes
+	var respond := func(card: CardState, effect: Callable):
+		if effect.is_valid():
+			_respond_with(player, card, trigger_name, context, effect)
+		later(_offer_response.bind(next, 0 if effect.is_valid() else passes + 1, trigger_name, context))
 	var cards: Array = responders.values()
 	var shown := {"trigger": trigger_name, "responders": cards.map(func(card: CardState): return card.id)}
 	var subject := _trigger_subject(context)
 	if subject != null:
 		shown["card"] = subject.id
-	var only_helps := cards.all(func(card: CardState): return script_of(card).only_helps(self, card, context))
+	if cards.size() == 1:
+		var choice := script_of(cards[0]).response_choice(self, cards[0], context)
+		if choice != null:
+			_offer_choice(cards[0], choice, _is_free(cards[0], context), shown, respond)
+			return
+	# The free ones go first, so what is left to ask is only about the others
+	var free: Array = responders.keys().filter(func(label: String): return _is_free(responders[label], context))
+	var on_choice := func(label: String):
+		if label == "Pass":
+			respond.call(null, Callable())
+			return
+		var card: CardState = responders[label]
+		var choice := script_of(card).response_choice(self, card, context)
+		respond.call(card, _ask_choice.bind(choice) if choice != null else script_of(card).respond.bind(self, card, context))
 	choose_option(player, &"response", _response_prompt(trigger_name, context, cards), ["Pass"] + responders.keys(),
-		on_choice, shown, responders.keys()[0] if only_helps else null)
+		on_choice, shown, null if free.is_empty() else free[0])
+
+# Whether the table may take the response by itself: it only helps, and there is nothing
+# to choose
+func _is_free(card: CardState, context: Dictionary) -> bool:
+	var script := script_of(card)
+	if not script.only_helps(self, card, context):
+		return false
+	var choice := script.response_choice(self, card, context)
+	return choice == null or choice.options.size() == 1
+
+# Asks the choice of a response, where declining the response is one more answer
+func _offer_choice(card: CardState, choice: Decision, free: bool, shown: Dictionary, respond: Callable) -> void:
+	var effect := choice.on_answer
+	var by_cards := choice.type == Decision.Type.SELECT_CARDS
+	if free:
+		choice.automatic = [choice.options[0]] if by_cards else choice.options[0]
+	if by_cards:
+		choice.min_count = 0
+	else:
+		choice.options = [Decision.DECLINE] + choice.options
+	choice.context.merge(shown)
+	choice.on_answer = func(answer: Variant):
+		var declined: bool = answer.is_empty() if by_cards else answer == Decision.DECLINE
+		respond.call(card, Callable() if declined else effect.bind(answer))
+	ask(choice)
+
+# The choice of a response the player already agreed to use
+func _ask_choice(choice: Decision) -> void:
+	if choice.options.size() > 1:
+		ask(choice)
+		return
+	var only: Variant = choice.options[0]
+	later(choice.on_answer.bind([only] if choice.type == Decision.Type.SELECT_CARDS else only))
 
 func _seat_after(player: int) -> int:
 	return (player + 1) % state.players.size()
@@ -1235,21 +1293,21 @@ func _responders(player: int, trigger_name: StringName, context: Dictionary) -> 
 		by_label[label] = card
 	return by_label
 
-func _respond_with(player: int, card: CardState, trigger_name: StringName, context: Dictionary) -> void:
+# Pays for the response and runs its `effect`
+func _respond_with(player: int, card: CardState, trigger_name: StringName, context: Dictionary, effect: Callable) -> void:
 	var used: Array = context.get("_responded", [])
 	used.append(card.id)
 	context["_responded"] = used
-	var script := script_of(card)
 	if card.zone != GameState.Zone.HAND:
 		emit(&"card_activated", {"card": card.id, "action": String(trigger_name)})
-		script.respond(self, card, context)
-	elif script.enters_play_as_response():
-		script.respond(self, card, context)
+		effect.call()
+	elif script_of(card).enters_play_as_response():
+		effect.call()
 	else:
 		_pay_for(player, card, {})
 		_set_aside_while_resolving(card, player)
 		emit(&"card_played", {"card": card.id, "player": player})
-		script.respond(self, card, context)
+		effect.call()
 		later(_finish_event.bind(card))
 
 # What happened, and what the response would do when only one card can respond and its

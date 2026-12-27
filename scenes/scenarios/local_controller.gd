@@ -64,6 +64,10 @@ func show_decision(decision: Decision):
 	# picked so far stay picked if they still can be
 	var kept: Array = _selected.filter(func(card_id: int): return card_id in decision.options) if decision == _decision else []
 	clear_prompt()
+	# A response that only helps needs no click
+	if takes_by_itself(decision):
+		answer(decision.automatic, true)
+		return
 	match decision.type:
 		Decision.Type.ACTION_WINDOW:
 			# Nothing to do but pass, or a moment the player lets pass: answer right away
@@ -86,10 +90,6 @@ func show_decision(decision: Decision):
 				_decision = decision
 				_show_picker(decision)
 		Decision.Type.CHOOSE_OPTION:
-			# A response that only helps needs no click
-			if takes_by_itself(decision):
-				answer(decision.automatic, true)
-				return
 			_decision = decision
 			ui.show_options(decision.prompt, decision.options, func(option: String): answer(option), decision.kind)
 		Decision.Type.CHOOSE_PLAYER:
@@ -441,8 +441,11 @@ func _describe(payment: Dictionary) -> String:
 		parts.append("%d from %s" % [payment[hero_id], engine.state.card(hero_id).definition.name])
 	return ", ".join(parts)
 
-# A choice of one card has nothing to confirm: only NONE, when choosing none is allowed
+# A choice of one card has nothing to confirm: only NONE, when choosing none is allowed,
+# or DON'T USE when that turns down a response
 static func _main_button_text(decision: Decision) -> String:
+	if decision.declines_response():
+		return Decision.DECLINE.to_upper()
 	if decision.max_count == 1:
 		return "NONE" if decision.min_count == 0 else ""
 	return "CONFIRM" if decision.min_count > 0 else "NONE"
@@ -481,4 +484,5 @@ func _show_picker(decision: Decision):
 	for card_id: int in decision.options:
 		var definition := engine.state.card(card_id).definition
 		entries.append({"id": card_id, "texture": Card.get_card_art_texture(definition), "name": definition.name})
-	ui.show_picker(decision.prompt, entries, decision.min_count, decision.max_count, func(selected: Array): answer(selected), decision.kind)
+	ui.show_picker(decision.prompt, entries, decision.min_count, decision.max_count, func(selected: Array): answer(selected), decision.kind,
+		Decision.DECLINE if decision.declines_response() else "Choose none")

@@ -6,7 +6,6 @@ extends RefCounted
 # which explores situations a careful player would avoid.
 
 const MAX_ACTIONS_PER_WINDOW := 6
-const _SON_OF_ARNOR := preload("res://cards/scripts/son_of_arnor.gd")
 
 var engine: GameEngine
 var player: int
@@ -120,9 +119,12 @@ func _select(decision: Decision) -> Array:
 		&"optional_engage":
 			chosen = []
 		&"engage":
-			chosen = _best(cards, func(c: CardState): return -engine.stat(c, &"attack") + (100 if _can_face(c) else 0))
+			chosen = _best(cards.filter(_can_face), func(c: CardState): return -engine.stat(c, &"attack"))
 		&"discard_condition":
-			chosen = _best(cards, func(c: CardState): return 1 if c.owner < 0 else 0)
+			# The players' own Conditions help them: only the encounter deck's are worth it
+			chosen = _best(cards.filter(func(c: CardState): return c.owner < 0), _value)
+		&"return_attachment":
+			chosen = _best(cards, func(c: CardState): return _value(c) + (100 if c.owner == player else 0))
 		&"engage_tie":
 			chosen = _best(cards, func(c: CardState): return -engine.stat(c, &"attack"))
 		&"defend":
@@ -282,28 +284,8 @@ func _option(decision: Decision) -> String:
 				return "Deal 4 damage to 1 enemy in play"
 			return "Draw 3 cards"
 		&"response":
-			return _response(decision)
+			return decision.options[1]  # after "Pass"
 	return decision.options[0]
-
-# The first response worth taking; the options after "Pass" follow the order of
-# "responders" (questions with no card behind them are always accepted)
-func _response(decision: Decision) -> String:
-	var responders: Array = decision.context.get("responders", [])
-	if responders.is_empty():
-		return decision.options[1]
-	for i in responders.size():
-		if _wants_response(state.card(responders[i])):
-			return decision.options[i + 1]
-	return "Pass"
-
-func _wants_response(card: CardState) -> bool:
-	match card.definition.name:
-		"Son of Arnor":
-			return _SON_OF_ARNOR.targets(engine, card).any(_can_face)
-		"Miner of the Iron Hills":
-			# The players' own Conditions help them: only the encounter deck's are worth it
-			return state.zone_cards(GameState.Zone.ATTACHED).any(func(c: CardState): return c.owner < 0)
-	return true
 
 # Whether taking on this enemy now is safe: nothing else is engaged, and someone ready
 # would survive defending against it

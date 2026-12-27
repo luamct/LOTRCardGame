@@ -7,11 +7,8 @@ extends CardScript
 func responds_to(engine: GameEngine, card: CardState, trigger: StringName, context: Dictionary) -> bool:
 	return trigger == &"entered_play" and context["card"] == card and not _conditions(engine).is_empty()
 
-func response_text(_engine: GameEngine, _card: CardState, _context: Dictionary) -> String:
-	return "Discard a Condition attachment"
-
-func respond(engine: GameEngine, card: CardState, _context: Dictionary) -> void:
-	engine.select_cards(card.controller, &"discard_condition", "Miner of the Iron Hills: discard a Condition", _conditions(engine), 1, 1, func(chosen: Array):
+func response_choice(engine: GameEngine, card: CardState, _context: Dictionary) -> Decision:
+	return engine.card_choice(card.controller, &"discard_condition", "Miner of the Iron Hills: discard a Condition", _conditions(engine), func(chosen: Array):
 		engine.discard(chosen[0]))
 
 static func _conditions(engine: GameEngine) -> Array[CardState]:

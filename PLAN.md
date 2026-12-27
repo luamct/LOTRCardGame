@@ -386,8 +386,9 @@ Como ficou (dezembro de 2026, "opcionais, sem paradas novas"):
 
 - **Resposta é sempre opcional.** As cartas com "Response:" que usavam ganchos (Gandalf, Snowbourn Scout, Son of Arnor, Longbeard Orc Slayer, Miner of the Iron Hills, Erebor Hammersmith, Aragorn, Théodred, Northern Tracker, Lórien Guide, Horn of Gondor) passaram pra `responds_to` / `respond`, com os gatilhos novos `entered_play`, `played`, `committed` e `explored`. Só é oferecida quando faz alguma coisa. Forest Gate também pode ser recusada
 - **Uma janela por gatilho.** Forçados primeiro; depois os jogadores, a partir do primeiro, uma resposta de cada vez, até todos passarem em seguida. Quem passou volta a poder responder se alguém responder depois. Cancelar o gatilho fecha a janela, e cada carta responde uma vez por gatilho
-- **Sem paradas novas.** Quem não tem o que responder não é perguntado, e a mesa aceita sozinha o que só ajuda e não pede escolha (`CardScript.only_helps`: Northern Tracker, Lórien Guide, Horn of Gondor, Glóin; e a compra do Forest Gate), menos no controle total. O desfazer pula essas respostas
-- **Custo:** um clique a mais em cartas como Snowbourn Scout, e saves de antes da mudança podem não abrir
+- **Sem paradas novas.** Quem não tem o que responder não é perguntado, e a mesa aceita sozinha o que não custa nada e só ajuda (`CardScript.only_helps`: Northern Tracker, Lórien Guide, Horn of Gondor, Glóin, Longbeard Orc Slayer, Gondorian Spearman, Legolas, Blade of Gondolin, Brok Ironfist; Théodred e Erebor Hammersmith quando só há um alvo; e a compra do Forest Gate), menos no controle total. O desfazer pula essas respostas
+- **Usar e escolher são uma pergunta só** (`CardScript.response_choice`): Gandalf, Snowbourn Scout, Son of Arnor, Miner of the Iron Hills, Théodred, Erebor Hammersmith e Strength of Will perguntam direto o efeito ou o alvo, com "Don't use" ao lado. Só o que custa algo e não tem escolha (Aragorn, Eleanor, Dark Knowledge, eventos da mão) ainda pergunta se quer usar. Havendo as duas coisas no mesmo gatilho, as de graça vão primeiro
+- **Custo:** saves de antes de cada mudança podem não abrir
 
 Vários personagens comprometidos juntos abrem uma janela cada um, na ordem em que foram escolhidos. As janelas de **ação** ficaram como estavam: "quem passou não ganha outra chance" foi escolhido em [Menos espera](#menos-espera).
 

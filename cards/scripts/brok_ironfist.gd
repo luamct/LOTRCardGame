@@ -11,5 +11,8 @@ func responds_to(engine: GameEngine, card: CardState, trigger: StringName, conte
 	return trigger == &"left_play" and card.zone == GameState.Zone.HAND and gone.is_type("Hero") \
 		and engine.has_trait(gone, "Dwarf") and gone.controller == card.controller
 
+func only_helps(_engine: GameEngine, _card: CardState, _context: Dictionary) -> bool:
+	return true
+
 func respond(engine: GameEngine, card: CardState, _context: Dictionary) -> void:
 	engine.put_into_play(card, card.controller)

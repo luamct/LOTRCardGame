@@ -8,8 +8,7 @@ func before_each() -> void:
 func _commit_all_heroes() -> void:
 	game.advance_to_decision(&"commit")
 	game.answer(game.state.heroes(0).map(func(c): return c.id))
-	if game.pending_kind() == &"response":
-		game.answer("Use Théodred")
+	if game.pending_kind() == &"theodred":
 		game.answer([game.hero("Beravor").id])
 
 func test_progress_fills_the_active_location_first() -> void:
