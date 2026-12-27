@@ -192,3 +192,11 @@ func test_the_focus_goes_to_the_main_action_of_the_step() -> void:
 	lobby._refresh()
 	assert_true(lobby._start_button.has_focus())
 	_close(lobby)
+
+func test_the_caret_blinks_and_is_taller_than_the_text() -> void:
+	var lobby := _open()
+	for field: LineEdit in [lobby._name_edit, lobby._code_edit, lobby._address_edit, lobby._port_edit]:
+		assert_true(field.caret_blink)
+		var font := field.get_theme_font("font")
+		assert_true(font.get_height(18) >= 18, "caret of %d" % font.get_height(18))
+	_close(lobby)

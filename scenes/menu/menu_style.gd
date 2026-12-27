@@ -118,7 +118,16 @@ static func line_edit(parent: Node, placeholder: String) -> LineEdit:
 	edit.placeholder_text = placeholder
 	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	edit.custom_minimum_size.y = FIELD_HEIGHT
-	edit.add_theme_font_override("font", edit.get_theme_font("font", "Button"))
+	# The caret is as tall as the font says it is, and this one says only its capitals:
+	# this room makes the caret taller than the text, with 4 px left above and below it
+	var font := FontVariation.new()
+	font.base_font = edit.get_theme_font("font", "Button")
+	font.spacing_top = 3
+	font.spacing_bottom = 7
+	edit.add_theme_font_override("font", font)
+	edit.add_theme_constant_override("caret_width", 2)
+	edit.caret_blink = true
+	edit.caret_blink_interval = 0.5
 	edit.add_theme_font_size_override("font_size", 18)
 	edit.add_theme_color_override("font_color", TEXT)
 	edit.add_theme_color_override("font_placeholder_color", Color(TEXT, 0.4))
