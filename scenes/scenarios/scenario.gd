@@ -83,11 +83,16 @@ func _ready():
 		elif arg == "load" or arg.begins_with("load="):
 			var path := arg.trim_prefix("load=") if arg.begins_with("load=") else SavedGame.LAST
 			var saved := SavedGame.read(path)
-			if not saved.is_empty():
+			if not saved.is_empty() and GameEngine.from_old_save(saved) == null:
+				push_warning("%s was saved by an older version of the rules" % path)
+				# The new game that starts instead writes over the last one
+				SavedGame.keep_last()
+			elif not saved.is_empty():
 				UndoHistory.resume_from(saved, "Saved game")
 				_restore(UndoHistory.take_resume())
 				return
-			push_warning("No saved game at %s" % path)
+			else:
+				push_warning("No saved game at %s" % path)
 	if seed == 0:
 		seed = randi()
 	print("Seed: %d" % seed)

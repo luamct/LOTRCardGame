@@ -59,3 +59,19 @@ func test_loading_something_else_says_so() -> void:
 	menu.load_save("user://no_such_file.save")
 	assert_eq(menu.status_label.text, "no_such_file.save is not a saved game")
 	_close(menu)
+
+# An answer the rules no longer allow, as in a save of an older version
+func test_a_save_that_no_longer_fits_the_rules_is_not_offered() -> void:
+	var game := GameFixture.solo()
+	game.advance_to_phase(GameState.Phase.QUEST)
+	var save := game.engine.to_save()
+	save["history"][-1]["answer"] = "Use a card that changed"
+	assert_null(GameEngine.from_old_save(save))
+	SavedGame.write(PATH, save)
+	var menu := _open_menu()
+	assert_true(menu.continue_button.disabled)
+	assert_eq(menu._details_label.text, "The last game was saved by an older version of the rules")
+	menu.load_save(PATH)
+	assert_true(menu.status_label.text.contains("older version"), menu.status_label.text)
+	assert_eq(SavedGame.read(PATH), save, "the file stays as it was")
+	_close(menu)

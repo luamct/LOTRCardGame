@@ -244,18 +244,30 @@ func to_save() -> Dictionary:
 # longer fit: the player has no decision of that kind open, or it no longer allows them
 static func from_save(data: Dictionary, tolerant: bool = false) -> GameEngine:
 	var engine := GameEngine.new()
-	engine.start(GameSetup.from_dict(data["setup"]))
+	var error := engine._replay(data, tolerant)
+	if error != "":
+		push_error("Replay diverged: " + error)
+	return engine
+
+# The game of a save that may come from an older version of the rules: null when its
+# answers don't all fit this one, since half a game is not the game that was saved
+static func from_old_save(data: Dictionary) -> GameEngine:
+	var engine := GameEngine.new()
+	return engine if engine._replay(data, false) == "" else null
+
+# Starts the saved game and answers it again. Returns why it stopped, or ""
+func _replay(data: Dictionary, tolerant: bool) -> String:
+	start(GameSetup.from_dict(data["setup"]))
 	for entry: Dictionary in data["history"]:
 		var player := int(entry["player"])
 		if tolerant:
-			var open := engine.pending_for(player)
+			var open := pending_for(player)
 			if open == null or (entry.has("kind") and String(open.kind) != String(entry["kind"])):
 				continue
-		var error := engine.submit(player, entry["answer"], entry.get("auto", false))
+		var error := submit(player, entry["answer"], entry.get("auto", false))
 		if error != "" and not tolerant:
-			push_error("Replay diverged: " + error)
-			break
-	return engine
+			return error
+	return ""
 
 # ---------------------------------------------------------------- Undo
 # Going back is playing the game again with fewer answers: the engine is

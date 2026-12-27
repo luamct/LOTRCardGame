@@ -56,6 +56,8 @@ func load_save(path: String) -> void:
 		status_label.text = "%s is not a saved game" % path.get_file()
 	elif SavedGame.player_count(save) > 1:
 		status_label.text = "%s is a game of %d players: only a solo game can be loaded" % [path.get_file(), SavedGame.player_count(save)]
+	elif GameEngine.from_old_save(save) == null:
+		status_label.text = "%s was saved by an older version of the rules and can't be opened" % path.get_file()
 	else:
 		_resume(save)
 
@@ -73,7 +75,10 @@ func _show_last_game() -> void:
 	if SavedGame.player_count(_last_save) > 1:
 		_details_label.text = "The last game was not a solo one"
 		return
-	var engine := GameEngine.from_save(_last_save)
+	var engine := GameEngine.from_old_save(_last_save)
+	if engine == null:
+		_details_label.text = "The last game was saved by an older version of the rules"
+		return
 	var state := engine.state
 	if state.game_over:
 		_details_label.text = "The last game ended in %s, round %d" % [
@@ -82,9 +87,6 @@ func _show_last_game() -> void:
 	continue_button.disabled = false
 	var phase: String = GameState.Phase.keys()[state.phase].capitalize()
 	_details_label.text = "Round %d, %s" % [state.round_number, phase] if state.round_number > 0 else phase
-	# The rules changed since it was saved, and the replay stops where they differ
-	if engine.history.size() < _last_save["history"].size():
-		_details_label.text += " (the rules changed since it was saved)"
 
 # ---------------------------------------------------------------- Building
 
