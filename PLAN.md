@@ -427,7 +427,7 @@ Vários personagens comprometidos juntos abrem uma janela cada um, na ordem em q
 - [ ] Tempo de carregamento (o `CardDatabase` carrega tudo no boot)
 - [x] Presets de exportação para macOS, Windows e Linux, e `tools/build.sh`
 - [x] Atualização dentro do jogo: ao abrir, baixa do GitHub Releases só o que mudou (`update/`, `tools/release.sh`)
-- [ ] Publicar a primeira release (`./tools/release.sh publish`)
+- [x] Publicar a primeira release: [versão 1](https://github.com/luamct/LOTRCardGame/releases/tag/v1), 29/12/2026
 - [ ] Abrir e jogar os builds de macOS e de Windows em máquinas de verdade
 
 ---
