@@ -12,7 +12,7 @@ extends Node3D
 # when the network replaces the engine (undo, reconnect, new game) the scene reloads
 # and the table is rebuilt from it, as after a solo undo.
 
-# The panel under the phases with every player's threat, hand and deck, off for now:
+# The panel above the phase track with every player's threat, hand and deck, off for now:
 # without it the local threat counter shows instead
 const SHOW_PLAYERS_PANEL := false
 

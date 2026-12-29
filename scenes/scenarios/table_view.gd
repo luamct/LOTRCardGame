@@ -25,10 +25,10 @@ const RETURN_GAP := 0.12
 # How long a revealed treachery or a played event stays held up before it goes to the discard pile
 const RESOLVE_HOLD := 1.5
 const RESOLVE_SCALE := 1.6
-# On screen, between the centered prompt panel (a response to the card shows there) and the phases panel
+# On screen, between the centered prompt panel (a response to the card shows there) and the right column
 const RESOLVE_SPOT := Vector3(17, 3, 9.5)
-# On screen, below the phases panel: over no card that could be chosen as its target
-const PLAYING_SPOT := Vector3(24.9, 3, 25.2)
+# On screen, above the phase track: over no card that could be chosen as its target
+const PLAYING_SPOT := Vector3(24.9, 3, 11.2)
 const UNDER_TABLE_COLOR := Color(0.11, 0.085, 0.065)
 
 enum Spot { DECK, HAND, ROW, ATTACHMENT, SHADOW, PILE, QUEST, RESOLVE, HIDDEN }

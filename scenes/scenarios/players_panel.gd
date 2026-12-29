@@ -23,17 +23,16 @@ func _init() -> void:
 	add_child(_rows)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-# Under the phases panel, at least as wide and with the same right edge, wherever
-# the layout puts that
+# Above the phase track, at least as wide and with the same right edge
 func _ready() -> void:
-	var phases: Control = (get_parent() as ScenarioUI).phases_panel
+	var phases: Control = (get_parent() as ScenarioUI).phase_track
 	phases.item_rect_changed.connect(_follow.bind(phases))
 	resized.connect(_follow.bind(phases))
 	_follow.call_deferred(phases)
 
 func _follow(phases: Control) -> void:
 	custom_minimum_size.x = phases.size.x
-	global_position = phases.global_position + Vector2(phases.size.x - size.x, phases.size.y + 10)
+	global_position = phases.global_position + Vector2(phases.size.x - size.x, -size.y - 10)
 
 # `connected[i]` false for a player whose machine is not connected
 func refresh(state: GameState, names: Array, deciding: Array, connected: Array) -> void:

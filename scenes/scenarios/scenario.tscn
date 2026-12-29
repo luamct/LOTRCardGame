@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3 uid="uid://budk3y16g43xm"]
+[gd_scene load_steps=12 format=3 uid="uid://budk3y16g43xm"]
 
 [ext_resource type="PackedScene" uid="uid://djl5p6eb3jgiu" path="res://scenes/board/board.tscn" id="1_2d116"]
 [ext_resource type="Script" path="res://scenes/scenarios/scenario.gd" id="1_27os8"]
@@ -7,7 +7,6 @@
 [ext_resource type="PackedScene" uid="uid://bjd1x7ff1jj6n" path="res://scenes/deck/encounter_deck.tscn" id="5_bj5na"]
 [ext_resource type="Script" path="res://scenes/scenarios/ui.gd" id="6_ij16v"]
 [ext_resource type="PackedScene" uid="uid://bwde682jx4cod" path="res://scenes/scenarios/play_area.tscn" id="6_l4mla"]
-[ext_resource type="Theme" uid="uid://dhe7d0b4cm5u7" path="res://assets/themes/phases_theme.tres" id="8_etgy3"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_w6imr"]
 transparency = 1
@@ -53,71 +52,6 @@ color = Color(0.95, 0.75, 0.2, 0.25)
 
 [node name="UI" type="CanvasLayer" parent="."]
 script = ExtResource("6_ij16v")
-
-[node name="TurnHighlight" type="Panel" parent="UI"]
-offset_left = 925.0
-offset_top = 214.0
-offset_right = 1110.0
-offset_bottom = 249.0
-size_flags_vertical = 4
-
-[node name="PhasesPanelContainer" type="PanelContainer" parent="UI"]
-anchors_preset = 6
-anchor_left = 1.0
-anchor_top = 0.5
-anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = -193.0
-offset_top = -130.0
-offset_right = -33.0
-offset_bottom = 60.0
-grow_horizontal = 0
-grow_vertical = 2
-theme = ExtResource("8_etgy3")
-
-[node name="VBoxContainer" type="VBoxContainer" parent="UI/PhasesPanelContainer"]
-layout_mode = 2
-size_flags_vertical = 0
-
-[node name="TurnPhases" type="MarginContainer" parent="UI/PhasesPanelContainer/VBoxContainer"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/margin_left = 15
-theme_override_constants/margin_top = 15
-theme_override_constants/margin_right = 15
-theme_override_constants/margin_bottom = 15
-
-[node name="VBoxContainer" type="VBoxContainer" parent="UI/PhasesPanelContainer/VBoxContainer/TurnPhases"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Resource" type="Label" parent="UI/PhasesPanelContainer/VBoxContainer/TurnPhases/VBoxContainer"]
-layout_mode = 2
-text = "Resource"
-
-[node name="Planning" type="Label" parent="UI/PhasesPanelContainer/VBoxContainer/TurnPhases/VBoxContainer"]
-layout_mode = 2
-text = "Planning"
-
-[node name="Quest" type="Label" parent="UI/PhasesPanelContainer/VBoxContainer/TurnPhases/VBoxContainer"]
-layout_mode = 2
-text = "Quest"
-
-[node name="Travel" type="Label" parent="UI/PhasesPanelContainer/VBoxContainer/TurnPhases/VBoxContainer"]
-layout_mode = 2
-text = "Travel"
-
-[node name="Encounter" type="Label" parent="UI/PhasesPanelContainer/VBoxContainer/TurnPhases/VBoxContainer"]
-layout_mode = 2
-text = "Encounter"
-
-[node name="Combat" type="Label" parent="UI/PhasesPanelContainer/VBoxContainer/TurnPhases/VBoxContainer"]
-layout_mode = 2
-text = "Combat"
-
-[node name="Refresh" type="Label" parent="UI/PhasesPanelContainer/VBoxContainer/TurnPhases/VBoxContainer"]
-layout_mode = 2
-text = "Refresh"
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_w32re")

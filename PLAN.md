@@ -406,7 +406,7 @@ Vários personagens comprometidos juntos abrem uma janela cada um, na ordem em q
 - [x] Destacar cartas jogáveis e alvos válidos: contorno na cor da decisão, só enquanto ela está aberta
 - [ ] Prompts claros para cada decisão, com o que está pendente e por quê
 - [x] Desfazer dentro do planejamento: coberto pelo [Desfazer](#desfazer), que volta qualquer decisão
-- [ ] Ajustar a câmera: hoje a quest e o deck de encontro ficam parcialmente atrás do painel de fases
+- [x] Quest e deck de encontro à vista: o painel de fases virou uma trilha de ícones no canto inferior direito, com a caixa de ação embaixo
 
 **Visual e som**
 - [x] Animações de ataque (o atacante avança e volta) e números de dano e cura

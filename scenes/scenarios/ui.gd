@@ -14,13 +14,18 @@ signal pass_phase_requested
 # A tab at the screen's edge: -1 the board on the left, 1 on the right
 signal seat_tab_pressed(direction: int)
 
-# 2D overlay of the scenario: phase list, the action banner (with the questing totals),
+# 2D overlay of the scenario: phase track, the action banner (with the questing totals),
 # the game log, and the panels for decisions that are not answered by clicking
 # cards on the table.
 
 const LOG_LINES := 200
 const PICKER_CARD_SIZE := Vector2(150, 210)
 const ACTION_FONT := preload("res://assets/fonts/Matrix Bold.ttf")
+# The column at the bottom right: the phase track and, under it and as wide, the action
+# banner. The track stays put and the banner grows downward, with room for its longest text
+const COLUMN_MARGIN := 16.0
+const TRACK_TOP := -262.0
+const COLUMN_GAP := 8.0
 
 # Banner tag and accent color by decision kind. Optional windows are calm blue;
 # what the game is waiting on gets a warmer color, red for combat.
@@ -39,19 +44,7 @@ const ACTION_STYLES := {
 }
 const DEFAULT_ACTION_STYLE := ["CHOOSE", Color(0.75, 0.5, 1.0)]
 
-@onready var turn_highlight = $TurnHighlight
-@onready var phases_panel: PanelContainer = $PhasesPanelContainer
-
-@onready var phase_labels = {
-	Enums.TurnPhase.Resource: find_child("Resource"),
-	Enums.TurnPhase.Planning: find_child("Planning"),
-	Enums.TurnPhase.Quest: find_child("Quest"),
-	Enums.TurnPhase.Travel: find_child("Travel"),
-	Enums.TurnPhase.Encounter: find_child("Encounter"),
-	Enums.TurnPhase.Combat: find_child("Combat"),
-	Enums.TurnPhase.Refresh: find_child("Refresh")
-}
-
+var phase_track: PhaseTrack
 var round_label: Label
 var log_panel: PanelContainer
 var log_label: RichTextLabel
@@ -80,7 +73,6 @@ var game_over_label: Label
 
 # The log as added, so a rebuilt scene (undo) can show it again
 var log_lines: Array[String] = []
-var _turn_phase := -1
 
 var _picker_selected: Array[int] = []
 var _picker_min := 0
@@ -91,10 +83,9 @@ var _action_style: StyleBoxFlat
 var _action_pulse: Tween
 
 func _ready():
-	# Setup (mulligan) is not a turn phase: nothing to highlight until the first one starts
-	turn_highlight.visible = false
 	_build_round_label()
 	_build_log()
+	_build_phase_track()
 	_build_action_banner()
 	_build_prompt()
 	_build_picker()
@@ -102,25 +93,8 @@ func _ready():
 	_build_game_over()
 	_build_seat_tabs()
 
-# The highlight follows the label, which only has its place once the containers are
-# laid out: right after the scene loads (undo rebuilds it) it is placed again on the
-# next frame, and whenever the window changes size
-func set_turn_phase(phase: Enums.TurnPhase) :
-	_turn_phase = phase
-	_place_turn_highlight()
-	if not get_viewport().size_changed.is_connected(_place_turn_highlight):
-		get_viewport().size_changed.connect(_place_turn_highlight)
-	await get_tree().process_frame
-	_place_turn_highlight()
-
-func _place_turn_highlight():
-	if _turn_phase < 0:
-		return
-	var label: Label = phase_labels[_turn_phase]
-	var left := label.global_position.x - 10
-	turn_highlight.global_position = Vector2(left, label.global_position.y - 4)
-	turn_highlight.size = Vector2(phases_panel.global_position.x + phases_panel.size.x - 5 - left, label.size.y + 8)
-	turn_highlight.visible = true
+func set_turn_phase(phase: Enums.TurnPhase):
+	phase_track.set_phase(phase)
 
 func set_round(round_number: int):
 	round_label.text = "Round %d" % round_number
@@ -165,7 +139,7 @@ func add_log(line: String):
 
 # ---------------------------------------------------------------- Action banner
 
-# The decision answered on the table, at the top of the screen, colored by its
+# The decision answered on the table, under the phase track, colored by its
 # kind, with the main button (PASS / CONFIRM / NONE)
 static func accent_of(kind: StringName) -> Color:
 	return ACTION_STYLES.get(kind, DEFAULT_ACTION_STYLE)[1]
@@ -385,21 +359,15 @@ func _build_log():
 func toggle_log():
 	log_panel.visible = not log_panel.visible
 
-# The banner sits right above the phases panel, as wide as it, in a column
-# that grows upward, so the phases don't move when it shows up
-func _build_action_banner():
-	var column := VBoxContainer.new()
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.alignment = BoxContainer.ALIGNMENT_END
-	column.add_theme_constant_override("separation", 10)
-	add_child(column)
-	column.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	column.offset_left = phases_panel.offset_left
-	column.offset_right = phases_panel.offset_right
-	column.offset_top = phases_panel.offset_top
-	column.offset_bottom = phases_panel.offset_bottom
-	column.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	move_child(column, phases_panel.get_index())
+# `control` in the bottom right column, its top (or, growing upward, its bottom) at `top`
+func _put_in_column(control: Control, top: float):
+	control.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	control.offset_left = -COLUMN_MARGIN - PhaseTrack.WIDTH
+	control.offset_right = -COLUMN_MARGIN
+	control.offset_top = top
+	control.offset_bottom = top
+
+func _build_phase_track():
 	full_control_label = Label.new()
 	full_control_label.text = "FULL CONTROL (Ctrl/Cmd)"
 	full_control_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -410,10 +378,17 @@ func _build_action_banner():
 	full_control_label.add_theme_constant_override("outline_size", 4)
 	full_control_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	full_control_label.visible = false
-	column.add_child(full_control_label)
-	action_panel = _panel(Control.PRESET_CENTER_RIGHT)
-	action_panel.reparent(column)
-	phases_panel.reparent(column)
+	full_control_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(full_control_label)
+	_put_in_column(full_control_label, TRACK_TOP - COLUMN_GAP)
+	# After the label, so the open list covers it
+	phase_track = PhaseTrack.new()
+	add_child(phase_track)
+	_put_in_column(phase_track, TRACK_TOP)
+
+func _build_action_banner():
+	action_panel = _panel(Control.PRESET_BOTTOM_RIGHT)
+	_put_in_column(action_panel, TRACK_TOP + PhaseTrack.HEIGHT + COLUMN_GAP)
 	_action_style = action_panel.get_theme_stylebox("panel")
 	_action_style.bg_color = Color(0.05, 0.045, 0.04, 0.94)
 	_action_style.set_border_width_all(2)
@@ -468,7 +443,7 @@ func _banner_line(box: VBoxContainer) -> RichTextLabel:
 	line.scroll_active = false
 	# The descenders of p and q go past the line box the label measures
 	line.clip_contents = false
-	line.autowrap_mode = TextServer.AUTOWRAP_OFF
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.add_theme_font_override("normal_font", ACTION_FONT)
 	line.add_theme_font_size_override("normal_font_size", 13)
 	line.add_theme_constant_override("line_separation", 6)
