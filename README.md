@@ -18,6 +18,13 @@ Gerar executáveis em `build/` (pede os export templates da mesma versão do God
 ./tools/build.sh macos          # só uma
 ```
 
+Publicar uma versão, que os jogos instalados baixam sozinhos ao abrir:
+
+```
+./tools/release.sh prepare      # só monta e confere, em build/release/
+./tools/release.sh publish      # GitHub Releases, aberto a qualquer pessoa
+```
+
 O build de macOS não é notarizado: na primeira abertura, libere em Ajustes do Sistema > Privacidade e Segurança.
 
 Testes: `./tools/test.sh`. Detalhes do projeto em [CLAUDE.md](CLAUDE.md) e [PLAN.md](PLAN.md).

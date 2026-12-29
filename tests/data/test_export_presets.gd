@@ -30,3 +30,9 @@ func test_nothing_the_fingerprint_reads_is_left_out() -> void:
 		for pattern in String(presets.get_value(section, "exclude_filter")).split(",", false):
 			for path in RulesVersion.files():
 				assert_false(path.trim_prefix("res://").match(pattern.strip_edges()), "%s leaves out %s" % [presets.get_value(section, "name"), path])
+
+# Not a resource, so it only goes in by name; without it a build would not know its version
+func test_the_version_ships() -> void:
+	var presets := _presets()
+	for section in _names(presets):
+		assert_eq(presets.get_value(section, "include_filter"), "version.cfg", presets.get_value(section, "name"))

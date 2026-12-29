@@ -23,11 +23,13 @@ Preferências do usuário. As novas, quando forem sobre este projeto, entram aqu
 
 | Nome | Caminho | Função |
 |---|---|---|
+| `Boot` | `update/update_boot.gd` | Põe a atualização baixada por cima da instalação (`UpdateBoot`). **Tem que ser o primeiro**: só o que carrega depois dele vem do pacote |
 | `Debug` | `scenes/global/debug.tscn` | `draw_line` / `draw_sphere` via `ImmediateMesh`; liga a tela cheia, a menos que o jogo rode com `-- windowed` |
 | `Enums` | `scenes/global/enums.gd` | `Enums.TurnPhase` |
 | `CardDatabase` | `scenes/global/card_database.tscn` | Carrega todos os `.tres` de `assets/resources/cards/` no boot; busca por `card_by_name()` |
 | `Exit` | `scenes/global/game_exit.gd` | As saídas do jogo (`GameExit`): **Shift+ESC** fecha direto de qualquer tela; fechar a janela (botão ou Cmd+Q) sai do mesmo jeito, salvando a mesa e deixando a partida em rede. Quem trata o ESC pergunta `GameExit.is_back(event)`, pra não engolir o Shift+ESC |
 | `Net` | `net/net_session.gd` | A partida em rede desta máquina (`NetSession`); sobrevive aos recarregamentos da cena. Fora de uma partida em rede, parado |
+| `Updates` | `update/updater.gd` | Procura e baixa a próxima versão (`Updater`); desligado quando o jogo roda do código |
 
 ## Arquitetura
 
@@ -254,6 +256,24 @@ Exporta pra `build/<plataforma>/` (fora do git) com os presets de `export_preset
 
 - **Scripts e resources vão como texto**: `script_export_mode=0` em cada preset e `editor/export/convert_text_resources_to_binary=false` no `project.godot`. O `RulesVersion.fingerprint()` é um hash desses arquivos, então um build com eles compilados teria outra versão das regras e não jogaria com quem roda do código. `tests/data/test_export_presets.gd` guarda isso
 - **O build de macOS não é notarizado** (assinatura ad hoc): o Gatekeeper bloqueia a primeira abertura num Mac que o baixou. Libera-se em Ajustes do Sistema > Privacidade e Segurança > Abrir Mesmo Assim
+
+## Atualização dos jogos instalados: `update/`
+
+Um jogo exportado pergunta ao GitHub Releases (`releases/latest/download/update.json`), ao abrir, qual é a última versão, e baixa em segundo plano o `update.pck` dela, conferido por tamanho e SHA-256, pra `user://updates/`. Vale na próxima abertura, ou na hora pelo "Restart to update" do menu, que segura o lobby até lá (o host recusaria regras diferentes). Sem conexão, joga-se como está. Do código, nada disso roda.
+
+- **O pacote tem só o que mudou desde a última instalação completa** (`base`, em `version.cfg`): `godot --export-patch` contra o `base.pck` daquela release, que também tira os arquivos apagados (o `RulesVersion` e o `CardDatabase` listam pastas, então um arquivo velho mudaria as regras). Serve pros três sistemas: os três presets geram o mesmo pacote, byte a byte
+- **`UpdateBoot`** é o primeiro autoload e carrega o pacote no `_init`; o Godot carrega os autoloads um a um, então os outros e a cena principal já vêm dele. Não pode usar nenhum outro script do jogo, que ficaria na versão velha. Se o jogo não chegar à primeira cena em 3 aberturas seguidas, o pacote é descartado e não volta a ser baixado
+- **O que um pacote não troca** (`ShellVersion`): a versão do Godot, o `project.godot`, o tema e o próprio `UpdateBoot`, lidos antes dele. Mudou um deles, a próxima release é uma instalação completa, e o menu dos jogos instalados manda pra página de download
+- O caminho curto, `--main-pack`, não existe nos export templates oficiais desde o Godot 4.6
+
+```
+./tools/release.sh prepare       # numera (version.cfg), monta em build/release/ e abre o jogo com o resultado; nada sai da máquina
+./tools/release.sh publish       # commit da versão, push e GitHub Releases
+FULL=1 ./tools/release.sh prepare   # força uma instalação completa
+./tools/test_update.sh           # a volta inteira com pacotes de verdade e servidor local (~20 s); rode ao mexer em update/ ou no release.sh
+```
+
+**Publicar deixa os builds, com a arte das cartas, abertos a qualquer pessoa**: `publish` só com o ok do usuário. `-- update_from=<url>` liga a atualização em qualquer execução, contra outro endereço.
 
 ## Editando cenas e validando sem o editor
 

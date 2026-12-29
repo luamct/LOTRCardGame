@@ -17,11 +17,13 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+Boot="*res://update/update_boot.gd"
 Debug="*res://scenes/global/debug.tscn"
 Enums="*res://scenes/global/enums.gd"
 CardDatabase="*res://scenes/global/card_database.tscn"
 Net="*res://net/net_session.gd"
 Exit="*res://scenes/global/game_exit.gd"
+Updates="*res://update/updater.gd"
 
 [debug]
 

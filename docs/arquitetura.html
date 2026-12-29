@@ -162,13 +162,14 @@ html{scroll-padding-top:72px}
 <tr><td><code>scenes/lobby/</code></td><td>Antes da partida em rede: hospedar, entrar por código de sala (online) ou por IP:porta (direto), deck, pronto</td><td><code>lobby.tscn</code>, <code>lobby.gd</code></td></tr>
 <tr><td><code>net/</code></td><td>A partida em rede: o protocolo, sem sockets, e o nó que o leva pelo ENet ou pelo relay (autoload <code>Net</code>)</td><td><code>net_host.gd</code>, <code>net_client.gd</code>, <code>net_session.gd</code></td></tr>
 <tr><td><code>net/relay/</code></td><td>O relay das partidas online: salas por código, repassa mensagens, não sabe nada do jogo. Roda no Fly.io (<code>lotr-relay</code>)</td><td><code>relay_server.gd</code>, <code>relay_link.gd</code>, <code>relay_main.gd</code>, <code>Dockerfile</code>, <code>fly.toml</code></td></tr>
+<tr><td><code>update/</code></td><td>A atualização dos jogos instalados: o primeiro autoload (<code>Boot</code>) põe o pacote baixado por cima da instalação, e o autoload <code>Updates</code> pergunta ao GitHub Releases e baixa o próximo</td><td><code>update_boot.gd</code>, <code>updater.gd</code>, <code>shell_version.gd</code> (o que um pacote não troca)</td></tr>
 <tr><td><code>scripts/resources/</code></td><td>Tipos de dado editáveis no inspetor</td><td><code>card_data.gd</code>, <code>quest_card_data.gd</code>, <code>decklist.gd</code>, <code>scenario_data.gd</code></td></tr>
 <tr><td><code>assets/resources/</code></td><td>Os dados em si: cartas geradas, decks, cenário</td><td><code>cards/Revised Core Set/*.tres</code>, <code>decks/decklist_1.tres</code>, <code>scenarios/Passage Through Mirkwood.tres</code></td></tr>
 <tr><td><code>assets/database/</code></td><td>Fontes brutas: JSON scrapeado e extras curados</td><td><code>jsons/Revised Core Set.json</code>, <code>jsons/Revised Core Set - extras.json</code></td></tr>
 <tr><td><code>assets/audio/</code></td><td>Efeitos sonoros, gerados por <code>tools/generate_sounds.py</code></td><td><code>hit.wav</code>, <code>card.wav</code>, <code>threat.wav</code></td></tr>
 <tr><td><code>assets/cards/</code></td><td>Artes das cartas em WebP (os originais em alta ficam fora do git)</td><td><code>Revised Core Set/&lt;id&gt;.webp</code>, <code>player_back.webp</code>, <code>encounter_back.webp</code></td></tr>
-<tr><td><code>tests/</code></td><td>Runner headless e testes</td><td><code>runner.gd</code>, <code>test_case.gd</code>, <code>helpers/game_fixture.gd</code>, <code>helpers/net_table.gd</code>, <code>core/</code>, <code>cards/</code>, <code>data/</code>, <code>net/</code>, <code>ui/</code></td></tr>
-<tr><td><code>tools/</code></td><td>Scripts de linha de comando</td><td><code>test.sh</code>, <code>build.sh</code>, <code>bot_games.gd</code>, <code>table_audit.gd</code>, <code>net_games.gd</code>, <code>generate_cards.gd</code>, <code>build_plan_html.py</code></td></tr>
+<tr><td><code>tests/</code></td><td>Runner headless e testes</td><td><code>runner.gd</code>, <code>test_case.gd</code>, <code>helpers/game_fixture.gd</code>, <code>helpers/net_table.gd</code>, <code>core/</code>, <code>cards/</code>, <code>data/</code>, <code>net/</code>, <code>ui/</code>, <code>update/</code></td></tr>
+<tr><td><code>tools/</code></td><td>Scripts de linha de comando</td><td><code>test.sh</code>, <code>build.sh</code>, <code>release.sh</code>, <code>test_update.sh</code>, <code>bot_games.gd</code>, <code>table_audit.gd</code>, <code>net_games.gd</code>, <code>generate_cards.gd</code>, <code>build_plan_html.py</code></td></tr>
 <tr><td><code>rules/</code>, <code>docs/</code></td><td>Regras do jogo e estas páginas</td><td><code>RULES.md</code>, <code>LOTR Rules.pdf</code>, <code>plano.html</code>, <code>arquitetura.html</code></td></tr>
 </tbody></table></div>
 </div></section>
@@ -434,6 +435,7 @@ godot --headless --path . -s tools/bot_games.gd -- 1 7 0.0 log    # transcriçã
 <tr><td>Uma linha nova no log</td><td><code>core/log/game_log.gd</code></td><td><code>tools/bot_games.gd -- 1 7 0.0 log</code></td></tr>
 <tr><td>Corrigir dado de carta</td><td><code>Revised Core Set - extras.json</code> + gerador</td><td><code>tests/data/</code></td></tr>
 <tr><td>Gerar um executável</td><td><code>export_presets.cfg</code> + <code>tools/build.sh</code></td><td><code>tests/data/test_export_presets.gd</code>; abrir o build</td></tr>
+<tr><td>Publicar uma versão</td><td><code>tools/release.sh prepare</code>, depois <code>publish</code></td><td>O próprio <code>prepare</code> abre o jogo com o pacote; <code>tools/test_update.sh</code> faz a volta inteira</td></tr>
 <tr><td>Atualizar esta página do plano</td><td><code>PLAN.md</code> + <code>python3 tools/build_plan_html.py</code></td><td>Abrir <code>docs/plano.html</code></td></tr>
 </tbody></table></div>
 </div></section>

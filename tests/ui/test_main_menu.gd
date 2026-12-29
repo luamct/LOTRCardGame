@@ -75,3 +75,31 @@ func test_a_save_that_no_longer_fits_the_rules_is_not_offered() -> void:
 	assert_true(menu.status_label.text.contains("older version"), menu.status_label.text)
 	assert_eq(SavedGame.read(PATH), save, "the file stays as it was")
 	_close(menu)
+
+func test_the_menu_shows_the_update_and_holds_the_lobby_for_it() -> void:
+	var menu := _open_menu()
+	assert_false(menu.update_label.visible)
+	assert_false(menu.update_button.visible)
+	assert_false(menu.lobby_button.disabled)
+	Updates.new_version = 12
+	# status: label, button, lobby closed
+	var expected := {
+		Updater.Status.CHECKING: ["Checking", false, true],
+		Updater.Status.DOWNLOADING: ["Downloading version 12", false, true],
+		Updater.Status.READY: ["Version 12 is ready", true, true],
+		Updater.Status.REINSTALL: ["installed again", true, false],
+		Updater.Status.FAILED: ["Could not update", false, false],
+		Updater.Status.CURRENT: ["", false, false],
+	}
+	for status in expected:
+		Updates.status = status
+		Updates.changed.emit()
+		assert_true(expected[status][0] == "" or menu.update_label.text.contains(expected[status][0]), menu.update_label.text)
+		assert_eq(menu.update_label.visible, expected[status][0] != "")
+		assert_eq(menu.update_button.visible, expected[status][1], menu.update_label.text)
+		assert_eq(menu.lobby_button.disabled, expected[status][2], menu.update_label.text)
+		assert_eq(menu.lobby_button.visible, status != Updater.Status.READY)
+		assert_false(menu.solo_button.disabled)
+	Updates.status = Updater.Status.OFF
+	Updates.new_version = 0
+	_close(menu)

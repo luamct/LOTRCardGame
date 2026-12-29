@@ -426,6 +426,8 @@ Vários personagens comprometidos juntos abrem uma janela cada um, na ordem em q
 - [x] Compressão de texturas e tamanho dos scans: WebP de 1400 px em `assets/cards/`, originais fora do git
 - [ ] Tempo de carregamento (o `CardDatabase` carrega tudo no boot)
 - [x] Presets de exportação para macOS, Windows e Linux, e `tools/build.sh`
+- [x] Atualização dentro do jogo: ao abrir, baixa do GitHub Releases só o que mudou (`update/`, `tools/release.sh`)
+- [ ] Publicar a primeira release (`./tools/release.sh publish`)
 - [ ] Abrir e jogar os builds de macOS e de Windows em máquinas de verdade
 
 ---
@@ -439,6 +441,7 @@ Vários personagens comprometidos juntos abrem uma janela cada um, na ordem em q
 - **Desfazer por replay** (dezembro de 2026): voltar é reconstruir a partida com menos respostas, não restaurar cópias do estado. Pede determinismo, protegido por testes; ver [Desfazer](#desfazer)
 - **Transporte da rede** (14/12/2026): `ENetMultiplayerPeer` direto, com amigos entrando por Tailscale/ZeroTier ou redirecionamento de porta. Sem servidor; WebRTC ou Steam ficam para depois, se for preciso
 - **Relay online** (18/12/2026): pra ninguém precisar de VPN nem abrir porta, um relay WebSocket com salas por código, como o do gmtk-2026, mas só repassando mensagens: o host continua autoritativo, e o relay não precisa de deploy quando as regras mudam. Host no servidor foi descartado por isso (cada carta nova pediria deploy, e versão diferente entre servidor e jogadores dessincroniza)
+- **Atualização por cima da instalação** (29/12/2026): cada release leva um pacote só com o que mudou desde a última instalação completa, carregado pelo primeiro autoload. O Godot 4.8 não aceita `--main-pack` nos builds, então trocar o Godot, o `project.godot` ou o tema pede uma instalação nova
 - **M2 num branch próprio** (14/12/2026): a rede é desenvolvida numa sessão com worktree separado, enquanto ajustes menores seguem no `main`; o branch da rede se atualiza com o `main` com frequência
 - **Histórico sem os scans** (13/12/2026): `assets/database/scans/` removido de todos os commits com `git filter-branch` e force push; o `.git` foi de 486 MB para 35 MB. Backup de antes em `~/GameDev/Assets/LOTRCardGame/repo-antes-da-reescrita-2026-12-13.git`
 
