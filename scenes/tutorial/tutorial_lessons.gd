@@ -52,7 +52,7 @@ static func _first_round() -> Array[Lesson]:
 	return [
 		Lesson.new(&"resources", {"event": &"phase_started", "phase": GameState.Phase.PLANNING, "round": 1}, [
 			{"title": "A new round", "text": "Every round starts the same way: each hero gets *1 resource*, and you draw *1 card*.", "targets": ["coins", "deck"]},
-			{"title": "The phases", "text": "Then the round goes through these phases, left to right. Rest the mouse here at any time to see their names. We are in *Planning*, when you play cards.", "targets": ["track"]},
+			{"title": "The phases", "text": "Then the round goes through each phase. We start at *Planning*, when you play cards.", "targets": ["track"]},
 			{"title": "Allies", "text": "The bottom of a card tells its type. An *ally* is one more character: he quests, defends and attacks like a hero. Allies are played only in *Planning*.", "picture": "Henamarth Riversong", "spot": TYPE},
 			{"title": "Cost", "text": "Henamarth costs *1* resource.", "picture": "Henamarth Riversong", "spot": COST},
 			{"title": "Spheres", "text": "And it has to come from a hero of his sphere. Beravor's is *Lore*, in green like him, and she has 1.", "picture": "Beravor", "spot": SPHERE},
