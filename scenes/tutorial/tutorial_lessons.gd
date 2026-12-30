@@ -40,8 +40,8 @@ static func _introduction() -> Array[Lesson]:
 	return [Lesson.new(&"welcome", {"event": &"setup_finished"}, [
 		{"title": "Welcome to Mirkwood", "text": "You lead 3 heroes through the forest. The *encounter deck* is your enemy.", "targets": ["encounter_deck"]},
 		{"title": "How you win", "text": "This is your *quest*. Put 8 progress on it to finish this stage. Finish the last stage and you win.", "targets": ["quest"]},
-		{"title": "How you lose", "text": "This is your *threat*: how much the Enemy has noticed you. It rises every round, and *at 50 you lose*. You also lose if all your heroes die.", "targets": ["threat"]},
-		{"title": "Your heroes", "text": "They start on the table and do everything: they pay for your cards, quest, defend and attack. Let's read one.", "targets": ["heroes"]},
+		{"title": "How you lose", "text": "This is your *threat*: how much the Enemy has noticed you. It rises every round, and *at 50 you lose*.", "targets": ["threat"]},
+		{"title": "Your heroes", "text": "They start on the table and do everything: they pay for your cards, quest, defend and attack. You also lose if all your heroes die. Let's read one.", "targets": ["heroes"]},
 		{"title": "Willpower", "text": "How much a character adds to the *quest*. Éowyn's 4 is outstanding.", "picture": "Éowyn", "spot": WILLPOWER},
 		{"title": "Attack", "text": "The damage a character deals when *attacking* an enemy.", "picture": "Éowyn", "spot": ATTACK},
 		{"title": "Defense", "text": "How much damage a character stops when *defending*.", "picture": "Éowyn", "spot": DEFENSE},
