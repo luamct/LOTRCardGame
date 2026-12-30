@@ -4,5 +4,5 @@
 
 [resource]
 script = ExtResource("1")
-draws = Array[String](["Henamarth Riversong", "Steward of Gondor", "Gandalf", "A Test of Will", "Erebor Hammersmith", "Unexpected Courage", "Hasty Stroke", "Snowbourn Scout"])
-encounters = Array[String](["Forest Gate", "Mountains of Mirkwood", "The Necromancer's Reach", "Dol Guldur Orcs"])
+draws = Array[String](["Henamarth Riversong", "Steward of Gondor", "Gandalf", "A Test of Will", "Erebor Hammersmith", "Unexpected Courage", "Snowbourn Scout", "Hasty Stroke"])
+encounters = Array[String](["Old Forest Road", "Dol Guldur Orcs", "The Necromancer's Reach", "Mountains of Mirkwood"])

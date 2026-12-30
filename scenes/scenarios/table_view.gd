@@ -973,8 +973,11 @@ func audit() -> Array[String]:
 	var s := engine.state
 	var local := Scenario.local_player
 	# By itself the table only passes, or accepts a response that only helps (the engine
-	# marks those): every other answer is the player's
+	# marks those), or skips what the tutorial leaves for later: every other answer is the player's
+	var guided := engine.setup != null and engine.setup.opening != null
 	for entry: Dictionary in engine.history:
+		if guided and Coach.ever_skips(entry["kind"]):
+			continue
 		if entry.get("auto", false) and not entry.get("only_helps", false) and str(entry["answer"]) != str({"type": "pass"}):
 			problems.append("the table answered %s by itself with %s" % [entry["kind"], entry["answer"]])
 			break

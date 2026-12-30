@@ -72,6 +72,11 @@ func show_decision(decision: Decision):
 	if takes_by_itself(decision):
 		answer(decision.automatic, true)
 		return
+	# The tutorial leaves this for later
+	var skipped: Variant = scenario.coach.skipped_answer(decision)
+	if skipped != null:
+		answer(skipped, true)
+		return
 	# Nothing to do but pass, or a moment the player lets pass: answer right away
 	if decision.type == Decision.Type.ACTION_WINDOW and (decision.options.size() == 1 or _lets_pass(decision)):
 		answer({"type": "pass"}, true)
@@ -135,6 +140,8 @@ func selectable_cards() -> Array[int]:
 	return _selectable
 
 func _lets_pass(decision: Decision) -> bool:
+	if scenario.coach.is_leading():
+		return not scenario.coach.asks_about(decision)
 	if _passing_until == [engine.state.round_number, engine.state.phase]:
 		return true
 	return not full_control and decision.context.get("step", &"") not in STOPS
@@ -244,7 +251,7 @@ func _refuse(why: String):
 # `auto` marks an answer the table gave by itself, which undo skips
 # `player` answers for another seat at this table (tools/table_audit.gd)
 func answer(value: Variant, auto: bool = false, player: int = Scenario.local_player) -> bool:
-	# In the tutorial's first round only the answer being taught is taken
+	# In the tutorial only the answer being taught is taken
 	if not auto and player == Scenario.local_player and not scenario.coach.lets_answer(value):
 		# Its panel closed with the click: open it again
 		if _decision != null and not ui.action_panel.visible:

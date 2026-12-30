@@ -4,8 +4,8 @@ extends Node
 # Explains the game on the real table: the tutorial's lessons (TutorialLessons), in the
 # guided game, and the first-time tips (FirstTips), in any solo game. It watches what the
 # table shows and the decisions that open, holds the table while it talks (TableView
-# stops playing events), and in the tutorial's first round takes only the answer being
-# taught (LocalController asks it). It never plays: the rules don't know it exists.
+# stops playing events), and in the tutorial takes only the answer being taught
+# (LocalController asks it). It never plays: the rules don't know it exists.
 #
 # What was already said is static, so undo, which reloads the scene, doesn't repeat it.
 # Tasks are worked out from the decision, so they do come back.
@@ -278,9 +278,27 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 # ---------------------------------------------------------------- Taking only one answer
 
-# Whether it is teaching one answer, or the first round, where there always is one
+# Whether each step has one answer, the one being taught
 func is_leading() -> bool:
-	return not silent and in_tutorial() and (_round <= 1 or _task.has("allow"))
+	return not silent and in_tutorial()
+
+# Whether it teaches something at this decision: while it leads, the table stops only there
+func asks_about(decision: Decision) -> bool:
+	return _in_use().any(func(lesson: Lesson):
+		return lesson.on.get("decision", &"") == decision.kind and not lesson.task.is_empty() and _matches(lesson, decision.context, decision))
+
+# The answer to a decision it leaves for later, or null
+func skipped_answer(decision: Decision) -> Variant:
+	if not is_leading():
+		return null
+	for lesson in _lessons:
+		if lesson.task.has("skip") and lesson.on["decision"] == decision.kind and _matches(lesson, decision.context, decision):
+			return lesson.task["skip"]
+	return null
+
+# Whether a tutorial leaves this kind of decision for later at some point
+static func ever_skips(kind: StringName) -> bool:
+	return TutorialLessons.all().any(func(lesson: Lesson): return lesson.task.has("skip") and lesson.on["decision"] == kind)
 
 # Whether the player may answer this now. If not, it says why
 func lets_answer(value: Variant) -> bool:
@@ -305,7 +323,7 @@ func pickable(card_ids: Array) -> Array:
 	if not _task.has("allow"):
 		return card_ids
 	var allow: Dictionary = _task["allow"]
-	var names: Array = allow.get("cards", [allow["play"]] if allow.has("play") else [])
+	var names: Array = allow.get("cards", [allow.get("play", allow.get("activate", ""))])
 	return card_ids.filter(func(card_id: int): return _name_of(card_id) in names)
 
 func correct(why: String) -> void:
@@ -315,10 +333,13 @@ func correct(why: String) -> void:
 func _is_answer(allow: Dictionary, value: Variant) -> bool:
 	if allow.has("cards"):
 		return value is Array and _sorted(value.map(_name_of)) == _sorted(allow["cards"])
+	if allow.has("respond"):
+		return value is String and allow["respond"] in value
 	if not value is Dictionary:
 		return false
-	if allow.has("play"):
-		return value["type"] == "play" and _name_of(int(value["card"])) == allow["play"]
+	for kind: String in ["play", "activate"]:
+		if allow.has(kind):
+			return value["type"] == kind and _name_of(int(value["card"])) == allow[kind]
 	return value["type"] == "pass"
 
 # A lesson that asks for what the rules don't offer would leave the player stuck
@@ -330,6 +351,8 @@ func _is_possible(allow: Dictionary) -> bool:
 		var wanted: Array = allow["cards"]
 		return wanted.size() >= _decision.min_count and wanted.size() <= _decision.max_count \
 			and wanted.all(func(card_name: String): return card_name in offered)
+	if allow.has("respond"):
+		return _decision.type == Decision.Type.CHOOSE_OPTION and _decision.options.any(func(option: String): return _is_answer(allow, option))
 	if _decision.type != Decision.Type.ACTION_WINDOW:
 		return false
 	return allow.has("pass") or _decision.options.any(func(option: Dictionary): return _is_answer(allow, option))
@@ -372,6 +395,9 @@ func outlines_of(targets: Array, event: Dictionary = {}) -> Array[PackedVector2A
 			"button":
 				if scenario.ui.action_button.is_visible_in_tree():
 					outlines.append(CoachBubble.corners(scenario.ui.action_button.get_global_rect()))
+			"last_option":
+				if scenario.ui.prompt_panel.is_visible_in_tree():
+					outlines.append(CoachBubble.corners(scenario.ui.options_box.get_children().back().get_global_rect()))
 			"encounter_deck":
 				outlines.append(_pile_outline(scenario.encounter_deck))
 			"deck":
@@ -384,6 +410,8 @@ func outlines_of(targets: Array, event: Dictionary = {}) -> Array[PackedVector2A
 				outlines.append_array(_row_outlines(scenario.player.heroes_area))
 			"allies":
 				outlines.append_array(_row_outlines(scenario.player.allies_area))
+			"active_location":
+				outlines.append_array(_row_outlines(scenario.active_location_area))
 			"staging":
 				outlines.append_array(_row_outlines(scenario.staging_area))
 			"stack":
@@ -402,18 +430,15 @@ func outlines_of(targets: Array, event: Dictionary = {}) -> Array[PackedVector2A
 				if view.cards.has(event.get("card", -1)) and view.cards[event["card"]].visible:
 					outlines.append(_card_outline(view.cards[event["card"]]))
 			_:
-				var card := _find_card(target.trim_prefix("card:"))
-				if card != null:
+				for card in _cards_named(target.trim_prefix("card:")):
 					outlines.append(_card_outline(card))
 	var screen := scenario.get_viewport().get_visible_rect()
 	return outlines.filter(func(outline: PackedVector2Array): return CoachBubble.bounds(outline).intersects(screen))
 
-# The card with this name that is in play or in the hand, not one in a pile
-func _find_card(card_name: String) -> Card:
-	for card: Card in scenario.view.cards.values():
-		if card.data.name == card_name and card.visible and card.zone in [Card.Zone.BATTLEFIELD, Card.Zone.HAND]:
-			return card
-	return null
+# The cards with this name that are in play or in the hand, not those in a pile
+func _cards_named(card_name: String) -> Array:
+	return scenario.view.cards.values().filter(func(card: Card):
+		return card.data.name == card_name and card.visible and card.zone in [Card.Zone.BATTLEFIELD, Card.Zone.HAND])
 
 func _row_outlines(area: PlayArea) -> Array[PackedVector2Array]:
 	var outlines: Array[PackedVector2Array] = []

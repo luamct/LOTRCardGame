@@ -20,7 +20,9 @@ var when: Callable
 var pages: Array = []
 # {"text", "targets"}: a note that stays while the player decides. With "allow", only that
 # answer is taken, and "why" says so to a player who tries another:
-#   {"play": name}, {"pass": true} or {"cards": [names]}
+#   {"play": name}, {"activate": name}, {"pass": true},
+#   {"cards": [names]} or {"respond": name}
+# With "skip", the table gives that answer by itself: something left for later
 var task: Dictionary = {}
 # First-time tips this lesson makes unnecessary
 var teaches: Array = []

@@ -2,8 +2,8 @@ extends SceneTree
 
 # Plays the tutorial on the real table, headless, like a player who does what it says:
 # turns every page, tries a wrong answer before each one that is taught, undoes and
-# starts over in the middle, plays the second round and goes on with the bot and the
-# first-time tips. Exits with 1 if a decision of the first round teaches no answer, the
+# starts over in the middle, and after the two guided rounds goes on with the bot and the
+# first-time tips. Exits with 1 if a decision of those rounds teaches no answer, the
 # rules don't take the one taught, a wrong one is taken, something pointed at isn't on
 # screen, a lesson never comes up, the table disagrees with the state or the engine
 # logged an error.
@@ -13,10 +13,6 @@ extends SceneTree
 
 const SETTINGS := "user://tutorial_run.cfg"
 const MAX_FRAMES := 40000
-# Lessons for a second round played differently from the one here
-const OTHER_WAYS := [&"henamarth_use", &"second_commit_free", &"hasty_stroke"]
-# What this player does in the second round, by kind of decision
-const HEROES_QUESTING := ["Éowyn", "Beravor"]
 
 class ErrorCounter extends Logger:
 	var errors: Array[String] = []
@@ -93,15 +89,16 @@ func _initialize() -> void:
 		var guided: bool = round_number <= 2
 		var where := "round %d, %s %s" % [round_number, decision.kind, decision.context.get("step", "")]
 		var task: Dictionary = coach.task()
-		if round_number == 1:
+		if guided:
 			if not task.has("allow"):
 				problems.append("%s: no answer is taught" % where)
 				break
 			_try_wrong_answers(scenario, decision, task, where)
-			if decision.kind == &"commit":
+			if decision.kind == &"commit" and round_number == 1:
 				await _go_back_and_forth(scenario)
-			# Halfway, take one back: the task has to return, without its pages
-			if not undone and decision.kind == &"travel":
+			# Halfway, take one back, past the travel that was skipped: the task has to
+			# return, without its pages
+			if not undone and decision.kind == &"optional_engage":
 				undone = true
 				var pages := _pages
 				scenario.undo()
@@ -116,8 +113,6 @@ func _initialize() -> void:
 		if task.has("allow"):
 			_taught += 1
 			answer = _taught_answer(coach, decision, task["allow"])
-		elif guided:
-			answer = _second_round_answer(engine, decision)
 		if answer == null:
 			if bot == null or bot.engine != engine:
 				bot = bot_script.new(engine, 0, 0.0, 5)
@@ -135,7 +130,7 @@ func _initialize() -> void:
 			problems.append("the tutorial never ended")
 
 	for lesson in load("res://scenes/tutorial/tutorial_lessons.gd").all():
-		if not lesson.pages.is_empty() and not coach_script._told.has(lesson.id) and lesson.id not in OTHER_WAYS:
+		if not lesson.pages.is_empty() and not coach_script._told.has(lesson.id):
 			problems.append("the lesson '%s' never came up" % lesson.id)
 	if problems.is_empty() and logger.errors.is_empty():
 		await _check_skipping(coach_script)
@@ -253,6 +248,8 @@ func _try_wrong_answers(scenario, decision, task: Dictionary, where: String) -> 
 	var wrong: Array = []
 	if decision.type == decision.Type.ACTION_WINDOW:
 		wrong = decision.options.duplicate()
+	elif decision.type == decision.Type.CHOOSE_OPTION:
+		wrong = decision.options.duplicate()
 	elif decision.type == decision.Type.SELECT_CARDS:
 		wrong = [[]] if decision.min_count == 0 else []
 		for card_id in decision.options:
@@ -281,20 +278,3 @@ func _taught_answer(coach, decision, allow: Dictionary) -> Variant:
 		if coach._is_answer(allow, option):
 			return option
 	return {"type": "pass"}
-
-# Steward on Théodred, used at once, two heroes questing, and every response taken.
-# null leaves it to the bot
-func _second_round_answer(engine, decision) -> Variant:
-	match decision.kind:
-		&"action_window":
-			for option in decision.options:
-				if option["type"] != "pass" and engine.state.card(option["card"]).definition.name == "Steward of Gondor":
-					return option
-			return {"type": "pass"}
-		&"attach_target":
-			return [engine.find_in_play("Théodred").id]
-		&"commit":
-			return decision.options.filter(func(id): return engine.state.card(id).definition.name in HEROES_QUESTING)
-		&"response":
-			return decision.options[-1]
-	return null

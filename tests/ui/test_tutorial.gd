@@ -1,6 +1,6 @@
 extends TestCase
 
-# The tutorial's texts and first round against the rules, without the table. The whole
+# The tutorial's texts and its two rounds against the rules, without the table. The whole
 # of it, on the real table, is played by tools/tutorial_run.gd.
 
 const SETTINGS := "user://test_tutorial.cfg"
@@ -42,37 +42,76 @@ func test_a_game_with_an_opening_comes_back_from_its_save() -> void:
 	assert_eq(copy.state.snapshot_hash(), game.state.snapshot_hash())
 	assert_not_null(copy.setup.opening)
 
-func test_the_numbers_the_first_round_talks_about() -> void:
-	var game := _start()
+# Takes this kind of action with the card: "play" or "activate"
+func _act(game: GameFixture, type: String, card_name: String) -> void:
+	for option: Dictionary in game.engine.pending.options:
+		if option["type"] == type and game.state.card(option["card"]).definition.name == card_name:
+			assert_eq(game.answer(option), "")
+			return
+	fail("%s can't be used to %s" % [card_name, type])
+
+func _play_first_round(game: GameFixture) -> void:
 	assert_eq(game.state.players[0].threat, 27)
 	game.advance_to_phase(GameState.Phase.PLANNING)
-	var play: Dictionary = game.engine.pending.options.filter(func(option: Dictionary):
-		return option["type"] == "play" and game.state.card(option["card"]).definition.name == "Henamarth Riversong")[0]
-	assert_eq(game.answer(play), "")
+	_act(game, "play", "Henamarth Riversong")
 	game.advance_to_decision(&"commit")
 	assert_eq(game.engine.staging_threat(), 3)
-	assert_eq(game.answer_cards(["Éowyn", "Théodred", "Henamarth Riversong"]), "")
-	assert_eq(game.pending_kind(), &"theodred")
-	game.answer_cards(["Théodred"])
+	assert_eq(game.answer_cards(["Éowyn", "Henamarth Riversong"]), "")
 	game.advance_to_decision(&"travel")
-	assert_eq(game.engine.staging_threat(), 5)
-	assert_eq(game.events_of(&"quest_resolved")[0]["willpower"], 6)
+	assert_eq(game.engine.staging_threat(), 4)
+	assert_eq(game.events_of(&"quest_resolved")[0]["willpower"], 5)
 	assert_eq(game.state.current_quest().progress, 1)
-	game.answer_cards(["Old Forest Road"])
-	assert_eq(game.pending_kind(), &"ready_character")
-	game.answer_cards(["Théodred"])
+	game.answer([])
 	game.advance_to_decision(&"defend")
 	var spider := game.engine.find_in_play("Forest Spider")
 	assert_eq(game.engine.stat(spider, &"attack"), 3)
 	game.answer_cards(["Beravor"])
-	assert_eq(game.engine.find_in_play("Beravor").damage, 1)
+	assert_eq(game.engine.find_in_play("Beravor").damage, 2)
 	game.advance_to_decision(&"attack_target")
 	game.answer_cards(["Forest Spider"])
 	assert_eq(spider.damage, 1)
 	assert_eq(game.engine.stat(spider, &"hit_points") - spider.damage, 3)
 	game.advance_to_phase(GameState.Phase.PLANNING, 2)
 	assert_eq(game.state.players[0].threat, 28)
-	assert_eq(game.engine.find_in_play("Théodred").resources, 3)
+
+func test_the_numbers_the_first_round_talks_about() -> void:
+	_play_first_round(_start())
+
+func test_the_numbers_the_second_round_talks_about() -> void:
+	var game := _start()
+	_play_first_round(game)
+	var eowyn := game.engine.find_in_play("Éowyn")
+	assert_eq(eowyn.resources, 2)
+	assert_eq(game.engine.find_in_play("Théodred").resources, 2)
+	_act(game, "play", "Steward of Gondor")
+	game.answer_cards(["Éowyn"])
+	_act(game, "activate", "Steward of Gondor")
+	assert_eq(eowyn.resources, 4)
+	_act(game, "play", "Unexpected Courage")
+	game.answer_cards(["Beravor"])
+	assert_eq(eowyn.resources, 2)
+	game.advance_to_decision(&"commit")
+	assert_eq(game.engine.staging_threat(), 2)
+	game.answer_cards(["Éowyn", "Théodred", "Henamarth Riversong"])
+	game.answer_cards(["Théodred"])
+	game.advance_to_decision(&"response")
+	assert_eq(game.answer("Play A Test of Will"), "")
+	game.advance_to_decision(&"travel")
+	assert_eq(game.events_of(&"quest_resolved")[1]["willpower"], 6)
+	assert_eq(game.state.current_quest().progress, 5)
+	game.answer_cards(["Old Forest Road"])
+	assert_eq(game.pending_kind(), &"ready_character")
+	game.answer_cards(["Théodred"])
+	game.advance_to_decision(&"defend")
+	assert_eq(game.engine.stat(game.engine.find_in_play("Forest Spider"), &"attack"), 2)
+	game.answer_cards(["Beravor"])
+	assert_eq(game.engine.find_in_play("Beravor").damage, 2, "no more damage")
+	assert_eq(game.engine.pending.context.get("step"), &"after_enemy_attacks")
+	_act(game, "activate", "Unexpected Courage")
+	game.advance_to_decision(&"attack_target")
+	game.answer_cards(["Forest Spider"])
+	game.answer_cards(["Théodred", "Beravor"])
+	assert_null(game.engine.find_in_play("Forest Spider"))
 
 func test_every_lesson_and_tip_is_well_formed() -> void:
 	for lessons: Array[Lesson] in [TutorialLessons.all(), FirstTips.all()]:
