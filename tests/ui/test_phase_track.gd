@@ -5,12 +5,12 @@ func _open_ui() -> ScenarioUI:
 	(Engine.get_main_loop() as SceneTree).root.add_child(ui)
 	return ui
 
-func test_every_phase_of_the_round_has_an_icon_and_a_name() -> void:
+func test_every_phase_shown_has_an_icon_and_a_name() -> void:
 	var track := PhaseTrack.new()
-	assert_eq(PhaseTrack.PHASES.size(), Enums.TurnPhase.size() - 1)
+	assert_eq(PhaseTrack.PHASES.size(), Enums.TurnPhase.size() - 2)
 	assert_eq(track.icons.size(), PhaseTrack.PHASES.size())
 	assert_eq(track.names.map(func(label: Label): return label.text),
-		["Resource", "Planning", "Quest", "Travel", "Encounter", "Combat", "Refresh"])
+		["Planning", "Quest", "Travel", "Encounter", "Combat", "Refresh"])
 	track.free()
 
 func test_the_tile_is_on_the_current_phase() -> void:
@@ -24,6 +24,14 @@ func test_the_tile_is_on_the_current_phase() -> void:
 		for i in track.icons.size():
 			var center := track.icons[i].position + track.icons[i].size / 2
 			assert_eq(tile.has_point(center), PhaseTrack.PHASES[i] == Enums.TurnPhase.Quest, "%s, open %s" % [track.names[i].text, openness])
+	track.free()
+
+func test_the_resource_phase_shows_as_planning() -> void:
+	var track := PhaseTrack.new()
+	track.set_phase(Enums.TurnPhase.Resource)
+	assert_eq(PhaseTrack.PHASES[track.current], Enums.TurnPhase.Planning)
+	track.set_phase(Enums.TurnPhase.Planning)
+	assert_eq(PhaseTrack.PHASES[track.current], Enums.TurnPhase.Planning)
 	track.free()
 
 func test_the_names_show_only_when_open() -> void:

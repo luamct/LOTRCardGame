@@ -1,12 +1,16 @@
 class_name PhaseTrack
 extends Control
 
-# The seven phases of a round, as a strip of icons above the action banner, with a gold
+# The phases of a round, as a strip of icons above the action banner, with a gold
 # tile on the one being played. Under the mouse it opens upward into a list with their
 # names, the icons moving from the strip to their lines. This control keeps the strip's
 # size; what opens is the panel inside it, so nothing around it moves.
+# The resource phase is played but not shown, since nothing is decided in it: the tile is
+# already on planning, which comes next.
 
-const WIDTH := 240.0
+# As wide as the card resolving above it looks on screen (TableView._place_stack; the
+# table audit compares them)
+const WIDTH := 213.0
 const HEIGHT := 40.0
 const PADDING := 5.0
 const ICON_SIZE := 24.0
@@ -19,10 +23,9 @@ const IDLE := Color(0.85, 0.82, 0.75, 0.75)
 const ON_GOLD := Color(0.1, 0.07, 0.03)
 
 const PHASES: Array[Enums.TurnPhase] = [
-	Enums.TurnPhase.Resource, Enums.TurnPhase.Planning, Enums.TurnPhase.Quest, Enums.TurnPhase.Travel,
+	Enums.TurnPhase.Planning, Enums.TurnPhase.Quest, Enums.TurnPhase.Travel,
 	Enums.TurnPhase.Encounter, Enums.TurnPhase.Combat, Enums.TurnPhase.Refresh]
 const ICONS: Array[Texture2D] = [
-	preload("res://assets/icons/phases/resource.svg"),
 	preload("res://assets/icons/phases/planning.svg"),
 	preload("res://assets/icons/phases/quest.svg"),
 	preload("res://assets/icons/phases/travel.svg"),
@@ -91,7 +94,7 @@ func _init():
 # The tile slides from one phase to the next, but the first one shown (a new game, or a
 # table rebuilt by an undo) is just there
 func set_phase(phase: Enums.TurnPhase):
-	var index := PHASES.find(phase)
+	var index := PHASES.find(Enums.TurnPhase.Planning if phase == Enums.TurnPhase.Resource else phase)
 	if index == current:
 		return
 	var slides := current >= 0 and index >= 0 and is_inside_tree()

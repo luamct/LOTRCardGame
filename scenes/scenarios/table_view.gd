@@ -23,12 +23,11 @@ const SHORT_PAUSE := 0.3
 # Between one card and the next going from the hand back to the deck, so they never cross
 const RETURN_GAP := 0.12
 # The stack: where every card played and every effect is held up while it resolves, on
-# screen just above the phase track and centered on it, as big as the copy shown for
+# screen just above the phase track, between the same edges, as big as the copy shown for
 # reading. The newest is there, and the ones it answers stick out to its left. It hangs
 # from the camera's rig, like the hand, so its cards face the screen instead of lying on
 # the table, this far from the camera
 const STACK_DISTANCE := 24.0
-const STACK_GAP := 5.0
 const CARD_SIZE := Vector2(5, 7)
 # How much of an older card shows, in card widths: all that shows of them together
 const STACK_STEP := 0.72
@@ -633,7 +632,7 @@ func _place_stack():
 	var screen := get_viewport().get_visible_rect().size
 	var per_pixel := 2.0 * STACK_DISTANCE * tan(deg_to_rad(camera.fov * 0.5)) / screen.y
 	var x := screen.x - ScenarioUI.COLUMN_MARGIN - PhaseTrack.WIDTH * 0.5
-	var bottom := screen.y + ScenarioUI.TRACK_TOP - STACK_GAP
+	var bottom := screen.y + ScenarioUI.TRACK_TOP - ScenarioUI.COLUMN_GAP
 	_stack_spot = Node3D.new()
 	_stack_spot.name = "Stack"
 	player.get_node("View").add_child(_stack_spot)
@@ -644,13 +643,25 @@ func _place_stack():
 func is_readable_on_stack(card: Card) -> bool:
 	return not _stack.is_empty() and _stack[-1]["node"] == card and card.data.type != "Quest"
 
+# The card held up, the track and the banner are one column: same edges, same gaps
+func _column_problem() -> String:
+	var half := CARD_SIZE * 0.5 * _stack_scale
+	var camera := player.camera
+	var corner := camera.unproject_position(_stack_spot.to_global(Vector3(-half.x, 0, -half.y)))
+	var card := Rect2(corner, camera.unproject_position(_stack_spot.to_global(Vector3(half.x, 0, half.y))) - corner)
+	var track := ui.phase_track.get_global_rect()
+	if absf(card.position.x - track.position.x) > 0.5 or absf(card.end.x - track.end.x) > 0.5 \
+			or absf(track.position.y - card.end.y - ScenarioUI.COLUMN_GAP) > 0.5:
+		return "the card held up is at %s, out of line with the phase track at %s" % [card, track]
+	return ""
+
 func _arrange_stack():
 	for i in _stack.size():
 		var card: Card = _stack[i]["node"]
 		var older := _stack.size() - 1 - i
 		# Past two they overlap, the newest on top
 		var step := STACK_STEP * CARD_SIZE.x * _stack_scale / maxi(_stack.size() - 1, 1)
-		var at := Vector3(-older * step, 0.05 * i, 0)
+		var at := Vector3(-older * step, -0.05 * older, 0)
 		if _stack[i].get("at") != at:
 			_stack[i]["at"] = at
 			var size := _stack_scale * (STACK_QUEST_SIZE if card.data.type == "Quest" else 1.0)
@@ -967,6 +978,8 @@ func audit() -> Array[String]:
 	resolving.sort()
 	if effects != resolving:
 		problems.append("the effects held up are %s, the ones resolving %s" % [effects, resolving])
+	if _column_problem() != "":
+		problems.append(_column_problem())
 	for entry in _stack:
 		if entry["node"].casts_shadow():
 			problems.append("%s casts a shadow while held up" % entry["node"].data.name)
