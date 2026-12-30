@@ -51,6 +51,9 @@ var committed: bool = false
 # The enemy in the attack being decided stands out of its row, toward the heroes
 var fighting: bool = false
 var face_down: bool = false
+# A second node of a card shown elsewhere, held up while its effect resolves or while the
+# player looks at it: it can be read, but clicks belong to the card itself
+var is_copy: bool = false
 
 # Interaction state of the node
 enum State {
@@ -352,7 +355,7 @@ func _input(event: InputEvent):
 		return
 
 	if zone == Zone.BATTLEFIELD:
-		if event.is_action_pressed("left_click"):
+		if event.is_action_pressed("left_click") and not is_copy:
 			scenario.on_card_clicked(self)
 		return
 

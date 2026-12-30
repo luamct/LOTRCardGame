@@ -56,7 +56,7 @@ func _reveal_stage(card: CardState) -> void:
 		script.setup(e, card)
 	e.later(func(): e.emit(&"quest_flipped", {"card": card.id}))
 	if script != null:
-		e.later(script.when_revealed.bind(e, card))
+		e.later(e.resolve_effect.bind(card, script.when_revealed.bind(e, card)))
 
 # ---------------------------------------------------------------- Commit
 
@@ -127,12 +127,14 @@ func reveal_encounter_card() -> void:
 	var script := e.script_of(card)
 	if CardScripts.overrides(card.definition, &"when_revealed"):
 		var context := {"card": card, "cancelled": false}
+		var effect := e.begin_effect(card)
 		e.trigger(&"when_revealed", context)
 		e.later(func():
 			if context["cancelled"]:
 				e.log("%s: \"when revealed\" cancelled" % card.definition.name)
 			else:
 				script.when_revealed(e, card))
+		e.later(e.end_effect.bind(effect))
 	e.later(func():
 		if card.zone == GameState.Zone.SET_ASIDE:
 			e.discard(card))
@@ -189,7 +191,7 @@ func explore(location: CardState) -> void:
 		e.discard(location)
 	var script := e.script_of(location)
 	if script != null:
-		e.later(script.after_explored.bind(e, location))
+		e.later(e.resolve_effect.bind(location, script.after_explored.bind(e, location)))
 	e.notify_left_play(location)
 	e.trigger(&"explored", {"card": location})
 
@@ -225,7 +227,7 @@ func travel() -> void:
 		var location: CardState = chosen[0]
 		var script := e.script_of(location)
 		if script != null:
-			script.pay_travel_cost(e, location)
+			e.resolve_effect(location, script.pay_travel_cost.bind(e, location))
 		e.later(_arrive.bind(location))
 	)
 
@@ -237,5 +239,5 @@ func _arrive(location: CardState) -> void:
 	e.emit(&"traveled", {"card": location.id})
 	var script := e.script_of(location)
 	if script != null:
-		e.later(script.after_travel.bind(e, location))
+		e.later(e.resolve_effect.bind(location, script.after_travel.bind(e, location)))
 	e.trigger(&"traveled", {"card": location, "player": state.first_player})

@@ -39,7 +39,7 @@ func show_current():
 	if engine.state.game_over:
 		return
 	var mine := engine.pending_for(Scenario.local_player)
-	scenario.view.hold_for_choice(card_awaiting(mine))
+	scenario.view.show_offered(offered_card(mine), mine != null and mine.kind == &"attach_target")
 	if mine != null:
 		if mine != _decision or mine.version != _shown_version:
 			show_decision(mine)
@@ -48,11 +48,15 @@ func show_current():
 	if not open.is_empty():
 		_show_waiting(open)
 
-# The card from the hand being played that this decision chooses a target for, or -1
-static func card_awaiting(decision: Decision) -> int:
-	if decision == null or decision.kind != &"attach_target":
+# The card this decision is about playing or using, which the table holds up while it is
+# open: the one being attached, or the only one that can respond. -1 when there is none
+static func offered_card(decision: Decision) -> int:
+	if decision == null:
 		return -1
-	return decision.context.get("card", -1)
+	if decision.kind == &"attach_target":
+		return decision.context.get("card", -1)
+	var responders: Array = decision.context.get("responders", [])
+	return responders[0] if responders.size() == 1 else -1
 
 func show_decision(decision: Decision):
 	if decision == null or engine.state.game_over:

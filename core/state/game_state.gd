@@ -32,6 +32,10 @@ var rng := RandomNumberGenerator.new()
 var combat_step: StringName = &""
 # The enemy a player attack is aimed at while its strength is counted, -1 otherwise
 var attack_target: int = -1
+# The effects of cards in play happening now, oldest first: {"id", "card", "track": the
+# player whose step it is part of, or -1} (GameEngine.resolve_effect)
+var resolving: Array[Dictionary] = []
+var effects_begun: int = 0
 var round_number: int = 0
 var phase: Phase = Phase.SETUP
 var first_player: int = 0
@@ -70,6 +74,7 @@ func snapshot() -> Dictionary:
 		"first_player": first_player,
 		"combat_step": combat_step,
 		"attack_target": attack_target,
+		"resolving": resolving.duplicate(true),
 		"next_card_id": next_card_id,
 		"result": result,
 		"end_reason": end_reason,

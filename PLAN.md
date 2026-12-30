@@ -407,6 +407,7 @@ Vários personagens comprometidos juntos abrem uma janela cada um, na ordem em q
 - [ ] Prompts claros para cada decisão, com o que está pendente e por quê
 - [x] Desfazer dentro do planejamento: coberto pelo [Desfazer](#desfazer), que volta qualquer decisão
 - [x] Quest e deck de encontro à vista: o painel de fases virou uma trilha de ícones no canto inferior direito, com a caixa de ação embaixo
+- [x] Pilha no molde do Arena: toda carta jogada e todo efeito (Response, Forced, Action, When Revealed, sombra) aparece ampliado no mesmo lugar, acima da trilha de fases, e fica ali enquanto se escolhem os alvos
 
 **Visual e som**
 - [x] Animações de ataque (o atacante avança e volta) e números de dano e cura

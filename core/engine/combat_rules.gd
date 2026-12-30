@@ -108,7 +108,7 @@ func _attack(enemy: CardState, player: int) -> void:
 	e.emit(&"enemy_attacks", {"enemy": enemy.id, "player": player})
 	var script := e.script_of(enemy)
 	if script != null:
-		script.when_attacks(e, enemy, attack)
+		e.resolve_effect(enemy, script.when_attacks.bind(e, enemy, attack))
 
 	var on_defender := func(chosen: Array):
 		if chosen.is_empty():
@@ -129,7 +129,7 @@ func _attack(enemy: CardState, player: int) -> void:
 	if script != null:
 		e.later(func():
 			if enemy.zone == GameState.Zone.ENGAGED:
-				script.after_attacks(e, enemy, attack))
+				e.resolve_effect(enemy, script.after_attacks.bind(e, enemy, attack)))
 
 # The player's ready characters that may defend, plus Sentinel characters of other players
 func possible_defenders(player: int) -> Array[CardState]:
@@ -195,12 +195,14 @@ func _resolve_shadow(shadow: CardState, attack: Dictionary) -> void:
 	if script == null or shadow.definition.shadow == "":
 		return
 	var context := {"card": shadow, "cancelled": false, "attack": attack}
+	var effect := e.begin_effect(shadow)
 	e.trigger(&"shadow", context)
 	e.later(func():
 		if context["cancelled"]:
 			e.log("%s: shadow effect cancelled" % shadow.definition.name)
 		else:
 			script.shadow(e, shadow, attack))
+	e.later(e.end_effect.bind(effect))
 
 func _deal_attack_damage(attack: Dictionary) -> void:
 	var e := engine

@@ -151,7 +151,7 @@ func test_engine_keeps_no_game_facts_outside_the_state() -> void:
 		"res://core/engine/game_engine.gd": ["state", "setup", "pending", "history", "phase_marks", "record_events",
 			"events", "excluded_cards", "quest", "encounter", "combat", "_main", "_tracks", "_current",
 			"_decisions_opened", "_blocks", "_end_of_phase",
-			"_end_of_round", "_sources", "_sources_dirty"],
+			"_end_of_round", "_sources", "_sources_dirty", "_unannounced"],
 		"res://core/engine/combat_rules.gd": ["engine", "state", "step", "_engine"],
 		"res://core/engine/quest_rules.gd": ["engine", "state", "_engine"],
 		"res://core/engine/encounter_rules.gd": ["engine", "state", "_engine"],

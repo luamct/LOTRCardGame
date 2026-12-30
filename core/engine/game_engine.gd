@@ -74,6 +74,8 @@ var _decisions_opened := 0
 var _blocks := 0
 var _end_of_phase: Array[Callable] = []
 var _end_of_round: Array[Callable] = []
+# The card whose text is running now and has done nothing yet (see resolve_effect)
+var _unannounced: CardState
 var _sources: Array[CardState] = []
 var _sources_dirty: bool = true
 
@@ -327,6 +329,7 @@ static func _is_choice_of(entry: Dictionary, player: int) -> bool:
 
 # Runs `task` after the current task and whatever it scheduled before
 func later(task: Callable) -> void:
+	_announce_effect()
 	_current.insert_at = mini(_current.insert_at, _current.tasks.size())
 	_current.tasks.insert(_current.insert_at, task)
 	_current.insert_at += 1
@@ -402,10 +405,58 @@ func choose_player(chooser: int, prompt: String, callback: Callable, candidates:
 	ask(decision)
 
 func emit(type: StringName, data: Dictionary = {}) -> void:
+	_announce_effect()
 	data["type"] = type
 	if record_events:
 		events.append(data)
 	event_emitted.emit(data)
+
+# Runs `effect`, the text of a card in play: a Forced effect, a Response, an Action, a
+# shadow. From the first thing it does until the last one is done, its questions
+# included, the card is in state.resolving, between the events effect_started and
+# effect_ended: the table holds it up meanwhile. A text that does nothing is not
+# announced, so hooks that most cards ignore can all go through here
+func resolve_effect(card: CardState, effect: Callable) -> void:
+	var before := state.effects_begun
+	var outer := _unannounced
+	_unannounced = card
+	effect.call()
+	_unannounced = null
+	if state.effects_begun > before:
+		later(end_effect.bind(before))
+	_unannounced = outer
+
+func _announce_effect() -> void:
+	if _unannounced != null:
+		var card := _unannounced
+		_unannounced = null
+		begin_effect(card)
+
+# The two ends of resolve_effect, for an effect that can be answered before it happens
+# (a shadow, "when revealed"). Returns the effect's id
+func begin_effect(card: CardState) -> int:
+	var id := state.effects_begun
+	state.effects_begun += 1
+	# A treachery or an event is set aside while it resolves: that already shows it
+	if card.zone != GameState.Zone.SET_ASIDE:
+		state.resolving.append({"id": id, "card": card.id, "track": _current.owner})
+		emit(&"effect_started", {"effect": id, "card": card.id})
+	return id
+
+func end_effect(id: int) -> void:
+	for entry in state.resolving:
+		if entry["id"] == id:
+			state.resolving.erase(entry)
+			emit(&"effect_ended", {"effect": id, "card": entry["card"]})
+			return
+
+# The effects a player's track was resolving end with it, when the player is eliminated
+func _abandon(track: Track) -> void:
+	track.tasks.clear()
+	track.pending = null
+	for entry in state.resolving.duplicate():
+		if entry["track"] == track.owner:
+			end_effect(entry["id"])
 
 # A line for the game log, for effects that have no event of their own
 func log(text: String) -> void:
@@ -413,7 +464,7 @@ func log(text: String) -> void:
 
 func _open(decision: Decision) -> void:
 	if _current.owner >= 0 and state.players[_current.owner].eliminated:
-		_current.tasks.clear()
+		_abandon(_current)
 		return
 	decision.id = _decisions_opened
 	_decisions_opened += 1
@@ -833,8 +884,10 @@ func trigger(name: StringName, context: Dictionary) -> void:
 
 func _run_trigger(name: StringName, context: Dictionary) -> void:
 	for source in in_play_with_scripts().duplicate():
-		if source.zone in GameState.IN_PLAY_ZONES:
-			script_of(source).on_trigger(self, source, name, context)
+		if CardScripts.overrides(source.definition, &"on_trigger"):
+			later(func():
+				if source.zone in GameState.IN_PLAY_ZONES:
+					resolve_effect(source, script_of(source).on_trigger.bind(self, source, name, context)))
 	later(_offer_response.bind(state.first_player, 0, name, context))
 
 func eliminate(player: int, reason: String) -> void:
@@ -844,8 +897,7 @@ func eliminate(player: int, reason: String) -> void:
 	player_state.eliminated = true
 	for track in _tracks:
 		if track.owner == player:
-			track.tasks.clear()
-			track.pending = null
+			_abandon(track)
 	emit(&"player_eliminated", {"player": player, "reason": reason})
 	for enemy in state.engaged(player):
 		move_card(enemy, GameState.Zone.STAGING_AREA)
@@ -1017,7 +1069,7 @@ func _end_round() -> void:
 	for source in in_play_with_scripts().duplicate():
 		later(func():
 			if source.zone in GameState.IN_PLAY_ZONES:
-				script_of(source).end_of_round(self, source))
+				resolve_effect(source, script_of(source).end_of_round.bind(self, source)))
 	later(_finish_round)
 
 func _finish_round() -> void:
@@ -1052,8 +1104,9 @@ func _resolve_action(player: int, answer: Dictionary, step: StringName) -> void:
 			_play_card(player, state.card(answer["card"]), answer.get("payment", {}))
 		"activate":
 			var card := state.card(answer["card"])
-			emit(&"card_activated", {"card": card.id, "action": answer["action"], "player": player})
-			script_of(card).activate_by(self, card, answer["action"], player)
+			resolve_effect(card, func():
+				emit(&"card_activated", {"card": card.id, "action": answer["action"], "player": player})
+				script_of(card).activate_by(self, card, answer["action"], player))
 	later(_action_window.bind(player, step))
 
 func _validate_extra(decision: Decision, answer: Variant) -> String:
@@ -1311,8 +1364,9 @@ func _respond_with(player: int, card: CardState, trigger_name: StringName, conte
 	used.append(card.id)
 	context["_responded"] = used
 	if card.zone != GameState.Zone.HAND:
-		emit(&"card_activated", {"card": card.id, "action": String(trigger_name)})
-		effect.call()
+		resolve_effect(card, func():
+			emit(&"card_activated", {"card": card.id, "action": String(trigger_name)})
+			effect.call())
 	elif script_of(card).enters_play_as_response():
 		effect.call()
 	else:
@@ -1372,7 +1426,7 @@ static func _trigger_subject(context: Dictionary) -> CardState:
 
 func _refresh() -> void:
 	for source in in_play_with_scripts().duplicate():
-		later(script_of(source).before_refresh.bind(self, source))
+		later(resolve_effect.bind(source, script_of(source).before_refresh.bind(self, source)))
 	later(_ready_and_raise_threat)
 
 func _ready_and_raise_threat() -> void:

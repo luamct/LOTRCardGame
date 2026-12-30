@@ -260,6 +260,7 @@ html{scroll-padding-top:72px}
 <tr><td><code>quest_resolved</code></td><td>willpower, threat</td><td>Mostra os totais da missão na caixa de ação</td></tr>
 <tr><td><code>decision_requested</code></td><td>player, type, kind</td><td>Vira UI: prompt e botão, cartas clicáveis, picker ou botões de opção</td></tr>
 <tr><td><code>round_started</code></td><td>round</td><td>Atualiza "Round N"</td></tr>
+<tr><td><code>effect_started</code>, <code>effect_ended</code></td><td><code>effect</code>, <code>card</code></td><td>Uma cópia da carta sobe pra pilha enquanto o texto dela acontece (<code>engine.resolve_effect</code>) e volta no fim</td></tr>
 <tr><td><code>stats_changed</code>, <code>zone_shuffled</code>, <code>card_played</code>, <code>card_attached</code>, <code>card_activated</code>, <code>mulligan</code>, <code>encounter_peeked</code>, <code>draw_prevented</code>, <code>first_player_changed</code>, <code>round_ended</code>, <code>phase_ended</code>, <code>setup_finished</code></td><td>varia</td><td>Só viram linhas no log (por <code>GameLog</code>); existem também para testes e animações futuras</td></tr>
 </tbody></table></div>
 </div></section>
@@ -295,7 +296,7 @@ html{scroll-padding-top:72px}
 <tr><td><code>ACTIVE_LOCATION</code></td><td><code>ActiveLocationArea</code>, à esquerda da staging</td></tr>
 <tr><td><code>ATTACHED</code></td><td>Debaixo do hospedeiro, aparecendo em cima</td></tr>
 <tr><td><code>SHADOW</code></td><td>Debaixo do inimigo, aparecendo embaixo, virada até ser revelada</td></tr>
-<tr><td><code>SET_ASIDE</code></td><td>Traição e evento que resolvem ficam ampliados na mesa (<code>ResolveSpot</code> e <code>PlayingSpot</code>, onde também espera o anexo sem alvo escolhido); o resto, escondido</td></tr>
+<tr><td><code>SET_ASIDE</code></td><td>Traição e evento que resolvem ficam ampliados na pilha (nó <code>Stack</code>), por onde passa toda carta jogada e onde aparecem os efeitos de <code>state.resolving</code>; o resto, escondido</td></tr>
 <tr><td><code>REMOVED</code>, <code>VICTORY_DISPLAY</code></td><td>Escondidas</td></tr>
 </tbody></table></div>
 <div>

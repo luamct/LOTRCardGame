@@ -62,7 +62,7 @@ func engage(enemy: CardState, player: int) -> void:
 	e.emit(&"enemy_engaged", {"card": enemy.id, "player": player})
 	var script := e.script_of(enemy)
 	if script != null:
-		e.later(script.after_engaged.bind(e, enemy, player))
+		e.later(e.resolve_effect.bind(enemy, script.after_engaged.bind(e, enemy, player)))
 
 # The enemies tied for the highest engagement cost at or below the player's threat
 func _engagement_candidates(player: int) -> Array[CardState]:
