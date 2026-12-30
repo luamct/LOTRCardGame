@@ -58,3 +58,20 @@ func test_the_action_banner_is_under_the_track_and_as_wide() -> void:
 	assert_eq(banner.size.x, track.size.x)
 	assert_true(banner.position.y >= track.end.y)
 	ui.free()
+
+func test_a_long_text_is_written_smaller_so_the_banner_stays_on_screen() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var ui := _open_ui()
+	ui.show_questing_panel()
+	ui.show_action("Choose a hero", &"commit", "CONFIRM")
+	assert_eq(ui.action_label.get_theme_font_size("font_size"), ScenarioUI.BANNER_FONT_SIZE)
+	for words in [30, 60, 400]:
+		ui.show_action("adventure ".repeat(words), &"commit", "CONFIRM")
+		await tree.process_frame
+		await tree.process_frame
+		assert_true(ui.action_label.get_theme_font_size("font_size") < ScenarioUI.BANNER_FONT_SIZE, "%d words" % words)
+		assert_true(ui.action_panel.size.y <= ScenarioUI.BANNER_MAX_HEIGHT, "%d words" % words)
+	ui.show_action("Choose a hero", &"commit", "CONFIRM")
+	assert_eq(ui.action_label.get_theme_font_size("font_size"), ScenarioUI.BANNER_FONT_SIZE)
+	assert_eq(ui.action_label.max_lines_visible, -1)
+	ui.free()

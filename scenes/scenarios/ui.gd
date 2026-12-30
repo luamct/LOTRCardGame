@@ -22,10 +22,17 @@ const LOG_LINES := 200
 const PICKER_CARD_SIZE := Vector2(150, 210)
 const ACTION_FONT := preload("res://assets/fonts/Matrix Bold.ttf")
 # The column at the bottom right: the phase track and, under it and as wide, the action
-# banner. The track stays put and the banner grows downward, with room for its longest text
+# banner. The track stays put, low enough for the card resolving above it to clear the
+# encounter deck, and the banner grows downward, as far as the margin below. A text that
+# doesn't fit there is written smaller, and cut only at the smallest size, so the button is
+# always on screen
 const COLUMN_MARGIN := 16.0
-const TRACK_TOP := -262.0
+const TRACK_TOP := -238.0
 const COLUMN_GAP := 8.0
+const BANNER_MAX_HEIGHT := -TRACK_TOP - PhaseTrack.HEIGHT - COLUMN_GAP - COLUMN_MARGIN
+const BANNER_PADDING := 14
+const BANNER_FONT_SIZE := 15
+const BANNER_MIN_FONT_SIZE := 10
 
 # Banner tag and accent color by decision kind. Optional windows are calm blue;
 # what the game is waiting on gets a warmer color, red for combat.
@@ -149,8 +156,7 @@ func show_action(prompt: String, kind: StringName, button_text: String):
 	var accent: Color = style[1]
 	action_tag.text = style[0]
 	action_tag.get_parent().get_theme_stylebox("panel").bg_color = accent
-	action_label.text = prompt
-	action_label.add_theme_color_override("font_color", Color.WHITE)
+	_write_prompt(prompt, Color.WHITE)
 	action_button.text = button_text
 	action_button.visible = button_text != ""
 	_style_button(action_button, accent)
@@ -161,18 +167,15 @@ func show_action(prompt: String, kind: StringName, button_text: String):
 
 # A passing message in the banner, like a card that can't be played now
 func warn_action(text: String):
-	action_label.text = text
-	action_label.add_theme_color_override("font_color", Color(1.0, 0.55, 0.5))
+	_write_prompt(text, Color(1.0, 0.55, 0.5))
 
 # A note in the banner while something is under way, like the payment a dragged card
 # would make; `restore` puts the prompt back
 func show_hint(text: String):
-	action_label.text = text
-	action_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6))
+	_write_prompt(text, Color(1.0, 0.9, 0.6))
 
 func restore_prompt(prompt: String):
-	action_label.text = prompt
-	action_label.add_theme_color_override("font_color", Color.WHITE)
+	_write_prompt(prompt, Color.WHITE)
 
 # ---------------------------------------------------------------- Boards
 
@@ -393,8 +396,8 @@ func _build_action_banner():
 	_action_style.bg_color = Color(0.05, 0.045, 0.04, 0.94)
 	_action_style.set_border_width_all(2)
 	_action_style.shadow_size = 8
-	_action_style.content_margin_left = 14
-	_action_style.content_margin_right = 14
+	_action_style.content_margin_left = BANNER_PADDING
+	_action_style.content_margin_right = BANNER_PADDING
 	_action_style.content_margin_top = 12
 	_action_style.content_margin_bottom = 14
 	var box := VBoxContainer.new()
@@ -419,7 +422,7 @@ func _build_action_banner():
 	action_label = Label.new()
 	action_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	action_label.add_theme_font_override("font", ACTION_FONT)
-	action_label.add_theme_font_size_override("font_size", 15)
+	action_label.add_theme_font_size_override("font_size", BANNER_FONT_SIZE)
 	action_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	action_label.add_theme_constant_override("outline_size", 3)
 	action_label.add_theme_constant_override("line_spacing", 4)
@@ -435,6 +438,43 @@ func _build_action_banner():
 	action_button.button_down.connect(func(): action_pressed.emit())
 	box.add_child(action_button)
 	action_panel.visible = false
+	action_panel.minimum_size_changed.connect(_fit_banner)
+
+func _write_prompt(text: String, color: Color):
+	action_label.text = text
+	action_label.add_theme_color_override("font_color", color)
+	_fit_banner()
+
+# The largest text that keeps the banner within its height. Runs again whenever anything
+# in the banner changes size, like the totals and the outcome coming and going, so it
+# measures the text itself: reading the label's size back would never settle
+func _fit_banner():
+	var room := BANNER_MAX_HEIGHT - _action_style.get_minimum_size().y
+	var box := action_label.get_parent()
+	for line: Control in box.get_children():
+		if line != action_label and line.visible:
+			room -= line.get_combined_minimum_size().y + box.get_theme_constant("separation")
+	var spacing := action_label.get_theme_constant("line_spacing")
+	var font_size := BANNER_FONT_SIZE
+	var fitting := _lines_in(room, font_size, spacing)
+	while _prompt_lines(font_size) > fitting and font_size > BANNER_MIN_FONT_SIZE:
+		font_size -= 1
+		fitting = _lines_in(room, font_size, spacing)
+	var most := fitting if _prompt_lines(font_size) > fitting else -1
+	if action_label.get_theme_font_size("font_size") != font_size:
+		action_label.add_theme_font_size_override("font_size", font_size)
+	if action_label.max_lines_visible != most:
+		action_label.max_lines_visible = most
+
+static func _lines_in(room: float, font_size: int, spacing: int) -> int:
+	return maxi(floori(room / (ACTION_FONT.get_height(font_size) + spacing)), 1)
+
+func _prompt_lines(font_size: int) -> int:
+	var text := TextParagraph.new()
+	text.width = PhaseTrack.WIDTH - 2 * BANNER_PADDING
+	text.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	text.add_string(action_label.text, ACTION_FONT, font_size)
+	return text.get_line_count()
 
 func _banner_line(box: VBoxContainer) -> RichTextLabel:
 	var line := RichTextLabel.new()
