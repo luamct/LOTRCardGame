@@ -25,6 +25,12 @@ const CORRECTION_TIME := 3.5
 const CLICK_DELAY := 0.25
 const PICTURE_SIZE := Vector2(286, 400)
 const GOLD := "#f0c465"
+const STAT_ICONS := {
+	"Willpower": preload("res://assets/icons/stats/willpower.svg"),
+	"Threat": preload("res://assets/icons/stats/threat.svg"),
+}
+const GOOD := Color("#8fd88a")
+const BAD := Color("#ff8a7a")
 const SHADE := preload("res://scenes/tutorial/coach_shade.gdshader")
 
 var _root := Control.new()
@@ -33,6 +39,7 @@ var _picture := TextureRect.new()
 var _panel := PanelContainer.new()
 var _title := Label.new()
 var _text := RichTextLabel.new()
+var _outcomes := VBoxContainer.new()
 var _correction := Label.new()
 var _count := Label.new()
 var _quiet: Button
@@ -109,6 +116,9 @@ func _build_panel() -> void:
 	_text.add_theme_color_override("default_color", Color(0.93, 0.9, 0.84))
 	_text.add_theme_constant_override("line_separation", 3)
 	box.add_child(_text)
+	_outcomes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_outcomes.add_theme_constant_override("separation", 8)
+	box.add_child(_outcomes)
 	_correction.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_correction.custom_minimum_size.x = WIDTH - 32
 	_correction.add_theme_font_size_override("font_size", 15)
@@ -132,6 +142,69 @@ func _build_panel() -> void:
 	_next.icon = _arrow(true)
 	_next.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
+# "Willpower > Threat", and under it what that brings, in a frame of its color
+func _outcome(outcome: Dictionary) -> Control:
+	var color := GOOD if outcome["good"] else BAD
+	var frame := PanelContainer.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(color, 0.1)
+	style.border_color = Color(color, 0.6)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(10)
+	frame.add_theme_stylebox_override("panel", style)
+	var lines := VBoxContainer.new()
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_theme_constant_override("separation", 4)
+	frame.add_child(lines)
+	var compared := _centered_row(lines)
+	_add_stat(compared, outcome["more"])
+	# The game's font draws quotation marks in the place of ">"
+	var greater := _add_words(compared, ">", 26, MenuStyle.GOLD)
+	greater.add_theme_font_override("font", ThemeDB.fallback_font)
+	_add_stat(compared, outcome["less"])
+	var result := _centered_row(lines)
+	_add_icon(result, _arrow(true), 14, color)
+	_add_words(result, outcome["then"], 18, color)
+	return frame
+
+func _centered_row(lines: Control) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	lines.add_child(row)
+	return row
+
+func _add_stat(row: Control, stat: String) -> void:
+	var pair := HBoxContainer.new()
+	pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pair.add_theme_constant_override("separation", 6)
+	row.add_child(pair)
+	_add_icon(pair, STAT_ICONS[stat], 22, MenuStyle.TEXT)
+	_add_words(pair, stat, 17, MenuStyle.TEXT)
+
+func _add_icon(row: Control, texture: Texture2D, side: float, color: Color) -> void:
+	var icon := TextureRect.new()
+	icon.texture = texture
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size = Vector2(side, side)
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	icon.modulate = color
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(icon)
+
+func _add_words(row: Control, words: String, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = words
+	label.add_theme_font_override("font", ScenarioUI.ACTION_FONT)
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	row.add_child(label)
+	return label
+
 # Temporary, while the texts are being revised: puts all the note says in the clipboard
 func _add_copy_button(row: Control) -> void:
 	_copy = MenuStyle.link(row, "Copy", func():
@@ -153,6 +226,8 @@ static func _to_copy(said: Dictionary) -> String:
 	if said.has("title"):
 		lines.append(said["title"])
 	lines.append(said["text"].replace("*", ""))
+	for outcome: Dictionary in said.get("outcomes", []):
+		lines.append("%s > %s => %s" % [outcome["more"], outcome["less"], outcome["then"]])
 	if said.has("why"):
 		lines.append("Wrong answer: " + said["why"])
 	return "\n".join(lines)
@@ -222,6 +297,12 @@ func _write(said: Dictionary) -> void:
 	_said = said
 	_copy.text = "Copy"
 	_text.text = _emphasis.sub(said["text"], "[color=%s]$1[/color]" % GOLD, true)
+	for old in _outcomes.get_children():
+		_outcomes.remove_child(old)
+		old.queue_free()
+	for outcome: Dictionary in said.get("outcomes", []):
+		_outcomes.add_child(_outcome(outcome))
+	_outcomes.visible = said.has("outcomes")
 	_correction.visible = false
 	_corrected_until = 0.0
 	var definition: CardData = CardDatabase.card_by_name(said["picture"]) if said.has("picture") else null

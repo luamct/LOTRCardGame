@@ -70,7 +70,11 @@ static func _first_round() -> Array[Lesson]:
 			func(engine: GameEngine, _moment): return engine.find_in_zone("Henamarth Riversong", GameState.Zone.PLAY_AREA, 0) != null),
 		Lesson.new(&"commit", {"decision": &"commit", "round": 1}, [
 			{"title": "The quest", "text": "This is the *staging area*, the dangers ahead. Each card there has a threat number: the spider's 2 and the road's 1 make *3*.", "targets": ["card:Forest Spider", "card:Old Forest Road"]},
-			{"title": "Willpower against threat", "text": "Send characters with *more willpower* than that threat, and the difference becomes progress. With less, the difference is added to *your* threat.", "targets": ["heroes", "allies"]},
+			{"title": "Willpower against threat", "text": "Send characters to beat that threat with their *willpower*. The difference is what you gain or suffer:",
+				"outcomes": [
+					{"more": "Willpower", "less": "Threat", "then": "Progress on the quest", "good": true},
+					{"more": "Threat", "less": "Willpower", "then": "Your threat increases", "good": false},
+				], "targets": ["heroes", "allies"]},
 			{"title": "The hard choice", "text": "Whoever quests is *exhausted*: they turn sideways, and can't defend or attack this round. And after you choose, *one more encounter card* is revealed. This is the heart of the game."},
 			], {"text": "Click *Éowyn* and *Henamarth*, then *CONFIRM*. Beravor and Théodred stay behind, to face the spider.",
 				"targets": ["card:Éowyn", "card:Henamarth Riversong", "button"],
@@ -84,13 +88,11 @@ static func _first_round() -> Array[Lesson]:
 		Lesson.new(&"staging", {"event": &"card_moved", "to": GameState.Zone.STAGING_AREA, "phase": GameState.Phase.QUEST, "round": 1}, [
 			{"title": "Staging", "text": "A location: another *Old Forest Road*, with 1 threat. Now the staging area adds up to *4*.", "targets": ["event_card"]},
 		]),
-		Lesson.new(&"before_resolving", {"decision": &"action_window", "step": &"after_staging", "round": 1}, [
-			{"title": "A last chance to act", "text": "Before the quest resolves the game stops here, in case you want to use an *Action*. The totals are in this box: your 5 willpower beats the 4 threat.", "targets": ["action"]},
-			], {"text": "That's enough. Press *PASS*.", "targets": ["button"],
-				"allow": {"pass": true}, "why": "You're already winning this one. Press PASS."}),
 		Lesson.new(&"progress", {"event": &"progress_changed", "phase": GameState.Phase.QUEST, "round": 1}, [
 			{"title": "Progress!", "text": "5 against 4: *1 progress* on the quest. It's a start.", "targets": ["quest"]},
-			{"title": "Travel, later", "text": "The next phase is *Travel*, the boot. We'll skip it for now and see it next round. On to the *Encounter* phase, the eye.", "targets": ["track"]},
+		]),
+		Lesson.new(&"travel_later", {"event": &"phase_started", "phase": GameState.Phase.TRAVEL, "round": 1}, [
+			{"title": "Travel, later", "text": "This is the *Travel* phase. We'll skip it for now and see it next round. On to the *Encounter* phase.", "targets": ["track"]},
 		]),
 		Lesson.new(&"no_travel_yet", {"decision": &"travel", "round": 1}, [], {"text": "", "skip": []}),
 		Lesson.new(&"engagement", {"decision": &"optional_engage", "round": 1}, [

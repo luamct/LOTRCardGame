@@ -12,11 +12,13 @@ var on: Dictionary
 # One more condition, when `on` isn't enough: func(engine, moment) -> bool, where moment is
 # the event or the Decision
 var when: Callable
-# Each {"text", "title", "targets", "picture", "spot"}: only the text is required.
+# Each {"text", "title", "targets", "picture", "spot", "outcomes"}: only the text is required.
 #   text     *words* between asterisks are written in gold
 #   targets  what is lit up while the rest darkens (Coach.outlines_of)
 #   picture  the name of a card shown large, with `spot`, a Rect2 of its art in fractions
 #            of its width and height, framed
+#   outcomes under the text, what each comparison brings: {"more", "less", "then", "good"},
+#            the first two in CoachBubble.STAT_ICONS
 var pages: Array = []
 # {"text", "targets"}: a note that stays while the player decides. With "allow", only that
 # answer is taken, and "why" says so to a player who tries another:

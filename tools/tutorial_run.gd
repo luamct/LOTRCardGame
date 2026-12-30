@@ -96,8 +96,8 @@ func _initialize() -> void:
 			_try_wrong_answers(scenario, decision, task, where)
 			if decision.kind == &"commit" and round_number == 1:
 				await _go_back_and_forth(scenario)
-			# Halfway, take one back, past the travel that was skipped: the task has to
-			# return, without its pages
+			# Halfway, take one back, past what the table answered by itself: the commitment
+			# has to be asked again, without its pages
 			if not undone and decision.kind == &"optional_engage":
 				undone = true
 				var pages := _pages
@@ -106,7 +106,7 @@ func _initialize() -> void:
 					await process_frame
 				if _pages != pages or current_scene.coach.is_talking():
 					problems.append("pages were repeated after an undo")
-				if current_scene.coach.task().get("allow", {}) != {"pass": true}:
+				if current_scene.coach.task().get("allow", {}) != {"cards": ["Éowyn", "Henamarth Riversong"]}:
 					problems.append("the task didn't come back after an undo")
 				continue
 		var answer: Variant

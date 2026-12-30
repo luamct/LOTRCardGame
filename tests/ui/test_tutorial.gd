@@ -140,6 +140,15 @@ func test_what_the_copy_button_takes() -> void:
 			assert_true(CoachBubble._to_copy(other.task).begins_with("[%s, task]\n" % other.id), other.id)
 			assert_true(other.task["why"] in CoachBubble._to_copy(other.task))
 
+func test_what_each_comparison_brings() -> void:
+	var page: Dictionary = {}
+	for lesson: Lesson in TutorialLessons.all():
+		for said: Dictionary in lesson.pages:
+			for outcome: Dictionary in said.get("outcomes", []):
+				page = said
+				assert_true(CoachBubble.STAT_ICONS.has(outcome["more"]) and CoachBubble.STAT_ICONS.has(outcome["less"]))
+	assert_true("Willpower > Threat => Progress on the quest\nThreat > Willpower => Your threat increases" in CoachBubble._to_copy(page))
+
 func test_tips_are_remembered_on_disk() -> void:
 	var path_before := FirstTips.settings_path
 	FirstTips.settings_path = SETTINGS
