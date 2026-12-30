@@ -5,7 +5,7 @@
 # The table is audited alone, with two players, and as the client of a network
 # game over ENet on localhost; the audits run in the background meanwhile. And two
 # processes play a network game through a local relay, the client crashing midway
-# and coming back.
+# and coming back. The tutorial is played from the first page on, on the real table.
 GODOT="${GODOT:-godot}"
 cd "$(dirname "$0")/.." || exit 1
 # Registers new class_name scripts before running
@@ -53,6 +53,10 @@ net_processes() {
 	fi
 }
 net_processes &
+{
+	"$GODOT" --headless --path . --fixed-fps 30 -s tools/tutorial_run.gd -- 40 > "$audits/tutorial.out" 2>&1
+	echo $? > "$audits/tutorial.result"
+} &
 for deck in assets/resources/decks/*.tres; do
 	name=$(basename "$deck" .tres)
 	out=$("$GODOT" --headless --path . -s tools/bot_games.gd -- 30 1 0.2 "deck=$name" 2>&1)
@@ -83,6 +87,13 @@ for log in "$audits"/*.log; do
 		echo "audit ${name#*-}: $(grep "Table audit" "$log")"
 	fi
 done
+if [ "$(cat "$audits/tutorial.result")" -ne 0 ]; then
+	failed=1
+	echo "TUTORIAL FAIL:"
+	grep -E "TUTORIAL|ERROR|Tutorial:" "$audits/tutorial.out"
+else
+	grep "Tutorial:" "$audits/tutorial.out"
+fi
 cat "$audits/net.result"
 grep -q "NETWORK FAIL" "$audits/net.result" && failed=1
 rm -rf "$audits"

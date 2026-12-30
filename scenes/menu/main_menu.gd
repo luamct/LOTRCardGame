@@ -6,6 +6,7 @@ extends Control
 # `-- host=ABCD`), the game goes straight there (LaunchArgs).
 
 const SCENE := "res://scenes/menu/main_menu.tscn"
+const BUTTON_HEIGHT := 38
 
 # Tests point it at a file of their own
 var last_save_path := SavedGame.LAST
@@ -13,6 +14,7 @@ var last_save_path := SavedGame.LAST
 var continue_button: Button
 var solo_button: Button
 var lobby_button: Button
+var tutorial_button: Button
 var load_button: Button
 var quit_button: Button
 var status_label: Label
@@ -38,7 +40,10 @@ func _ready() -> void:
 	_show_last_game()
 	Updates.changed.connect(_show_update)
 	_show_update()
-	(continue_button if not continue_button.disabled else solo_button).grab_focus()
+	# A new player starts with the tutorial; one with a game going has other things to do
+	if not continue_button.disabled:
+		ScenarioUI._style_button(tutorial_button, MenuStyle.QUIET)
+	(continue_button if not continue_button.disabled else tutorial_button).grab_focus()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if GameExit.is_back(event):
@@ -48,6 +53,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _play_solo() -> void:
 	SavedGame.keep_last(last_save_path)
+	LaunchArgs.spent = true
+	get_tree().change_scene_to_file(LaunchArgs.TABLE_SCENE)
+
+func _play_tutorial() -> void:
+	Coach.request()
 	LaunchArgs.spent = true
 	get_tree().change_scene_to_file(LaunchArgs.TABLE_SCENE)
 
@@ -66,6 +76,7 @@ func load_save(path: String) -> void:
 		_resume(save)
 
 func _resume(save: Dictionary) -> void:
+	Coach.start_over()
 	LaunchArgs.spent = true
 	UndoHistory.resume_from(save, "Saved game")
 	get_tree().change_scene_to_file(LaunchArgs.TABLE_SCENE)
@@ -126,7 +137,7 @@ func _use_update() -> void:
 
 func _build() -> void:
 	var column := MenuStyle.screen(self)
-	MenuStyle.eye(column, 120)
+	MenuStyle.eye(column, 88)
 	MenuStyle.title(column, "The Lord of the Rings", 52)
 	MenuStyle.title(column, "The Card Game", 28)
 
@@ -135,10 +146,14 @@ func _build() -> void:
 	update_button = MenuStyle.button(box, "Restart to update", MenuStyle.GOLD, _use_update)
 	continue_button = MenuStyle.button(box, "Continue", MenuStyle.GOLD, _continue_last)
 	_details_label = MenuStyle.small_label(box)
+	tutorial_button = MenuStyle.button(box, "Tutorial", MenuStyle.GOLD, _play_tutorial)
 	solo_button = MenuStyle.button(box, "Solo game", MenuStyle.GOLD, _play_solo)
 	lobby_button = MenuStyle.button(box, "Online lobby", MenuStyle.GOLD, func(): get_tree().change_scene_to_file(LaunchArgs.LOBBY_SCENE))
 	load_button = MenuStyle.button(box, "Load a save…", MenuStyle.GOLD, func(): _file_dialog.popup_centered_ratio(0.7))
 	quit_button = MenuStyle.button(box, "Quit", MenuStyle.QUIET, func(): get_tree().quit())
+	# Seven of them when there's an update: a little lower than elsewhere, to fit the screen
+	for button in [update_button, continue_button, tutorial_button, solo_button, lobby_button, load_button, quit_button]:
+		button.custom_minimum_size.y = BUTTON_HEIGHT
 	status_label = MenuStyle.small_label(box)
 	status_label.add_theme_color_override("font_color", MenuStyle.PROBLEM)
 	var version := "Version %d. " % UpdateBoot.version if UpdateBoot.enabled() else ""

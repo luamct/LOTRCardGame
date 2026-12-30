@@ -1,10 +1,11 @@
 class_name Scenario
 extends Node3D
 
-# Presentation root. Owns the GameEngine and the scene's nodes, and wires three
+# Presentation root. Owns the GameEngine and the scene's nodes, and wires four
 # helpers together:
 #   TableView       replays the engine's events on the table, rebuilds and audits it
 #   LocalController turns the local player's decisions into UI and input into answers
+#   Coach           explains the game: the tutorial's lessons and the first-time tips
 #   UndoHistory     undo and redo, by replaying fewer answers and reloading the scene
 #
 # In a network game (the autoload `Net` is in a game) the engine is the network's:
@@ -36,6 +37,7 @@ static var local_player := 0
 var engine := GameEngine.new()
 var view: TableView
 var controller: LocalController
+var coach: Coach
 var undo_history := UndoHistory.new()
 # Set in a network game
 var net: NetSession
@@ -48,6 +50,8 @@ func _ready():
 	add_child(view)
 	view.setup()
 	controller = LocalController.new(self)
+	coach = Coach.new(self)
+	add_child(coach)
 	ui.action_pressed.connect(controller.press_main_button)
 	ui.primary_shortcut.connect(controller.press_main_button.bind(true))
 	ui.undo_requested.connect(undo)
@@ -70,9 +74,12 @@ func _ready():
 	# `-- players=<n>` seats more players at this table; only player 1 is answered here
 	# (tools/table_audit.gd answers the others)
 	var player_count := 1
+	var opening: OpeningData = Coach.take_request()
 	for arg in LaunchArgs.current():
 		if arg.begins_with("seed="):
 			seed = int(arg.trim_prefix("seed="))
+		elif arg == "tutorial":
+			opening = load(Coach.OPENING)
 		elif arg.begins_with("players="):
 			player_count = clampi(int(arg.trim_prefix("players=")), 1, NetHost.MAX_SEATS)
 		elif arg.begins_with("deck="):
@@ -93,6 +100,9 @@ func _ready():
 				return
 			else:
 				push_warning("No saved game at %s" % path)
+	if opening != null:
+		seed = Coach.SEED
+		player.decklist = load(Coach.DECK)
 	if seed == 0:
 		seed = randi()
 	print("Seed: %d" % seed)
@@ -101,7 +111,7 @@ func _ready():
 	engine.answered.connect(view.on_answered)
 	# The other seats get decks that share no hero with this one
 	var decklists := GameSetup.seat_decks(player.decklist.resource_path, player_count)
-	engine.start(GameSetup.new(seed, scenario_data, decklists))
+	engine.start(GameSetup.new(seed, scenario_data, decklists, opening))
 	_add_players_panel()
 	for problem in player.decklist.problems():
 		ui.add_log("[color=#fc6]Not a legal deck: %s[/color]" % problem)
@@ -116,6 +126,7 @@ func _restore(save: Dictionary):
 		ui.add_log(line)
 	_add_players_panel()
 	view.rebuild()
+	coach.catch_up()
 	engine.event_emitted.connect(view.enqueue)
 	engine.answered.connect(view.on_answered)
 	controller.show_current()
@@ -167,7 +178,7 @@ func connected_players() -> Array:
 # A click on a resource coin picks it for the next payment
 func _input(event):
 	var click := event as InputEventMouseButton
-	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and not ScenarioUI.viewing_pile:
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and not ScenarioUI.table_is_covered():
 		var coin := _coin_at(click.position)
 		if coin != null and controller.coin_clicked(coin):
 			get_viewport().set_input_as_handled()
@@ -182,7 +193,7 @@ func _unhandled_input(event):
 	var click := event as InputEventMouseButton
 	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
 		return
-	if ScenarioUI.viewing_pile or ui.picker_panel.visible:
+	if ScenarioUI.table_is_covered() or ui.picker_panel.visible:
 		return
 	var camera := get_viewport().get_camera_3d()
 	if camera != null and encounter_deck.is_hit(camera.project_ray_origin(click.position), camera.project_ray_normal(click.position)):
@@ -210,7 +221,7 @@ func on_pile_clicked(card: Card):
 # headless: the tests and the table audit play this scene and would overwrite the save
 func save_game():
 	if DisplayServer.get_name() != "headless":
-		SavedGame.write(SavedGame.LAST, engine.to_save())
+		SavedGame.write(SavedGame.LAST if engine.setup.opening == null else SavedGame.TUTORIAL, engine.to_save())
 
 # ---------------------------------------------------------------- Entry points
 # Called by cards, the UI and tools (tools/table_audit.gd, probes)
@@ -257,6 +268,10 @@ func new_game():
 	if net != null:
 		net.request_new_game()
 	else:
+		if engine.setup.opening != null:
+			# After the tutorial comes a real game, which writes over the last one
+			SavedGame.keep_last()
+			LaunchArgs.spent = true
 		get_tree().reload_current_scene()
 
 # Leaves the game, saved, for the main menu; in a network game, leaves that too

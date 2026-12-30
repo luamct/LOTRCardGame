@@ -955,6 +955,8 @@ func _setup_game() -> void:
 			if _include(definition):
 				create_card(definition, player.index, GameState.Zone.DECK)
 		shuffle(GameState.Zone.DECK, player.index)
+	if setup.opening != null:
+		_put_on_top(state.zone(GameState.Zone.DECK, state.first_player), setup.opening.draws)
 
 	for definition in _encounter_cards(setup.scenario):
 		if _include(definition):
@@ -965,9 +967,25 @@ func _setup_game() -> void:
 
 	for player in state.players:
 		draw(player.index, STARTING_HAND_SIZE)
-	in_parallel(_offer_mulligan)
+	if setup.opening == null:
+		in_parallel(_offer_mulligan)
 	later(quest.reveal_first_stage)
 	later(_finish_setup)
+
+# Brings the cards with these names to the top of a deck, in this order
+func _put_on_top(ids: Array, names: Array[String]) -> void:
+	var top := []
+	for card_name in names:
+		var found := ids.filter(func(id: int): return id not in top and state.card(id).definition.name == card_name)
+		if found.is_empty():
+			push_error("The opening asks for %s, which is not in the deck" % card_name)
+			continue
+		top.append(found[0])
+	for id: int in top:
+		ids.erase(id)
+	top.reverse()
+	for id: int in top:
+		ids.push_front(id)
 
 func _include(definition: CardData) -> bool:
 	if CardScripts.is_implemented(definition):
@@ -997,6 +1015,9 @@ func _offer_mulligan(player: int) -> void:
 	)
 
 func _finish_setup() -> void:
+	# Only now: the first stage's setup takes cards from the encounter deck and shuffles it
+	if setup.opening != null:
+		_put_on_top(state.zone(GameState.Zone.ENCOUNTER_DECK), setup.opening.encounters)
 	emit(&"setup_finished")
 	_begin_round()
 

@@ -100,7 +100,7 @@ func remove_from_hand(card: Card):
 	adjust_cards_in_hand()
 
 func _input(event: InputEvent):
-	if event is InputEventMouseMotion and not ScenarioUI.viewing_pile:
+	if event is InputEventMouseMotion and not ScenarioUI.table_is_covered():
 		_update_focus(event.position)
 
 func _update_focus(screen_position: Vector2):

@@ -421,7 +421,7 @@ Vários personagens comprometidos juntos abrem uma janela cada um, na ordem em q
 - [x] Menu principal: continuar, jogo solo, lobby, abrir um save, sair; o ESC da mesa e do lobby volta pra ele
 - [ ] Escolha de cenário e de deck, e configurações, no menu
 - [x] Salvar e carregar partida solo pelo menu (a serialização já vem do M0)
-- [ ] Tutorial ou partida guiada
+- [x] Tutorial ou partida guiada
 
 **Distribuição**
 - [x] Compressão de texturas e tamanho dos scans: WebP de 1400 px em `assets/cards/`, originais fora do git

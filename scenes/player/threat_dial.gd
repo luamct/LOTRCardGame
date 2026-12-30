@@ -11,6 +11,7 @@ const EYE_SHADER := preload("res://scenes/player/threat_eye.gdshader")
 const EYE_SIZE := 96.0
 const NUMBER_SIZE := Vector2(72, 52)
 const NUMBER_FONT_SIZE := 42
+const SIZE := Vector2(EYE_SIZE + 6 + NUMBER_SIZE.x, EYE_SIZE)
 const ROLL_DURATION := 0.35
 const FLARE_DURATION := 0.9
 # The threat at which the eye starts to warm, and the one that loses the game

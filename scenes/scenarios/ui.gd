@@ -633,6 +633,12 @@ func _build_picker():
 # the quest (the stage in play and the ones ahead) open the same way. A click off the cards, ESC or the X closes it.
 # While it is open the table under it takes no mouse or keys
 static var viewing_pile := false
+
+# Whether something laid over the table keeps the mouse from it: a pile being viewed, or
+# the coach explaining something
+static func table_is_covered() -> bool:
+	return viewing_pile or Coach.covering
+
 var pile_viewer: Control
 var _pile_title: Label
 var _pile_row: HBoxContainer

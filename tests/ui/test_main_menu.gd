@@ -25,7 +25,7 @@ func test_without_a_save_there_is_nothing_to_continue() -> void:
 	assert_true(menu.continue_button.disabled)
 	assert_eq(menu._details_label.text, "No saved game yet")
 	assert_false(menu.solo_button.disabled)
-	assert_true(menu.solo_button.has_focus())
+	assert_true(menu.tutorial_button.has_focus(), "a new player starts with the tutorial")
 	_close(menu)
 
 func test_a_game_in_progress_can_be_continued() -> void:

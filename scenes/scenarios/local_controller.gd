@@ -72,12 +72,13 @@ func show_decision(decision: Decision):
 	if takes_by_itself(decision):
 		answer(decision.automatic, true)
 		return
+	# Nothing to do but pass, or a moment the player lets pass: answer right away
+	if decision.type == Decision.Type.ACTION_WINDOW and (decision.options.size() == 1 or _lets_pass(decision)):
+		answer({"type": "pass"}, true)
+		return
+	scenario.coach.decision_opened(decision)
 	match decision.type:
 		Decision.Type.ACTION_WINDOW:
-			# Nothing to do but pass, or a moment the player lets pass: answer right away
-			if decision.options.size() == 1 or _lets_pass(decision):
-				answer({"type": "pass"}, true)
-				return
 			_ask_on_table(decision, "PASS")
 		Decision.Type.SELECT_CARDS:
 			# Cards on the table or in the hand are chosen where they are; the picker is
@@ -125,6 +126,11 @@ static func player_labels(options: Array, names: Array, local: int) -> Array[Str
 func shown_decision() -> Decision:
 	return _decision
 
+# Shows the open decision again from scratch, when what the player may do changed
+func show_again():
+	_shown_version = -1
+	scenario.view.show_current_decision()
+
 func selectable_cards() -> Array[int]:
 	return _selectable
 
@@ -134,6 +140,8 @@ func _lets_pass(decision: Decision) -> bool:
 	return not full_control and decision.context.get("step", &"") not in STOPS
 
 func toggle_full_control():
+	if scenario.coach.is_leading():
+		return
 	full_control = not full_control
 	ui.show_full_control(full_control)
 	ui.add_log("[color=#fc6]Full control %s[/color]" % ("on: the table stops at every chance to act" if full_control
@@ -141,6 +149,8 @@ func toggle_full_control():
 
 # Shift+Space: passes this window and every other until the phase ends
 func pass_phase():
+	if scenario.coach.is_leading():
+		return
 	_passing_until = [engine.state.round_number, engine.state.phase]
 	if _decision != null and _decision.type == Decision.Type.ACTION_WINDOW:
 		answer({"type": "pass"})
@@ -175,6 +185,8 @@ func card_clicked(card: Card) -> bool:
 			if _decision.max_count == 1:
 				answer([card.card_id])
 				return true
+			if not scenario.coach.lets_pick(card.card_id):
+				return true
 			if card.card_id in _selected:
 				_selected.erase(card.card_id)
 			else:
@@ -206,7 +218,7 @@ func card_clicked(card: Card) -> bool:
 
 func card_dropped_to_play(card: Card) -> bool:
 	if _decision == null or _decision.type != Decision.Type.ACTION_WINDOW:
-		ui.warn_action("Cards are played when you may take an action: answer the question first")
+		_refuse("Cards are played when you may take an action: answer the question first")
 		return false
 	var option := {"type": "play", "card": card.card_id}
 	if option in _decision.options:
@@ -222,12 +234,22 @@ func card_dropped_to_play(card: Card) -> bool:
 			coin.spending = false
 		return false
 	var why := engine.play_blocker(_decision.player, engine.state.card(card.card_id))
-	ui.warn_action(why if why != "" else "%s can't be played now" % card.data.name)
+	_refuse(why if why != "" else "%s can't be played now" % card.data.name)
 	return false
+
+func _refuse(why: String):
+	ui.warn_action(why)
+	scenario.coach.correct(why)
 
 # `auto` marks an answer the table gave by itself, which undo skips
 # `player` answers for another seat at this table (tools/table_audit.gd)
 func answer(value: Variant, auto: bool = false, player: int = Scenario.local_player) -> bool:
+	# In the tutorial's first round only the answer being taught is taken
+	if not auto and player == Scenario.local_player and not scenario.coach.lets_answer(value):
+		# Its panel closed with the click: open it again
+		if _decision != null and not ui.action_panel.visible:
+			show_decision(_decision)
+		return false
 	# Answers the table gives by itself don't count: the player hasn't acted yet
 	if not auto:
 		scenario.view.release_peek()
@@ -253,6 +275,7 @@ func _show_waiting(open: Array):
 
 # The outline only ever shows the decision being answered, so it all goes with it
 func clear_prompt():
+	scenario.coach.decision_closed()
 	for card_id in _selectable:
 		cards[card_id].set_selectable(false)
 	_selectable.clear()
@@ -460,13 +483,13 @@ func _ask_on_table(decision: Decision, button_text: String):
 	ui.show_action(decision.prompt, decision.kind, button_text)
 	var outline := Color(ScenarioUI.accent_of(decision.kind), 0.55)
 	if decision.type == Decision.Type.SELECT_CARDS:
-		_mark_selectable(decision.options, outline)
+		_mark_selectable(scenario.coach.pickable(decision.options), outline)
 	else:
 		var usable := {}
 		for option: Dictionary in decision.options:
 			if option["type"] != "pass":
 				usable[option["card"]] = true
-		_mark_selectable(usable.keys(), outline)
+		_mark_selectable(scenario.coach.pickable(usable.keys()), outline)
 
 # Outlines the cards that answer the decision: on the table, or in the hand
 func _mark_selectable(card_ids: Array, color: Color):

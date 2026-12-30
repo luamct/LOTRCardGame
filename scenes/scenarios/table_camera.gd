@@ -141,7 +141,7 @@ func follow_decision(decision: Decision):
 
 func _unhandled_key_input(event: InputEvent):
 	var key := event as InputEventKey
-	if not key.pressed or key.echo or ScenarioUI.viewing_pile or key.is_command_or_control_pressed():
+	if not key.pressed or key.echo or ScenarioUI.table_is_covered() or key.is_command_or_control_pressed():
 		return
 	match key.keycode:
 		KEY_LEFT:
@@ -159,7 +159,7 @@ func _unhandled_key_input(event: InputEvent):
 	get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent):
-	if ScenarioUI.viewing_pile or scenario.ui.picker_panel.visible:
+	if ScenarioUI.table_is_covered() or scenario.ui.picker_panel.visible:
 		return
 	var pan := event as InputEventPanGesture
 	if pan != null:

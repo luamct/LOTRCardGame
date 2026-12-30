@@ -6,7 +6,7 @@ extends RefCounted
 # spent, so a click on "Solo game" starts a new game instead of loading `load=` again.
 
 const LOBBY := ["host", "join", "online", "direct", "relay", "port", "name", "ready", "start"]
-const TABLE := ["seed", "players", "deck", "load"]
+const TABLE := ["seed", "players", "deck", "load", "tutorial"]
 
 const TABLE_SCENE := "res://scenes/scenarios/scenario.tscn"
 const LOBBY_SCENE := "res://scenes/lobby/lobby.tscn"

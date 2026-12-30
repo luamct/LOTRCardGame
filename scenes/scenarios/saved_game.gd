@@ -8,6 +8,9 @@ const LAST := "user://last_game.save"
 # The game that was in LAST when a new solo game was started from the menu
 const PREVIOUS := "user://previous_game.save"
 
+# The guided game, kept apart from the games above
+const TUTORIAL := "user://tutorial.save"
+
 # {} when there is no file, or it isn't a save this game can open
 static func read(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
@@ -37,4 +40,6 @@ static func _is_save(saved: Dictionary) -> bool:
 	if not setup.has("seed") or not setup.get("scenario") is String or not setup.get("decklists") is Array:
 		return false
 	var paths: Array = [setup["scenario"]] + setup["decklists"]
+	if setup.has("opening"):
+		paths.append(setup["opening"])
 	return paths.size() > 1 and paths.all(func(path): return path is String and ResourceLoader.exists(path))

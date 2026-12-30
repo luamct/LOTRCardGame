@@ -177,16 +177,24 @@ func enqueue(event: Dictionary):
 
 func _process(delta):
 	_clock += delta
-	while not _events.is_empty() and _clock >= _busy_until:
-		var wait := _apply_event(_events.pop_front())
+	# While the coach explains something, the table waits
+	while not _events.is_empty() and _clock >= _busy_until and not scenario.coach.is_talking():
+		var event: Dictionary = _events.pop_front()
+		var wait := _apply_event(event)
+		if not is_same(event, _again):
+			scenario.coach.event_shown(event)
 		if wait > 0:
 			_busy_until = _clock + wait
-	if _answered and _events.is_empty():
+	if _answered and _events.is_empty() and not scenario.coach.is_talking():
 		show_current_decision()
 
 # Nothing left to animate: events applied, pauses over, no card in flight
 func is_settled() -> bool:
-	if not _events.is_empty() or _clock < _busy_until:
+	return _events.is_empty() and not scenario.coach.is_talking() and is_still()
+
+# No card in flight and no pause running, though more events may be waiting
+func is_still() -> bool:
+	if _clock < _busy_until:
 		return false
 	for card: Card in cards.values():
 		if card.is_moving():
@@ -638,6 +646,10 @@ func _place_stack():
 	player.get_node("View").add_child(_stack_spot)
 	_stack_spot.position = camera.position + Vector3((x - screen.x * 0.5) * per_pixel, -STACK_DISTANCE,
 		(bottom - screen.y * 0.5) * per_pixel - CARD_SIZE.y * 0.5 * _stack_scale)
+
+# The newest card held up, or null
+func top_of_stack() -> Card:
+	return _stack.back()["node"] if not _stack.is_empty() else null
 
 # Whether the card can be read where it is: held up, with nothing over it
 func is_readable_on_stack(card: Card) -> bool:

@@ -357,7 +357,7 @@ func get_3d_mouse_position(screen_position: Vector2) -> Vector3:
 	return result.get("position", Vector3.ZERO)
 
 func _input(event: InputEvent):
-	if ScenarioUI.viewing_pile:
+	if ScenarioUI.table_is_covered():
 		return
 	if not is_mouse_hovering or not (event is InputEventMouseMotion or event is InputEventMouseButton):
 		return

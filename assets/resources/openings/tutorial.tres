@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="OpeningData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/opening_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+draws = Array[String](["Henamarth Riversong", "Steward of Gondor", "Gandalf", "A Test of Will", "Erebor Hammersmith", "Unexpected Courage", "Hasty Stroke", "Snowbourn Scout"])
+encounters = Array[String](["Forest Gate", "Mountains of Mirkwood", "The Necromancer's Reach", "Dol Guldur Orcs"])
