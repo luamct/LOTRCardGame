@@ -38,7 +38,7 @@ static func all() -> Array[Lesson]:
 
 static func _introduction() -> Array[Lesson]:
 	return [Lesson.new(&"welcome", {"event": &"setup_finished"}, [
-		{"title": "Welcome to Mirkwood", "text": "You lead three heroes through the forest. Nobody plays against you: the game itself does, with the *encounter deck*.", "targets": ["encounter_deck"]},
+		{"title": "Welcome to Mirkwood", "text": "You lead 3 heroes through the forest. The *encounter deck* is your enemy.", "targets": ["encounter_deck"]},
 		{"title": "How you win", "text": "This is your *quest*. Put 8 progress on it to finish this stage. Finish the last stage and you win.", "targets": ["quest"]},
 		{"title": "How you lose", "text": "This is your *threat*: how much the Enemy has noticed you. It rises every round, and *at 50 you lose*. You also lose if all your heroes die.", "targets": ["threat"]},
 		{"title": "Your heroes", "text": "They start on the table and do everything: they pay for your cards, quest, defend and attack. Let's read one.", "targets": ["heroes"]},
