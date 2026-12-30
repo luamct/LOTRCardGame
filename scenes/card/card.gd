@@ -472,6 +472,26 @@ func fly_to_deck(target: Callable, target_rotation: Vector3, eye: Vector3, durat
 		scale = Vector3.ONE * lerpf(from.basis.get_scale().x, 1.0, t)
 	, duration)
 
+# From the discard pile beside the deck, with the whole pile, for it to be shuffled. The
+# cards are one block that turns over: each keeps its `pile_height` along the block's own
+# up. Turning each where it is would put them all through one another halfway, on their
+# sides. The block is lifted as far as its edge hangs down, and to the deck's top before
+# it is over the deck. It doesn't grow on the way: the cards would get thicker than the
+# room between them
+func fly_with_pile(target: Callable, pile_height: float, target_rotation: Vector3, duration: float) -> Tween:
+	return _fly(func(t: float, from: Transform3D, from_rotation: Vector3):
+		var base := from.origin - from.basis.y.normalized() * pile_height
+		var landing: Vector3 = target.call()
+		var along := _ease_in_out(t)
+		var bottom := base.lerp(landing, along)
+		bottom.y = lerpf(base.y, landing.y, smoothstep(0.0, PILE_RISE_END, along))
+		rotation_degrees = from_rotation.lerp(target_rotation, along)
+		scale = Vector3.ONE * lerpf(from.basis.get_scale().x, 1.0, t)
+		var up := basis.y.normalized()
+		bottom.y += sqrt(maxf(1.0 - up.y * up.y, 0.0)) * width * 0.5
+		position = bottom + up * pile_height
+	, duration)
+
 var _shadowless := false
 
 func _fly(pose: Callable, duration: float) -> Tween:
@@ -499,6 +519,7 @@ static func _on_screen_path(from: Vector3, to: Vector3, eye: Vector3, along: flo
 const DRAW_RISE_END := 0.35
 const DRAW_ARC := 2.8
 const DRAW_TURN := Vector2(0.26, 0.68)
+const PILE_RISE_END := 0.35
 const RETURN_TURN := Vector2(0.25, 0.65)
 
 const FLIGHT_DISTANCE := 4.0

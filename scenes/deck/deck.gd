@@ -66,7 +66,14 @@ func take(card: Card):
 # The card flies onto the pile and is freed: from then on it is only data again
 func put(card: Card):
 	set_count(count + 1)
-	_land(card)
+	if card.zone != Card.Zone.DISCARD:
+		_land(card)
+		return
+	# A discard pile shuffled back leaves all at once, one card on another
+	var pile_height := card.position.y - CARD_THICKNESS
+	_lay_off(card)
+	card.fly_with_pile(_top, pile_height, Vector3(0, card.rotation_at_rest, 180), RETURN_FROM_HAND_DURATION) \
+		.finished.connect(card.queue_free)
 
 # From the hand, seen by the camera at `eye` (in world space)
 func put_from_hand(card: Card, eye: Vector3):
@@ -75,7 +82,7 @@ func put_from_hand(card: Card, eye: Vector3):
 	card.fly_to_deck(_top, Vector3(0, card.rotation_at_rest, 180), to_local(eye), RETURN_FROM_HAND_DURATION) \
 		.finished.connect(card.queue_free)
 
-# Whether a card from the hand is still flying to the pile
+# Whether a card is still flying to the pile
 func is_receiving() -> bool:
 	return get_children().any(func(node: Node): return node is Card and node.is_moving())
 

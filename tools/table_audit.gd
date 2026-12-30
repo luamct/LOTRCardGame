@@ -135,10 +135,11 @@ func _initialize() -> void:
 			problems.append("desync")
 	quit(1 if not problems.is_empty() or not logger.errors.is_empty() else 0)
 
-# Two cards of the hand, on their way to it from the deck, or back to the deck, that cut
+# Two cards of the hand, on their way to it from a deck, or back to a deck, that cut
 # through each other in this frame: "" when none do. A dragged card goes where the mouse does
 func _crossing_cards(scenario) -> String:
-	var shown: Array = scenario.player.cards_container.get_children() + scenario.player.deck.get_children()
+	var shown: Array = scenario.player.cards_container.get_children() + scenario.player.deck.get_children() \
+		+ scenario.encounter_deck.get_children()
 	shown = shown.filter(func(node): return "card_id" in node and node.visible)
 	for i in shown.size():
 		for j in range(i + 1, shown.size()):
