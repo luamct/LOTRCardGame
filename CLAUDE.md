@@ -25,7 +25,7 @@ Preferências do usuário. As novas, quando forem sobre este projeto, entram aqu
 | Nome | Caminho | Função |
 |---|---|---|
 | `Boot` | `update/update_boot.gd` | Põe a atualização baixada por cima da instalação (`UpdateBoot`). **Tem que ser o primeiro**: só o que carrega depois dele vem do pacote |
-| `Debug` | `scenes/global/debug.tscn` | `draw_line` / `draw_sphere` via `ImmediateMesh`; liga a tela cheia, a menos que o jogo rode com `-- windowed` |
+| `Debug` | `scenes/global/debug.tscn` | `draw_line` / `draw_sphere` via `ImmediateMesh`; liga a tela cheia, a menos que o jogo rode com `-- windowed`, no último monitor pra onde o jogador moveu o jogo (`ScreenMemory`, `scenes/global/screen_memory.gd`, guardado em `user://settings.cfg`; se ele não estiver conectado, no principal do sistema) |
 | `Enums` | `scenes/global/enums.gd` | `Enums.TurnPhase` |
 | `CardDatabase` | `scenes/global/card_database.tscn` | Carrega todos os `.tres` de `assets/resources/cards/` no boot; busca por `card_by_name()` |
 | `Exit` | `scenes/global/game_exit.gd` | As saídas do jogo (`GameExit`): **Shift+ESC** fecha direto de qualquer tela; fechar a janela (botão ou Cmd+Q) sai do mesmo jeito, salvando a mesa e deixando a partida em rede. Quem trata o ESC pergunta `GameExit.is_back(event)`, pra não engolir o Shift+ESC |

@@ -31,6 +31,9 @@ func _ready():
 	# that should not take over the screen. Switching this way round avoids leaving
 	# macOS fullscreen, which finishes asynchronously and ignores a new window size.
 	if "windowed" not in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+		var screen_memory := ScreenMemory.new()
+		screen_memory.restore()
+		add_child(screen_memory)
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	mesh = ImmediateMesh.new()
 	mat.no_depth_test = true
