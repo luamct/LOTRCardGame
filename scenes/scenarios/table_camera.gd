@@ -8,9 +8,9 @@ extends Node
 # to it). ↓ comes back to the local board.
 #
 # The camera rig is the Player's View node: moving it moves the camera together with
-# the hand, the dragging surface and the reading copy, which all live under it. What
+# the hand, the stack (where cards resolve), the dragging surface and the reading copy, which all live under it. What
 # belongs to no player (staging area, active location, quest, encounter deck and
-# discard, the spot where a card resolves) hangs from `band`, which follows the camera
+# discard) hangs from `band`, which follows the camera
 # sideways, so it is always in front of whoever looks.
 
 const SLIDE_DURATION := 0.35

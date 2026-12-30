@@ -24,7 +24,9 @@ const SHORT_PAUSE := 0.3
 const RETURN_GAP := 0.12
 # The stack: where every card played and every effect is held up while it resolves, on
 # screen above the phase track, over no card that could be chosen as its target. The
-# newest is there, and the ones it answers move to its left
+# newest is there, and the ones it answers move to its left. It hangs from the camera's
+# rig, like the hand, so its cards face the screen instead of lying on the table; this is
+# where it is over the table with the camera on the local board
 const STACK_SPOT := Vector3(24.9, 3, 11.2)
 const STACK_SCALE := 1.6
 # A quest card lies on its side
@@ -90,8 +92,11 @@ func setup():
 	band.name = "EncounterBand"
 	scenario.add_child(band)
 	for node: Node3D in [scenario.staging_area, scenario.active_location_area, scenario.quests_area,
-			scenario.encounter_deck, _encounter_discard, _stack_spot]:
+			scenario.encounter_deck, _encounter_discard]:
 		node.reparent(band)
+	# The camera looks straight down its rig, so a card with no turn of its own faces it
+	_stack_spot.reparent(player.get_node("View"))
+	_stack_spot.rotation = Vector3.ZERO
 	_add_under_table()
 	add_child(sounds)
 	table_camera = TableCamera.new(scenario)
@@ -663,8 +668,12 @@ func _copy_of(card_id: int, what: Held, effect: int = -1):
 	var original: Card = cards.get(card_id)
 	if original != null and original.visible:
 		copy.global_position = original.global_position + Vector3.UP * 0.1
-		copy.rotation_degrees.y = original.global_rotation_degrees.y
+		copy.rotation = _turn_on_stack(original)
 	_hold_up(copy, what, effect)
+
+# How a card lies on the table, as the stack, tilted with the camera, sees it
+func _turn_on_stack(card: Card) -> Vector3:
+	return (_stack_spot.global_basis.inverse() * card.global_basis.orthonormalized()).get_euler()
 
 # The copy goes back into its card, or shrinks away when that isn't on the table
 func _send_back(entry: Dictionary):
@@ -674,7 +683,8 @@ func _send_back(entry: Dictionary):
 	var original: Card = cards.get(copy.card_id)
 	var shown := original != null and original.visible
 	var to := _stack_spot.to_local(original.global_position) if shown else copy.position
-	copy.move_to(to, copy.rotation_degrees, 0.3, 0.0, 1.0 if shown else 0.05).finished.connect(copy.queue_free)
+	var turn := _turn_on_stack(original) * (180.0 / PI) if shown else copy.rotation_degrees
+	copy.move_to(to, turn, 0.3, 0.0, 1.0 if shown else 0.05).finished.connect(copy.queue_free)
 
 func _show_effect(effect: int, card_id: int) -> float:
 	for entry in _stack:
