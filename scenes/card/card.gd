@@ -202,6 +202,9 @@ func enter_highlight():
 	# A face-down card hides who it is: no enlarged view, which would show its front
 	if face_down:
 		return
+	# Held up while it resolves, it is as big as its enlarged view
+	if scenario.view.is_readable_on_stack(self):
+		return
 	if zone == Zone.HAND:
 		reading_viewport.highlight_hand_card(self)
 	elif zone == Zone.BATTLEFIELD:

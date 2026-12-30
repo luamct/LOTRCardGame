@@ -23,15 +23,17 @@ const SHORT_PAUSE := 0.3
 # Between one card and the next going from the hand back to the deck, so they never cross
 const RETURN_GAP := 0.12
 # The stack: where every card played and every effect is held up while it resolves, on
-# screen above the phase track, over no card that could be chosen as its target. The
-# newest is there, and the ones it answers move to its left. It hangs from the camera's
-# rig, like the hand, so its cards face the screen instead of lying on the table; this is
-# where it is over the table with the camera on the local board
-const STACK_SPOT := Vector3(24.9, 3, 11.2)
-const STACK_SCALE := 1.6
-# A quest card lies on its side
-const STACK_QUEST_SCALE := 1.15
-const STACK_STEP := 8.3
+# screen just above the phase track and centered on it, as big as the copy shown for
+# reading. The newest is there, and the ones it answers stick out to its left. It hangs
+# from the camera's rig, like the hand, so its cards face the screen instead of lying on
+# the table, this far from the camera
+const STACK_DISTANCE := 24.0
+const STACK_GAP := 5.0
+const CARD_SIZE := Vector2(5, 7)
+# How much of an older card shows, in card widths: all that shows of them together
+const STACK_STEP := 0.72
+# A quest card lies on its side: as wide as the track
+const STACK_QUEST_SIZE := 0.8
 # How long each stays there at least, flight included, so it can be read. One that waited
 # for the player to choose was there long enough, and goes on at once
 const PASSING_HOLD := 0.85
@@ -67,6 +69,7 @@ var _busy_until: float = 0.0
 var _again: Dictionary = {}
 var _encounter_discard: Node3D
 var _stack_spot: Node3D
+var _stack_scale := 1.0
 # What is held up, oldest first: {"node": Card, "what": Held, "effect": its id in
 # state.resolving, "since": when it got there}
 var _stack: Array[Dictionary] = []
@@ -86,7 +89,6 @@ func _init(owner: Scenario) -> void:
 
 func setup():
 	_encounter_discard = _pile("EncounterDiscard", scenario.encounter_deck.position + Vector3(-6, 0, 0))
-	_stack_spot = _pile("Stack", STACK_SPOT)
 	_offstage = _pile("Offstage", Vector3(0, -5, 0))
 	var band := Node3D.new()
 	band.name = "EncounterBand"
@@ -94,9 +96,7 @@ func setup():
 	for node: Node3D in [scenario.staging_area, scenario.active_location_area, scenario.quests_area,
 			scenario.encounter_deck, _encounter_discard]:
 		node.reparent(band)
-	# The camera looks straight down its rig, so a card with no turn of its own faces it
-	_stack_spot.reparent(player.get_node("View"))
-	_stack_spot.rotation = Vector3.ZERO
+	_place_stack()
 	_add_under_table()
 	add_child(sounds)
 	table_camera = TableCamera.new(scenario)
@@ -624,16 +624,35 @@ func _hold_up(card: Card, what: Held, effect: int = -1):
 	_stack.append({"node": card, "what": what, "effect": effect, "since": since})
 	_arrange_stack()
 
+# The camera looks straight down its rig, so a card with no turn of its own faces it
+func _place_stack():
+	var camera := player.camera
+	var reading: ReadingViewport = player.get_node("%ReadingViewport")
+	_stack_scale = STACK_DISTANCE / (camera.position.y - reading.position.y)
+	var screen := get_viewport().get_visible_rect().size
+	var per_pixel := 2.0 * STACK_DISTANCE * tan(deg_to_rad(camera.fov * 0.5)) / screen.y
+	var x := screen.x - ScenarioUI.COLUMN_MARGIN - PhaseTrack.WIDTH * 0.5
+	var bottom := screen.y + ScenarioUI.TRACK_TOP - STACK_GAP
+	_stack_spot = Node3D.new()
+	_stack_spot.name = "Stack"
+	player.get_node("View").add_child(_stack_spot)
+	_stack_spot.position = camera.position + Vector3((x - screen.x * 0.5) * per_pixel, -STACK_DISTANCE,
+		(bottom - screen.y * 0.5) * per_pixel - CARD_SIZE.y * 0.5 * _stack_scale)
+
+# Whether the card can be read where it is: held up, with nothing over it
+func is_readable_on_stack(card: Card) -> bool:
+	return not _stack.is_empty() and _stack[-1]["node"] == card and card.data.type != "Quest"
+
 func _arrange_stack():
 	for i in _stack.size():
 		var card: Card = _stack[i]["node"]
 		var older := _stack.size() - 1 - i
 		# Past two they overlap, the newest on top
-		var step := STACK_STEP / maxi(_stack.size() - 1, 1)
+		var step := STACK_STEP * CARD_SIZE.x * _stack_scale / maxi(_stack.size() - 1, 1)
 		var at := Vector3(-older * step, 0.05 * i, 0)
 		if _stack[i].get("at") != at:
 			_stack[i]["at"] = at
-			var size := STACK_QUEST_SCALE if card.data.type == "Quest" else STACK_SCALE
+			var size := _stack_scale * (STACK_QUEST_SIZE if card.data.type == "Quest" else 1.0)
 			card.move_to(at, Vector3(0, card.rotation_at_rest, 0), 0.35, 0.0, size)
 
 func _let_go(entry: Dictionary):
