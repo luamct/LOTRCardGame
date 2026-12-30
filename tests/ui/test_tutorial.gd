@@ -131,6 +131,15 @@ func test_every_lesson_and_tip_is_well_formed() -> void:
 		for tip in lesson.teaches:
 			assert_true(tip in tips, "%s teaches %s, which is no tip" % [lesson.id, tip])
 
+func test_what_the_copy_button_takes() -> void:
+	var lesson: Lesson = TutorialLessons.all()[0]
+	assert_eq(CoachBubble._to_copy(lesson.pages[0]), "[welcome, page 1 of 8]\nWelcome to Mirkwood\n"
+		+ "You lead 3 heroes through the forest. The encounter deck is your enemy.")
+	for other: Lesson in TutorialLessons.all():
+		if other.task.has("allow"):
+			assert_true(CoachBubble._to_copy(other.task).begins_with("[%s, task]\n" % other.id), other.id)
+			assert_true(other.task["why"] in CoachBubble._to_copy(other.task))
+
 func test_tips_are_remembered_on_disk() -> void:
 	var path_before := FirstTips.settings_path
 	FirstTips.settings_path = SETTINGS

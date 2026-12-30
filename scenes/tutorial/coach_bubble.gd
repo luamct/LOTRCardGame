@@ -47,6 +47,9 @@ var _corrected_until := 0.0
 var _clock := 0.0
 var _spot := Rect2()
 var _dim := 0.0
+# Temporary, with _add_copy_button and _to_copy
+var _copy: Button
+var _said := {}
 var _emphasis := RegEx.create_from_string("\\*(.+?)\\*")
 
 func _init() -> void:
@@ -90,7 +93,12 @@ func _build_panel() -> void:
 	_title.add_theme_font_override("font", ScenarioUI.ACTION_FONT)
 	_title.add_theme_font_size_override("font_size", 20)
 	_title.add_theme_color_override("font_color", MenuStyle.GOLD)
-	box.add_child(_title)
+	var top := HBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(top)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(_title)
+	_add_copy_button(top)
 	_text.bbcode_enabled = true
 	_text.fit_content = true
 	_text.scroll_active = false
@@ -123,6 +131,31 @@ func _build_panel() -> void:
 	_next = _button(row, "", MenuStyle.GOLD, func(): next_pressed.emit())
 	_next.icon = _arrow(true)
 	_next.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+# Temporary, while the texts are being revised: puts all the note says in the clipboard
+func _add_copy_button(row: Control) -> void:
+	_copy = MenuStyle.link(row, "Copy", func():
+		DisplayServer.clipboard_set(_to_copy(_said))
+		_copy.text = "Copied")
+	_copy.focus_mode = Control.FOCUS_NONE
+	_copy.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_copy.add_theme_font_size_override("font_size", 13)
+
+# Its address in the script, the title, the text and what is said to a wrong answer
+static func _to_copy(said: Dictionary) -> String:
+	var lines: Array[String] = []
+	for lesson: Lesson in TutorialLessons.all() + FirstTips.all():
+		if lesson.task.get("text", "") == said["text"]:
+			lines.append("[%s, task]" % lesson.id)
+		for i in lesson.pages.size():
+			if lesson.pages[i]["text"] == said["text"]:
+				lines.append("[%s, page %d of %d]" % [lesson.id, i + 1, lesson.pages.size()])
+	if said.has("title"):
+		lines.append(said["title"])
+	lines.append(said["text"].replace("*", ""))
+	if said.has("why"):
+		lines.append("Wrong answer: " + said["why"])
+	return "\n".join(lines)
 
 # The arrow keys do the same as the buttons. Drawn here: the fonts have no arrows
 static func _arrow(right: bool) -> ImageTexture:
@@ -186,7 +219,8 @@ func is_open() -> bool:
 
 func _write(said: Dictionary) -> void:
 	_title.text = said.get("title", "")
-	_title.visible = _title.text != ""
+	_said = said
+	_copy.text = "Copy"
 	_text.text = _emphasis.sub(said["text"], "[color=%s]$1[/color]" % GOLD, true)
 	_correction.visible = false
 	_corrected_until = 0.0
