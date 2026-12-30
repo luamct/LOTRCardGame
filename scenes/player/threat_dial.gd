@@ -11,7 +11,7 @@ const EYE_SHADER := preload("res://scenes/player/threat_eye.gdshader")
 const EYE_SIZE := 96.0
 const NUMBER_SIZE := Vector2(72, 52)
 const NUMBER_FONT_SIZE := 42
-const SIZE := Vector2(EYE_SIZE + 6 + NUMBER_SIZE.x, EYE_SIZE)
+const GAP := 6
 const ROLL_DURATION := 0.35
 const FLARE_DURATION := 0.9
 # The threat at which the eye starts to warm, and the one that loses the game
@@ -30,7 +30,7 @@ func _init():
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 6)
+	row.add_theme_constant_override("separation", GAP)
 	add_child(row)
 
 	_material.shader = EYE_SHADER
@@ -47,6 +47,10 @@ func _init():
 	row.add_child(_numbers)
 	_label = _number_label("")
 	_numbers.add_child(_label)
+
+# The eye and the number, on screen
+func outline() -> Rect2:
+	return Rect2(global_position, Vector2(EYE_SIZE + GAP + _label.get_minimum_size().x, EYE_SIZE))
 
 func set_threat(threat: int):
 	if threat == value:

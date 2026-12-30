@@ -14,9 +14,9 @@ var on: Dictionary
 var when: Callable
 # Each {"text", "title", "targets", "picture", "spot"}: only the text is required.
 #   text     *words* between asterisks are written in gold
-#   targets  what is lit up while the rest darkens (Coach.rects_of)
-#   picture  the name of a card shown large, with `spot`, a point of its art as fractions
-#            of its width and height, circled
+#   targets  what is lit up while the rest darkens (Coach.outlines_of)
+#   picture  the name of a card shown large, with `spot`, a Rect2 of its art in fractions
+#            of its width and height, framed
 var pages: Array = []
 # {"text", "targets"}: a note that stays while the player decides. With "allow", only that
 # answer is taken, and "why" says so to a player who tries another:

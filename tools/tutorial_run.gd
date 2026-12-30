@@ -98,6 +98,8 @@ func _initialize() -> void:
 				problems.append("%s: no answer is taught" % where)
 				break
 			_try_wrong_answers(scenario, decision, task, where)
+			if decision.kind == &"commit":
+				await _go_back_and_forth(scenario)
 			# Halfway, take one back: the task has to return, without its pages
 			if not undone and decision.kind == &"travel":
 				undone = true
@@ -166,6 +168,40 @@ func _turn_by_hand(coach, with_key: bool) -> void:
 		problems.append("%s didn't turn the page" % ("Space" if with_key else "a click"))
 		coach.next()
 
+# The left arrow rereads the pages, first to last, and the right one comes back to the
+# same task without the game having moved
+func _go_back_and_forth(scenario) -> void:
+	var coach = scenario.coach
+	var task: Dictionary = coach.task()
+	var answers: int = scenario.engine.history.size()
+	var steps := 0
+	while steps < 100:
+		var page: Dictionary = coach.page()
+		await _press(KEY_LEFT)
+		if coach.page() == page:
+			break
+		steps += 1
+	if steps != _pages:
+		problems.append("the left arrow went back %d pages of %d" % [steps, _pages])
+	if scenario.answer({"type": "pass"}):
+		problems.append("an answer was taken while rereading")
+	for i in steps:
+		if coach.page().is_empty():
+			problems.append("the right arrow left the pages after %d of %d" % [i, steps])
+		await _press(KEY_RIGHT)
+	for i in 10:
+		await process_frame
+	if not coach.page().is_empty() or coach.task() != task or not coach.bubble.is_open() or scenario.engine.history.size() != answers:
+		problems.append("the right arrow didn't come back to the task")
+
+func _press(keycode: Key) -> void:
+	for pressed in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = keycode
+		key.pressed = pressed
+		root.push_input(key)
+	await process_frame
+
 # Leaving on the first page gives the same game with nothing held back
 func _check_skipping(coach_script: GDScript) -> void:
 	coach_script.request()
@@ -184,7 +220,20 @@ func _check_skipping(coach_script: GDScript) -> void:
 	if not current_scene.answer({"type": "pass"}):
 		problems.append("the table takes no answer after skipping")
 
+# An outline follows its card: the diagonals of the four corners cross where the camera
+# shows the middle of the card, which a box around it in perspective would miss
+func _check_outlines(scenario, coach) -> void:
+	for card in scenario.player.heroes_area.cards:
+		var outline: PackedVector2Array = coach.outlines_of(["card:" + card.data.name])[0]
+		if outline.size() != 4:
+			continue
+		var middle: Vector2 = scenario.player.camera.unproject_position(card.global_position)
+		var crossing = Geometry2D.segment_intersects_segment(outline[0], outline[2], outline[1], outline[3])
+		if crossing == null or crossing.distance_to(middle) > 1.0:
+			problems.append("the outline of %s is off center" % card.data.name)
+
 func _check_page(scenario, coach, shown: Dictionary) -> void:
+	_check_outlines(scenario, coach)
 	var page: Dictionary = coach.page()
 	_pages += 1
 	if _talkative:
@@ -193,7 +242,7 @@ func _check_page(scenario, coach, shown: Dictionary) -> void:
 		problems.append("said twice: %s" % page["text"])
 	shown[page["text"]] = true
 	for target in page.get("targets", []):
-		if coach.rects_of([target], page.get("event", {})).is_empty():
+		if coach.outlines_of([target], page.get("event", {})).is_empty():
 			problems.append("'%s' points at %s, which isn't on screen" % [page.get("title", ""), target])
 	# The table doesn't take answers while it talks
 	var decision = scenario.controller.shown_decision()
@@ -216,7 +265,7 @@ func _try_wrong_answers(scenario, decision, task: Dictionary, where: String) -> 
 			problems.append("%s: took %s, which isn't what it teaches" % [where, value])
 		_refused += 1
 	for target in task.get("targets", []):
-		if scenario.coach.rects_of([target]).is_empty():
+		if scenario.coach.outlines_of([target]).is_empty():
 			problems.append("%s: the task points at %s, which isn't on screen" % [where, target])
 
 func _taught_answer(coach, decision, allow: Dictionary) -> Variant:

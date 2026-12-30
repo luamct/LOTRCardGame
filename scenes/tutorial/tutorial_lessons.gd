@@ -11,10 +11,15 @@ extends RefCounted
 
 const GUIDED_ROUNDS := 2
 
-# Where things are printed on a card, as fractions of its width and height
-const COST := Vector2(0.187, 0.085)
-const SPHERE := Vector2(0.1, 0.9)
-const ENGAGEMENT := Vector2(0.184, 0.084)
+# Where things are printed on a card, as fractions of its width and height, measured on
+# the scans of the cards shown here: the number with its symbol, or its whole medallion
+const WILLPOWER := Rect2(0.128, 0.171, 0.13, 0.06)
+const ATTACK := Rect2(0.128, 0.247, 0.13, 0.06)
+const DEFENSE := Rect2(0.128, 0.326, 0.13, 0.066)
+const HIT_POINTS := Rect2(0.112, 0.456, 0.16, 0.114)
+const COST := Rect2(0.116, 0.028, 0.155, 0.146)
+const SPHERE := Rect2(0.04, 0.875, 0.15, 0.11)
+const ENGAGEMENT := Rect2(0.11, 0.046, 0.15, 0.08)
 
 static func all() -> Array[Lesson]:
 	var lessons: Array[Lesson] = []
@@ -23,21 +28,16 @@ static func all() -> Array[Lesson]:
 	lessons.append_array(_second_round())
 	return lessons
 
-static func _stat(type: String, stat_name: StringName) -> Vector2:
-	var digit: Vector2 = Card.STAT_SPOTS[type][stat_name][0]
-	# The symbol is printed right after the digit, except on the hit points
-	return digit if stat_name == &"hit_points" else digit + Vector2(0.035, 0)
-
 static func _introduction() -> Array[Lesson]:
 	return [Lesson.new(&"welcome", {"event": &"setup_finished"}, [
 		{"title": "Welcome to Mirkwood", "text": "You lead three heroes through the forest. Nobody plays against you: the game itself does, with the *encounter deck*.", "targets": ["encounter_deck"]},
 		{"title": "How you win", "text": "This is your *quest*. Put 8 progress on it to finish this stage. Finish the last stage and you win.", "targets": ["quest"]},
 		{"title": "How you lose", "text": "This is your *threat*: how much the Enemy has noticed you. It rises every round, and *at 50 you lose*. You also lose if all your heroes die.", "targets": ["threat"]},
 		{"title": "Your heroes", "text": "They start on the table and do everything: they pay for your cards, quest, defend and attack. Let's read one.", "targets": ["heroes"]},
-		{"title": "Willpower", "text": "How much a character adds to the *quest*. Éowyn's 4 is outstanding.", "picture": "Éowyn", "spot": _stat("Hero", &"willpower")},
-		{"title": "Attack", "text": "The damage a character deals when *attacking* an enemy.", "picture": "Éowyn", "spot": _stat("Hero", &"attack")},
-		{"title": "Defense", "text": "How much damage a character stops when *defending*.", "picture": "Éowyn", "spot": _stat("Hero", &"defense")},
-		{"title": "Hit points", "text": "A character with this much damage is destroyed. Damage stays from one round to the next.", "picture": "Éowyn", "spot": _stat("Hero", &"hit_points")},
+		{"title": "Willpower", "text": "How much a character adds to the *quest*. Éowyn's 4 is outstanding.", "picture": "Éowyn", "spot": WILLPOWER},
+		{"title": "Attack", "text": "The damage a character deals when *attacking* an enemy.", "picture": "Éowyn", "spot": ATTACK},
+		{"title": "Defense", "text": "How much damage a character stops when *defending*.", "picture": "Éowyn", "spot": DEFENSE},
+		{"title": "Hit points", "text": "A character with this much damage is destroyed. Damage stays from one round to the next.", "picture": "Éowyn", "spot": HIT_POINTS},
 	])]
 
 static func _first_round() -> Array[Lesson]:
@@ -93,7 +93,7 @@ static func _first_round() -> Array[Lesson]:
 				"allow": {"cards": []}, "why": "No need: it's coming by itself. Press NONE."}, Callable(), [&"enemy_waits"]),
 		Lesson.new(&"shadows", {"decision": &"action_window", "step": &"after_shadows", "round": 1}, [
 			{"title": "Combat", "text": "The spider is on you, and its text gives it +1 attack this round: *3* now, in green.", "targets": ["card:Forest Spider"]},
-			{"title": "Shadow cards", "text": "Each attacking enemy also gets a card *face down*. It's turned up during the attack, and may make it worse.", "targets": ["card:Forest Spider"]},
+			{"title": "Shadow cards", "text": "Each attacking enemy also gets a card *face down*. It's turned up during the attack, and may make it worse.", "targets": ["shadows"]},
 			], {"text": "The game stops here in case you want to act before the attacks. Press *PASS*.", "targets": ["button"],
 				"allow": {"pass": true}, "why": "Save your strength. Press PASS."}),
 		Lesson.new(&"defend", {"decision": &"defend", "round": 1}, [

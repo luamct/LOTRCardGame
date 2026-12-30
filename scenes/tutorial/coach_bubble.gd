@@ -7,13 +7,16 @@ extends CanvasLayer
 # player reads or carries a card.
 
 signal next_pressed
+signal back_pressed
 signal quiet_pressed
 
 const WIDTH := 340.0
 const GAP := 18.0
 const MARGIN := 12.0
-const PADDING := 5.0
-const MAX_HOLES := 8
+const PADDING := 4.0
+# What the shader holds
+const MAX_OUTLINES := 8
+const MAX_POINTS := 8
 const TALK_DIM := 0.62
 const ASK_DIM := 0.3
 const READING_ALPHA := 0.2
@@ -21,7 +24,6 @@ const CORRECTION_TIME := 3.5
 # A click meant for the table, just before the note came up, doesn't turn the page
 const CLICK_DELAY := 0.25
 const PICTURE_SIZE := Vector2(286, 400)
-const SPOT_SIZE := Vector2(58, 40)
 const GOLD := "#f0c465"
 const SHADE := preload("res://scenes/tutorial/coach_shade.gdshader")
 
@@ -35,6 +37,7 @@ var _correction := Label.new()
 var _count := Label.new()
 var _quiet: Button
 var _next: Button
+var _back: Button
 var _material := ShaderMaterial.new()
 
 var _talking := false
@@ -42,7 +45,7 @@ var _open := false
 var _since := 0.0
 var _corrected_until := 0.0
 var _clock := 0.0
-var _spot := Vector2.ZERO
+var _spot := Rect2()
 var _dim := 0.0
 var _emphasis := RegEx.create_from_string("\\*(.+?)\\*")
 
@@ -115,32 +118,57 @@ func _build_panel() -> void:
 	_count.add_theme_font_size_override("font_size", 13)
 	_count.add_theme_color_override("font_color", Color(MenuStyle.TEXT, 0.6))
 	row.add_child(_count)
-	_next = Button.new()
-	_next.focus_mode = Control.FOCUS_NONE
-	_next.custom_minimum_size = Vector2(84, 30)
-	ScenarioUI._style_button(_next, MenuStyle.GOLD)
-	_next.pressed.connect(func(): next_pressed.emit())
-	row.add_child(_next)
+	_back = _button(row, "Back", MenuStyle.QUIET, func(): back_pressed.emit())
+	_back.icon = _arrow(false)
+	_next = _button(row, "", MenuStyle.GOLD, func(): next_pressed.emit())
+	_next.icon = _arrow(true)
+	_next.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+# The arrow keys do the same as the buttons. Drawn here: the fonts have no arrows
+static func _arrow(right: bool) -> ImageTexture:
+	var path := "M1 6H11M7 2L11 6L7 10" if right else "M11 6H1M5 2L1 6L5 10"
+	var image := Image.new()
+	image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><path d="%s" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' % path, 4.0)
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+func _button(row: Control, text: String, accent: Color, action: Callable) -> Button:
+	var made := Button.new()
+	made.text = text
+	made.focus_mode = Control.FOCUS_NONE
+	made.custom_minimum_size = Vector2(84, 30)
+	ScenarioUI._style_button(made, accent)
+	made.add_theme_constant_override("icon_max_width", 12)
+	made.add_theme_constant_override("h_separation", 6)
+	made.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		made.add_theme_color_override("icon_%s_color" % state, Color(0.08, 0.06, 0.04))
+	made.pressed.connect(action)
+	row.add_child(made)
+	return made
 
 # ---------------------------------------------------------------- What it says
 
-# A page to read. `left` more come right after it
-func talk(page: Dictionary, left: int, in_tutorial: bool) -> void:
+# A page to read. `left` more come right after it, and `has_back` tells whether there is
+# one before it
+func talk(page: Dictionary, left: int, in_tutorial: bool, has_back: bool) -> void:
 	_talking = true
 	_write(page)
 	_quiet.text = "Skip the tutorial" if in_tutorial else "No more tips"
 	_count.text = "%d more" % left if left > 0 else ""
 	_next.text = "Next" if left > 0 else ("Continue" if in_tutorial else "Got it")
 	_next.visible = true
+	_back.visible = has_back
 	_show()
 
 # Something to do, or to consider while deciding
-func ask(task: Dictionary, in_tutorial: bool) -> void:
+func ask(task: Dictionary, in_tutorial: bool, has_back: bool) -> void:
 	_talking = false
 	_write(task)
 	_quiet.text = "Skip the tutorial" if in_tutorial else "No more tips"
 	_count.text = ""
 	_next.visible = false
+	_back.visible = has_back
 	_show()
 
 # Why what the player tried isn't what comes now
@@ -166,7 +194,7 @@ func _write(said: Dictionary) -> void:
 	_picture.visible = definition != null
 	if definition != null:
 		_picture.texture = Card.get_card_art_texture(definition)
-	_spot = said.get("spot", Vector2.ZERO)
+	_spot = said.get("spot", Rect2())
 
 func _show() -> void:
 	var was_open := _open
@@ -191,38 +219,49 @@ func _process(delta: float) -> void:
 	if _correction.visible and _clock > _corrected_until:
 		_correction.visible = false
 
-# Lights the `targets` and puts the note beside them, off the `obstacles`. Called every
+# Lights the `outlines` and puts the note beside them, off the `obstacles`. Called every
 # frame it is open: cards may still be settling
-func point_at(targets: Array[Rect2], obstacles: Array[Rect2], reading: bool) -> void:
+func point_at(outlines: Array[PackedVector2Array], obstacles: Array[Rect2], reading: bool) -> void:
 	var screen := _root.get_viewport_rect().size
-	var lit: Array[Rect2] = []
 	var ring := Vector4.ZERO
 	if _picture.visible:
 		_picture.position = Vector2(screen.x * 0.5 - PICTURE_SIZE.x - GAP, (screen.y - PICTURE_SIZE.y) * 0.5)
-		targets = [Rect2(_picture.position, PICTURE_SIZE)]
-		lit = [targets[0]]
-		if _spot != Vector2.ZERO:
-			var at := _picture.position + _spot * PICTURE_SIZE - SPOT_SIZE * 0.5
-			ring = Vector4(at.x, at.y, SPOT_SIZE.x, SPOT_SIZE.y)
-	else:
-		for target in targets:
-			lit.append(target.grow(PADDING))
+		outlines = [corners(Rect2(_picture.position, PICTURE_SIZE).grow(-PADDING))]
+		var at := _picture.position + _spot.position * PICTURE_SIZE
+		ring = Vector4(at.x, at.y, _spot.size.x * PICTURE_SIZE.x, _spot.size.y * PICTURE_SIZE.y)
+	var targets: Array[Rect2] = []
+	for outline in outlines:
+		targets.append(bounds(outline).grow(PADDING).intersection(Rect2(Vector2.ZERO, screen)))
 	var fades := reading and not _talking and not _correction.visible
 	var weight := 0.18
 	_dim = lerpf(_dim, TALK_DIM if _talking else (0.0 if fades else ASK_DIM), weight)
 	_root.modulate.a = lerpf(_root.modulate.a, READING_ALPHA if fades else 1.0, weight)
-	var holes := PackedVector4Array()
-	for rect in lit.slice(0, MAX_HOLES):
-		holes.append(Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y))
-	var count := holes.size()
-	holes.resize(MAX_HOLES)
-	_material.set_shader_parameter("holes", holes)
-	_material.set_shader_parameter("hole_count", count)
+	var points := PackedVector2Array()
+	points.resize(MAX_OUTLINES * MAX_POINTS)
+	var counts := PackedInt32Array()
+	counts.resize(MAX_OUTLINES)
+	for i in mini(outlines.size(), MAX_OUTLINES):
+		counts[i] = mini(outlines[i].size(), MAX_POINTS)
+		for j in counts[i]:
+			points[i * MAX_POINTS + j] = outlines[i][j]
+	_material.set_shader_parameter("points", points)
+	_material.set_shader_parameter("counts", counts)
+	_material.set_shader_parameter("outline_count", mini(outlines.size(), MAX_OUTLINES))
+	_material.set_shader_parameter("padding", PADDING)
 	_material.set_shader_parameter("ring", ring)
 	_material.set_shader_parameter("screen", screen)
 	_material.set_shader_parameter("dim", _dim)
 	_panel.reset_size()
 	_panel.position = place(_panel.size, targets, obstacles, screen)
+
+static func corners(rect: Rect2) -> PackedVector2Array:
+	return [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
+
+static func bounds(outline: PackedVector2Array) -> Rect2:
+	var rect := Rect2(outline[0], Vector2.ZERO)
+	for point in outline:
+		rect = rect.expand(point)
+	return rect
 
 # The spot for a note of this size beside the targets that covers the least of them and
 # of the obstacles; near the middle of the screen when it is about nothing in particular

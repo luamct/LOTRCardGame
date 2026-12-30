@@ -14,6 +14,7 @@ const OPENING := "res://assets/resources/openings/tutorial.tres"
 const DECK := "res://assets/resources/decks/solo_revised_core.tres"
 # After the guided rounds this game is one a new player can win: a bot does, every time
 const SEED := 24
+const CARD_HALF := Vector2(2.5, 3.5)
 
 # While it talks the table under it takes no mouse (ScenarioUI.table_is_covered)
 static var covering := false
@@ -23,6 +24,9 @@ static var silent := DisplayServer.get_name() == "headless"
 static var _requested := false
 static var _told := {}
 static var _skipped := false
+# The tutorial's pages already read, to go back to, and the one on screen among them
+static var _read_pages: Array[Dictionary] = []
+var _at := -1
 
 var scenario: Scenario
 var bubble := CoachBubble.new()
@@ -46,6 +50,7 @@ func _ready() -> void:
 	covering = false
 	add_child(bubble)
 	bubble.next_pressed.connect(next)
+	bubble.back_pressed.connect(back)
 	bubble.quiet_pressed.connect(_stop)
 
 func _exit_tree() -> void:
@@ -62,6 +67,7 @@ static func start_over() -> void:
 	_requested = false
 	_told = {}
 	_skipped = false
+	_read_pages = []
 
 # The opening of a tutorial asked for from the menu, or null
 static func take_request() -> OpeningData:
@@ -177,22 +183,45 @@ func _process(_delta: float) -> void:
 		return
 	if is_talking():
 		if _page.is_empty():
-			_page = _queue.pop_front()
-			covering = true
-			bubble.talk(_page, _queue.size(), in_tutorial())
+			var page: Dictionary = _queue.pop_front()
+			_at = -1
+			if in_tutorial():
+				_at = _read_pages.size()
+				_read_pages.append(page)
+			_show(page)
 	elif not bubble.is_open():
-		bubble.ask(_task, in_tutorial())
+		bubble.ask(_task, in_tutorial(), _can_go_back())
 	var showing := _page if not _page.is_empty() else _task
-	bubble.point_at(rects_of(showing.get("targets", []), showing.get("event", {})), _obstacles(), _is_reading())
+	bubble.point_at(outlines_of(showing.get("targets", []), showing.get("event", {})), _obstacles(), _is_reading())
+
+func _show(page: Dictionary) -> void:
+	_page = page
+	covering = true
+	bubble.talk(page, _read_pages.size() - 1 - _at + _queue.size() if _at >= 0 else _queue.size(), in_tutorial(), _can_go_back())
 
 # Next page, or back to the game after the last one
 func next() -> void:
 	if _page.is_empty():
 		return
+	if _at >= 0 and _at < _read_pages.size() - 1:
+		_at += 1
+		_show(_read_pages[_at])
+		return
 	_page = {}
 	if _queue.is_empty():
 		covering = false
 		bubble.close()
+
+# The page before this one or, while a task waits, the last one read. Only the reading
+# goes back: the game stays where it is, and undo is what takes a play back
+func back() -> void:
+	if not bubble.is_open() or not _can_go_back() or _is_dragging():
+		return
+	_at = (_read_pages.size() if _page.is_empty() else _at) - 1
+	_show(_read_pages[_at])
+
+func _can_go_back() -> bool:
+	return in_tutorial() and (_read_pages.size() > 0 if _page.is_empty() else _at > 0)
 
 func _table_is_still() -> bool:
 	return not _page.is_empty() or (scenario.view.is_still() and not _is_dragging())
@@ -228,7 +257,14 @@ func _set_tips(on: bool) -> void:
 # While it talks, keys only turn the page. ESC and Shift+ESC still leave, and M still mutes
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if key == null or not covering or key.keycode in [KEY_ESCAPE, KEY_M]:
+	if key == null or key.keycode in [KEY_ESCAPE, KEY_M]:
+		return
+	if key.keycode == KEY_LEFT and bubble.is_open() and in_tutorial():
+		get_viewport().set_input_as_handled()
+		if key.pressed and not key.echo:
+			back()
+		return
+	if not covering:
 		return
 	get_viewport().set_input_as_handled()
 	if key.pressed and not key.echo and key.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_RIGHT]:
@@ -317,60 +353,60 @@ func _obstacles() -> Array[Rect2]:
 	if not is_talking():
 		for card_id in scenario.controller.selectable_cards():
 			if scenario.view.cards.has(card_id):
-				rects.append(_card_rect(scenario.view.cards[card_id]))
+				rects.append(CoachBubble.bounds(_card_outline(scenario.view.cards[card_id])))
 	return rects
 
-# The screen rectangles of a page's targets. A target that isn't on the table is left out
-func rects_of(targets: Array, event: Dictionary = {}) -> Array[Rect2]:
-	var rects: Array[Rect2] = []
+# The outlines on screen of a page's targets. A target that isn't on the table is left out
+func outlines_of(targets: Array, event: Dictionary = {}) -> Array[PackedVector2Array]:
+	var outlines: Array[PackedVector2Array] = []
 	var view := scenario.view
 	for target: String in targets:
 		match target:
 			"threat":
-				# Its children are laid out without giving it a size
-				rects.append(Rect2(scenario.player.threat_dial.global_position, ThreatDial.SIZE))
+				outlines.append(CoachBubble.corners(scenario.player.threat_dial.outline()))
 			"track":
-				rects.append(scenario.ui.phase_track.get_global_rect())
+				outlines.append(CoachBubble.corners(scenario.ui.phase_track.get_global_rect()))
 			"action":
 				if scenario.ui.action_panel.visible:
-					rects.append(scenario.ui.action_panel.get_global_rect())
+					outlines.append(CoachBubble.corners(scenario.ui.action_panel.get_global_rect()))
 			"button":
 				if scenario.ui.action_button.is_visible_in_tree():
-					rects.append(scenario.ui.action_button.get_global_rect())
+					outlines.append(CoachBubble.corners(scenario.ui.action_button.get_global_rect()))
 			"encounter_deck":
-				rects.append(_flat_rect(scenario.encounter_deck.global_transform))
+				outlines.append(_pile_outline(scenario.encounter_deck))
 			"deck":
-				rects.append(_flat_rect(scenario.player.deck.global_transform))
+				outlines.append(_pile_outline(scenario.player.deck))
 			"quest":
 				for node in scenario.quests_area.get_children():
 					if node is Card and node.visible:
-						rects.append(_card_rect(node))
+						outlines.append(_card_outline(node))
 			"heroes":
-				rects.append_array(_row_rects(scenario.player.heroes_area))
+				outlines.append_array(_row_outlines(scenario.player.heroes_area))
 			"allies":
-				rects.append_array(_row_rects(scenario.player.allies_area))
+				outlines.append_array(_row_outlines(scenario.player.allies_area))
 			"staging":
-				rects.append_array(_row_rects(scenario.staging_area))
+				outlines.append_array(_row_outlines(scenario.staging_area))
 			"stack":
 				var top := view.top_of_stack()
 				if top != null:
-					rects.append(_card_rect(top))
+					outlines.append(_card_outline(top))
 			"coins":
 				for hero in scenario.player.heroes_area.cards:
-					rects.append_array(_coin_rects(hero))
+					outlines.append_array(_coin_outlines(hero))
+			"shadows":
+				for enemy in scenario.engine.state.engaged(0):
+					for shadow in scenario.engine.state.shadow_cards(enemy.id):
+						if view.cards.has(shadow.id):
+							outlines.append(_card_outline(view.cards[shadow.id]))
 			"event_card":
 				if view.cards.has(event.get("card", -1)) and view.cards[event["card"]].visible:
-					rects.append(_card_rect(view.cards[event["card"]]))
+					outlines.append(_card_outline(view.cards[event["card"]]))
 			_:
 				var card := _find_card(target.trim_prefix("card:"))
 				if card != null:
-					rects.append(_card_rect(card))
+					outlines.append(_card_outline(card))
 	var screen := scenario.get_viewport().get_visible_rect()
-	var on_screen: Array[Rect2] = []
-	for rect in rects:
-		if rect.intersects(screen):
-			on_screen.append(rect.intersection(screen))
-	return on_screen
+	return outlines.filter(func(outline: PackedVector2Array): return CoachBubble.bounds(outline).intersects(screen))
 
 # The card with this name that is in play or in the hand, not one in a pile
 func _find_card(card_name: String) -> Card:
@@ -379,33 +415,56 @@ func _find_card(card_name: String) -> Card:
 			return card
 	return null
 
-func _row_rects(area: PlayArea) -> Array[Rect2]:
-	var rects: Array[Rect2] = []
+func _row_outlines(area: PlayArea) -> Array[PackedVector2Array]:
+	var outlines: Array[PackedVector2Array] = []
 	for card in area.cards:
-		rects.append(_card_rect(card))
-	return rects
+		outlines.append(_card_outline(card))
+	return outlines
 
-func _coin_rects(hero: Card) -> Array[Rect2]:
-	var points: Array[Vector3] = []
+# The part of a card that shows: the card over it, if there is one, cuts its outline
+func _card_outline(card: Card) -> PackedVector2Array:
+	var outline := _flat_outline(card.global_transform, CARD_HALF)
+	var over := _card_over(card)
+	if over == null:
+		return outline
+	var showing := outline
+	var largest := 0.0
+	for piece in Geometry2D.clip_polygons(outline, _flat_outline(over.global_transform, CARD_HALF)):
+		var area := CoachBubble.bounds(piece).get_area()
+		if piece.size() <= CoachBubble.MAX_POINTS and area > largest:
+			largest = area
+			showing = piece
+	return showing
+
+# An attachment or a shadow card is under its host, and a card of the hand under the next
+func _card_over(card: Card) -> Card:
+	if card.zone == Card.Zone.HAND:
+		var hand := scenario.player.hand_cards
+		var next := hand.find(card) + 1
+		return hand[next] if next > 0 and next < hand.size() else null
+	return scenario.view.cards.get(scenario.engine.state.card(card.card_id).attached_to)
+
+# A hero's coins, as a strip of the table
+func _coin_outlines(hero: Card) -> Array[PackedVector2Array]:
+	var strip := AABB()
 	for coin: ResourceToken in hero.get_node("ResourceComponent").resource_tokens:
-		points.append(coin.global_position)
-	if points.is_empty():
+		var around := AABB(coin.global_position, Vector3.ZERO).grow(ResourceToken.RADIUS)
+		strip = around if strip.size == Vector3.ZERO else strip.merge(around)
+	if strip.size == Vector3.ZERO:
 		return []
-	return [_around(points).grow(12)]
+	return [_flat_outline(Transform3D(Basis.IDENTITY, strip.get_center()), Vector2(strip.size.x, strip.size.z) * 0.5)]
 
-func _card_rect(card: Card) -> Rect2:
-	return _flat_rect(card.global_transform)
+# A deck, sides included
+func _pile_outline(deck: Deck) -> PackedVector2Array:
+	var base := _flat_outline(deck.global_transform, CARD_HALF)
+	var top := _flat_outline(deck.global_transform.translated_local(Vector3(0, deck.height(), 0)), CARD_HALF)
+	var around := Geometry2D.convex_hull(base + top)
+	# It comes closed, with the first point again at the end
+	return around.slice(0, -1)
 
-# Of something the size of a card, lying in its own xz plane
-func _flat_rect(at: Transform3D) -> Rect2:
-	var points: Array[Vector3] = []
-	for corner in [Vector3(-2.5, 0, -3.5), Vector3(2.5, 0, -3.5), Vector3(2.5, 0, 3.5), Vector3(-2.5, 0, 3.5)]:
-		points.append(at * corner)
-	return _around(points)
-
-func _around(points: Array[Vector3]) -> Rect2:
-	var camera := scenario.player.camera
-	var rect := Rect2(camera.unproject_position(points[0]), Vector2.ZERO)
-	for point in points:
-		rect = rect.expand(camera.unproject_position(point))
-	return rect
+# Of a rectangle lying in its own xz plane, as the camera shows it
+func _flat_outline(at: Transform3D, half: Vector2) -> PackedVector2Array:
+	var outline := PackedVector2Array()
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		outline.append(scenario.player.camera.unproject_position(at * Vector3(corner.x * half.x, 0, corner.y * half.y)))
+	return outline
