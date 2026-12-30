@@ -619,6 +619,7 @@ func _held(card: Card) -> Dictionary:
 func _hold_up(card: Card, what: Held, effect: int = -1):
 	_reparent(card, _stack_spot)
 	card.zone = Card.Zone.BATTLEFIELD
+	card.held_up = true
 	# In a table rebuilt from the state, whatever is there was already read
 	var since := -TREACHERY_HOLD if Card.instant_moves else _clock
 	_stack.append({"node": card, "what": what, "effect": effect, "since": since})
@@ -657,6 +658,7 @@ func _arrange_stack():
 
 func _let_go(entry: Dictionary):
 	_unhover(entry["node"])
+	entry["node"].held_up = false
 	_stack.erase(entry)
 	_arrange_stack()
 
@@ -726,6 +728,7 @@ func _take_offered_place(card: Card):
 			card.stop_motion()
 			card.transform = copy.transform
 			card.zone = Card.Zone.BATTLEFIELD
+			card.held_up = true
 			copy.queue_free()
 			entry["node"] = card
 			entry["what"] = Held.CARD
@@ -964,6 +967,9 @@ func audit() -> Array[String]:
 	resolving.sort()
 	if effects != resolving:
 		problems.append("the effects held up are %s, the ones resolving %s" % [effects, resolving])
+	for entry in _stack:
+		if entry["node"].casts_shadow():
+			problems.append("%s casts a shadow while held up" % entry["node"].data.name)
 	for index in boards:
 		var deck: Deck = boards[index].deck
 		if deck.count != s.zone(GameState.Zone.DECK, index).size():
@@ -993,6 +999,8 @@ func audit() -> Array[String]:
 		if shown != "":
 			problems.append("%s %s" % [where, shown])
 		if card_state.zone in GameState.IN_PLAY_ZONES and card.visible:
+			if not card.casts_shadow() and _held(card).is_empty():
+				problems.append("%s casts no shadow" % where)
 			if card.exhausted != card_state.exhausted:
 				problems.append("%s exhausted shows %s" % [where, card.exhausted])
 			if card.committed != card_state.committed:

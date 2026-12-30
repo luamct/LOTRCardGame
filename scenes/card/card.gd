@@ -54,6 +54,11 @@ var face_down: bool = false
 # A second node of a card shown elsewhere, held up while its effect resolves or while the
 # player looks at it: it can be read, but clicks belong to the card itself
 var is_copy: bool = false
+# Held up on the stack while it resolves
+var held_up: bool = false:
+	set(value):
+		held_up = value
+		_update_shadow()
 
 # Interaction state of the node
 enum State {
@@ -153,11 +158,16 @@ func _ready():
 	_update_shadow()
 
 # The hand floats well above the table: its shadow would be a dark band over the board,
-# far from the cards. A card picked up from it casts one again
+# far from the cards. A card picked up from it casts one again. So would a card held up
+# while it resolves, until it goes on to the table, and a copy never gets there
 func _update_shadow():
 	if mesh != null:
 		var in_hand := zone == Zone.HAND and state != State.DRAGGING
-		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if in_hand else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var off := in_hand or held_up or is_copy or _shadowless
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if off else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+func casts_shadow() -> bool:
+	return mesh.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # Hand cards overlap and a neighbour's corner can stick out over the next card, so in
 # the hand the Player picks the card under the mouse by column (set_hand_focus) and the
@@ -443,12 +453,11 @@ func fly_to_hand(target_position: Vector3, eye: Vector3, duration: float) -> Twe
 		scale = Vector3.ONE * lerpf(from.basis.get_scale().x, 1.0, t) * (1.0 + FLIGHT_GROWTH * lift)
 	, duration)
 	# So high up, its shadow would sweep over the hand as a dark band
-	var shadow := mesh.cast_shadow
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_shadowless = true
+	_update_shadow()
 	tween.tween_callback(func():
-		mesh.cast_shadow = shadow
 		_shadowless = false
+		_update_shadow()
 	).set_delay(duration)
 	return tween
 
@@ -563,7 +572,7 @@ func stop_motion():
 	if _shadowless:
 		# Taken out of the flight, to the table
 		_shadowless = false
-		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_update_shadow()
 	_follow = false
 	_velocity = Vector3.ZERO
 	_spin = Vector3.ZERO
