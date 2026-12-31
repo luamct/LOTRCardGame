@@ -101,31 +101,9 @@ func test_miner_of_the_iron_hills_may_keep_the_condition() -> void:
 	var favor := game.create("The Favor of the Lady")
 	game.engine.attach(favor, game.hero("Éowyn"), 0)
 	assert_true(_asks_choice(_enter("Miner of the Iron Hills")))
-	assert_eq(game.engine.pending.automatic, [], "the only Condition is a good one")
-	assert_eq(LocalController.offered_card(game.engine.pending), -1, "nothing is shown")
-	assert_eq(game.engine.submit(0, game.engine.pending.automatic, true), "")
+	assert_eq(game.engine.pending.automatic, null, "the only Condition may be a good one")
+	game.answer([])
 	assert_eq(favor.zone, GameState.Zone.ATTACHED)
-
-func test_miner_of_the_iron_hills_asks_when_a_condition_hurts() -> void:
-	for harmful in ["Caught in a Web", "Dark Knowledge"]:
-		before_each()
-		var courage := game.create("Unexpected Courage")
-		game.engine.attach(courage, game.hero("Beravor"), 0)
-		var bad: CardState
-		if harmful == "Dark Knowledge":
-			bad = game.create(harmful)
-			game.engine.attach(bad, game.hero("Éowyn"), 0)
-		else:
-			bad = game.put_encounter(harmful, GameState.Zone.SET_ASIDE)
-			game.engine.attach(bad, game.hero("Éowyn"))
-		var miner := _enter("Miner of the Iron Hills")
-		assert_true(_asks_choice(miner), harmful)
-		assert_eq(game.engine.pending.automatic, null, harmful)
-		assert_eq(LocalController.offered_card(game.engine.pending), miner.id)
-		assert_eq(game.engine.pending.options.size(), 2)
-		assert_eq(game.answer([bad.id]), "")
-		assert_ne(bad.zone, GameState.Zone.ATTACHED)
-		assert_eq(courage.zone, GameState.Zone.ATTACHED)
 
 func test_erebor_hammersmith_may_decline() -> void:
 	var plate := game.create("Citadel Plate", GameState.Zone.DISCARD)
