@@ -62,7 +62,7 @@ static func _first_round() -> Array[Lesson]:
 				"allow": {"play": "Henamarth Riversong"}, "why": "Later! Let's start by playing Henamarth Riversong."},
 			func(engine: GameEngine, _moment): return engine.find_in_zone("Henamarth Riversong", GameState.Zone.HAND, 0) != null),
 		Lesson.new(&"end_planning", {"decision": &"action_window", "step": &"planning", "round": 1}, [
-			{"title": "He's with you", "text": "Henamarth stays on the table and helps every round. The coin is spent, but the ones you don't use *stay on your heroes* for the next rounds.", "targets": ["card:Henamarth Riversong", "coins"]},
+			{"title": "He's with you", "text": "Henamarth stays on the table and helps every round. *Unspent coins* stay for the next rounds.", "targets": ["card:Henamarth Riversong", "coins"]},
 			{"title": "Attachments", "text": "You hold two more types of card. An *attachment* goes on a character and stays there, making them better. Like allies, it's played only in *Planning*.", "picture": "Steward of Gondor", "spot": ATTACHMENT_TYPE},
 			{"title": "Events", "text": "An *event* does what it says once, and is discarded. It isn't tied to Planning, its text tells when: *Action*, whenever the game lets you act, or *Response*, right after what it describes.", "picture": "A Test of Will", "spot": TYPE},
 			], {"text": "You can't pay for more this round. Press *PASS* to move on. The Space bar does it too.", "targets": ["button"],
