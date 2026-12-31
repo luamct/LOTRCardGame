@@ -75,7 +75,7 @@ static func _first_round() -> Array[Lesson]:
 					{"more": "Willpower", "less": "Threat", "then": "Progress on the quest", "good": true},
 					{"more": "Threat", "less": "Willpower", "then": "Your threat increases", "good": false},
 				], "targets": ["heroes", "allies", "card:Forest Spider", "card:Old Forest Road"]},
-			{"title": "The hard choice", "text": "Whoever quests is *exhausted*: they turn sideways, and can't defend or attack this round. And after you choose, *one more encounter card* is revealed. This is the heart of the game."},
+			{"title": "The hard choice", "text": "But beware, after you commit your heroes, *one more encounter card* is revealed per player. This is the heart of the game."},
 			], {"text": "Click *Éowyn* and *Henamarth*, then *CONFIRM*. Beravor and Théodred stay behind, to face the spider.",
 				"targets": ["card:Éowyn", "card:Henamarth Riversong", "button"],
 				"allow": {"cards": ["Éowyn", "Henamarth Riversong"]}, "why": "Send Éowyn and Henamarth: keep Beravor to defend and Théodred to attack."}),
@@ -107,6 +107,7 @@ static func _first_round() -> Array[Lesson]:
 			], {"text": "The game stops here in case you want to act before the attacks. Press *PASS*.", "targets": ["button"],
 				"allow": {"pass": true}, "why": "Save your strength. Press PASS."}),
 		Lesson.new(&"defend", {"decision": &"defend", "round": 1}, [
+			{"title": "Exhausted", "text": "Éowyn and Henamarth turned sideways to quest: they are *exhausted*, and can't defend or attack this round. That's the trade-off: whoever goes on the quest isn't here to fight.", "targets": ["card:Éowyn", "card:Henamarth Riversong"]},
 			{"title": "Defending", "text": "*One* ready character may defend, and is exhausted by it. They take the enemy's attack minus their defense. With no defender, a hero takes it *all*.", "targets": ["card:Forest Spider"]},
 			], {"text": "Rest the mouse on *Beravor*: the box at the right tells how it would end. Then click to defend with her.", "targets": ["card:Beravor", "action"],
 				"allow": {"cards": ["Beravor"]}, "why": "Beravor is the one to defend: 2 defense, and 4 hit points."}),

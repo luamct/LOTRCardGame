@@ -41,7 +41,6 @@ var _title := Label.new()
 var _text := RichTextLabel.new()
 var _outcomes := VBoxContainer.new()
 var _correction := Label.new()
-var _count := Label.new()
 var _quiet: Button
 var _next: Button
 var _back: Button
@@ -128,14 +127,10 @@ func _build_panel() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
-	_quiet = MenuStyle.link(row, "", func(): quiet_pressed.emit())
+	_quiet = MenuStyle.link(row, "No more tips", func(): quiet_pressed.emit())
 	_quiet.focus_mode = Control.FOCUS_NONE
 	_quiet.add_theme_font_size_override("font_size", 13)
-	_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_count.add_theme_font_size_override("font_size", 13)
-	_count.add_theme_color_override("font_color", Color(MenuStyle.TEXT, 0.6))
-	row.add_child(_count)
+	row.add_spacer(false).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_back = _button(row, "Back", MenuStyle.QUIET, func(): back_pressed.emit())
 	_back.icon = _arrow(false)
 	_next = _button(row, "", MenuStyle.GOLD, func(): next_pressed.emit())
@@ -253,8 +248,7 @@ func _button(row: Control, text: String, accent: Color, action: Callable) -> But
 func talk(page: Dictionary, left: int, in_tutorial: bool, has_back: bool) -> void:
 	_talking = true
 	_write(page)
-	_quiet.text = "Skip the tutorial" if in_tutorial else "No more tips"
-	_count.text = "%d more" % left if left > 0 else ""
+	_quiet.visible = not in_tutorial
 	_next.text = "Next" if left > 0 else ("Continue" if in_tutorial else "Got it")
 	_next.visible = true
 	_back.visible = has_back
@@ -264,8 +258,7 @@ func talk(page: Dictionary, left: int, in_tutorial: bool, has_back: bool) -> voi
 func ask(task: Dictionary, in_tutorial: bool, has_back: bool) -> void:
 	_talking = false
 	_write(task)
-	_quiet.text = "Skip the tutorial" if in_tutorial else "No more tips"
-	_count.text = ""
+	_quiet.visible = not in_tutorial
 	_next.visible = false
 	_back.visible = has_back
 	_show()

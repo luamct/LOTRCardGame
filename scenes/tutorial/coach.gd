@@ -23,7 +23,6 @@ static var silent := DisplayServer.get_name() == "headless"
 
 static var _requested := false
 static var _told := {}
-static var _skipped := false
 # The tutorial's pages already read, to go back to, and the one on screen among them
 static var _read_pages: Array[Dictionary] = []
 var _at := -1
@@ -66,7 +65,6 @@ static func request() -> void:
 static func start_over() -> void:
 	_requested = false
 	_told = {}
-	_skipped = false
 	_read_pages = []
 
 # The opening of a tutorial asked for from the menu, or null
@@ -82,7 +80,7 @@ func catch_up() -> void:
 
 func in_tutorial() -> bool:
 	var setup := scenario.engine.setup
-	return setup != null and setup.opening != null and not _skipped and _round <= TutorialLessons.GUIDED_ROUNDS
+	return setup != null and setup.opening != null and _round <= TutorialLessons.GUIDED_ROUNDS
 
 func _gives_tips() -> bool:
 	return FirstTips.enabled and scenario.net == null and scenario.engine.state.players.size() == 1 and not in_tutorial()
@@ -236,12 +234,9 @@ func _reading_viewport() -> ReadingViewport:
 func _is_reading() -> bool:
 	return _is_dragging() or _reading_viewport().mesh.visible
 
-# The quiet link under the text: leave the tutorial, or no more tips
+# The quiet link under a tip: no more of them. The tutorial has none, ESC leaves it
 func _stop() -> void:
-	if in_tutorial():
-		_skipped = true
-	else:
-		_set_tips(false)
+	_set_tips(false)
 	_queue.clear()
 	_page = {}
 	_task = {}

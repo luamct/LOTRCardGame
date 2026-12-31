@@ -261,7 +261,7 @@ Joga na cena de verdade, headless, com o bot respondendo por `scenario.answer`, 
 godot --headless --path . --fixed-fps 30 -s tools/tutorial_run.gd -- 40 log   # decisões depois do tutorial; log imprime tudo o que é dito
 ```
 
-Joga o tutorial na cena de verdade: vira as páginas, tenta respostas erradas antes de cada ensinada, desfaz no meio, audita a mesa, segue com o bot e as dicas, e no fim testa o "Skip the tutorial". Sai com 1 se uma decisão das rodadas 1 e 2 ficar sem resposta ensinada, um alvo não estiver na tela ou uma lição nunca aparecer. Roda no `test.sh`; rode ao mexer em regra, na mesa ou nos textos.
+Joga o tutorial na cena de verdade: vira as páginas, tenta respostas erradas antes de cada ensinada, desfaz no meio, audita a mesa, segue com o bot e as dicas, e no fim confere que o ESC sai dele pro menu. Sai com 1 se uma decisão das rodadas 1 e 2 ficar sem resposta ensinada, um alvo não estiver na tela ou uma lição nunca aparecer. Roda no `test.sh`; rode ao mexer em regra, na mesa ou nos textos.
 
 ## Builds
 

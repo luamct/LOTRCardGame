@@ -133,7 +133,7 @@ func _initialize() -> void:
 		if not lesson.pages.is_empty() and not coach_script._told.has(lesson.id):
 			problems.append("the lesson '%s' never came up" % lesson.id)
 	if problems.is_empty() and logger.errors.is_empty():
-		await _check_skipping(coach_script)
+		await _check_leaving(coach_script)
 	if FileAccess.file_exists(SETTINGS):
 		DirAccess.remove_absolute(SETTINGS)
 	print("Tutorial: %d pages, %d answers taught, %d wrong ones refused, %d decisions after it" % [_pages, _taught, _refused, after])
@@ -197,23 +197,19 @@ func _press(keycode: Key) -> void:
 		root.push_input(key)
 	await process_frame
 
-# Leaving on the first page gives the same game with nothing held back
-func _check_skipping(coach_script: GDScript) -> void:
+# ESC leaves the tutorial for the menu, even with a page on screen
+func _check_leaving(coach_script: GDScript) -> void:
 	coach_script.request()
 	change_scene_to_file("res://scenes/scenarios/scenario.tscn")
 	for i in 400:
 		await process_frame
 		if current_scene != null and current_scene.is_node_ready() and not current_scene.coach.page().is_empty():
 			break
-	current_scene.coach.bubble.quiet_pressed.emit()
-	for i in 600:
+	_press(KEY_ESCAPE)
+	for i in 60:
 		await process_frame
-		if current_scene.controller.shown_decision() != null:
-			break
-	if current_scene.coach.is_talking() or not current_scene.coach.task().is_empty() or current_scene.coach.is_leading():
-		problems.append("it went on after being skipped")
-	if not current_scene.answer({"type": "pass"}):
-		problems.append("the table takes no answer after skipping")
+	if current_scene == null or current_scene.scene_file_path != "res://scenes/menu/main_menu.tscn":
+		problems.append("ESC didn't leave the tutorial for the menu")
 
 # An outline follows its card: the diagonals of the four corners cross where the camera
 # shows the middle of the card, which a box around it in perspective would miss
