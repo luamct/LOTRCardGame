@@ -56,6 +56,7 @@ func _ready():
 	ui.primary_shortcut.connect(controller.press_main_button.bind(true))
 	ui.undo_requested.connect(undo)
 	ui.redo_requested.connect(redo)
+	ui.cancel_requested.connect(cancel_play)
 	ui.new_game_requested.connect(new_game)
 	ui.menu_requested.connect(open_menu)
 	ui.full_control_toggled.connect(controller.toggle_full_control)
@@ -176,8 +177,8 @@ func connected_players() -> Array:
 		return net.seats.map(func(seat: Dictionary): return seat["connected"])
 	return []
 
-# ESC goes back to the main menu, saving the replay; while a pile is shown it only closes
-# the pile (the UI does). Shift+ESC closes the game (GameExit).
+# ESC cancels the card being used while it asks for a choice; otherwise it goes back to the
+# main menu, saving the replay. While a pile is shown it only closes the pile (the UI does). Shift+ESC closes the game (GameExit).
 # A click on a resource coin picks it for the next payment
 func _input(event):
 	var click := event as InputEventMouseButton
@@ -188,7 +189,8 @@ func _input(event):
 			return
 	if GameExit.is_back(event) and not ScenarioUI.viewing_pile:
 		get_viewport().set_input_as_handled()
-		open_menu()
+		if ScenarioUI.table_is_covered() or not controller.cancel():
+			open_menu()
 
 # A click on the encounter deck shows what is left in it. Unhandled, so a click on a
 # panel or button drawn over the deck stays theirs
@@ -249,6 +251,13 @@ func undo():
 		net.request_undo("undo")
 	else:
 		undo_history.undo(self)
+
+# Takes back the card the player is using, while it asks them something
+func cancel_play():
+	if net != null:
+		net.request_undo("cancel")
+	else:
+		undo_history.cancel(self)
 
 func undo_phase():
 	if net != null:

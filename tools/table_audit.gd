@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Plays on the real table, headless, checking that it shows the state: after every
-# batch of events, and after undo, phase undo and redo thrown in at random. Every frame,
+# batch of events, and after undo, phase undo, redo and canceled plays thrown in at random. Every frame,
 # it checks that the cards drawn or put back don't cut through one another. The
 # BotPlayer answers through the scenario's own `_answer`, like the mouse does.
 # Usage: godot --headless --path . --fixed-fps 30 -s tools/table_audit.gd -- [decisions] [randomness] [seed=<n>] [players=<n>] [net=host|client]
@@ -60,7 +60,7 @@ func _initialize() -> void:
 
 	var decisions := 0
 	var audits := 0
-	var counts := {"undo": 0, "phase": 0, "redo": 0, "games": 1}
+	var counts := {"undo": 0, "phase": 0, "redo": 0, "games": 1, "cancel": 0}
 	var bots := {}
 	var idle_frames := 0
 	# The engine whose end was seen: in a network game the new one comes from the host
@@ -109,6 +109,14 @@ func _initialize() -> void:
 			counts["redo"] += 1
 			scenario.redo()
 			continue
+		var cancels: bool = local and engine.cancel_point(decision.player) >= 0
+		if cancels and not scenario.ui.cancel_buttons.any(func(button): return button.is_visible_in_tree()) and scenario.controller.shown_decision() == decision:
+			problems.append("no Cancel button for %s" % decision.kind)
+			break
+		if cancels and rng.randf() < 0.3:
+			counts["cancel"] += 1
+			_press_escape()
+			continue
 		var roll := rng.randf()
 		if local and decisions > 5 and roll < 0.08:
 			counts["undo"] += 1
@@ -133,8 +141,8 @@ func _initialize() -> void:
 
 	if hand_drags == 0 and max_decisions >= 100:
 		problems.append("no card was dragged along the hand")
-	print("Table audit: %d decisions, %d audits, %d games, %d undos, %d phase undos, %d redos, %d responses, %d hand drags" % [
-		decisions, audits, counts["games"], counts["undo"], counts["phase"], counts["redo"], responses, hand_drags])
+	print("Table audit: %d decisions, %d audits, %d games, %d undos, %d phase undos, %d redos, %d canceled, %d responses, %d hand drags" % [
+		decisions, audits, counts["games"], counts["undo"], counts["phase"], counts["redo"], counts["cancel"], responses, hand_drags])
 	for problem in problems:
 		print("  TABLE: " + problem)
 	for error in logger.errors:
@@ -146,6 +154,12 @@ func _initialize() -> void:
 		if desyncs > 0:
 			problems.append("desync")
 	quit(1 if not problems.is_empty() or not logger.errors.is_empty() else 0)
+
+func _press_escape() -> void:
+	var key := InputEventKey.new()
+	key.keycode = KEY_ESCAPE
+	key.pressed = true
+	Input.parse_input_event(key)
 
 # No decision is answered again while the answer is on its way to the host
 func _watch_answers(client) -> void:

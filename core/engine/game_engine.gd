@@ -25,6 +25,7 @@ signal answered(player: int)
 
 const STARTING_HAND_SIZE := 6
 const MAX_THREAT := 50
+const DECKS: Array[GameState.Zone] = [GameState.Zone.DECK, GameState.Zone.ENCOUNTER_DECK]
 const MAX_TASKS_PER_RUN := 100000
 
 var state: GameState
@@ -60,6 +61,12 @@ class Track:
 	var tasks: Array[Callable] = []
 	var insert_at: int = 0
 	var pending: Decision
+	# The cards this player is using now, innermost last: {"at": the index in `history` of
+	# the answer that started it, "card"}. Like phase_marks, notes on the history, which
+	# every replay takes again (see cancel_point)
+	var uses: Array[Dictionary] = []
+	# How long the history was when this player last saw a card of a deck
+	var learned_at := -1
 
 	func _init(track_owner: int, track_block: int) -> void:
 		owner = track_owner
@@ -287,8 +294,16 @@ func rewound(count: int) -> GameEngine:
 # step (they were choosing at the same time, so they stay). Returns the save to
 # rebuild tolerantly (from_save), or an empty one when there is nothing to undo
 func undo_save(player: int) -> Dictionary:
-	var at := undo_point(player)
+	return _save_without(player, undo_point(player))
+
+# The same for the whole play or ability whose choice the player has open: the card goes
+# back to where it was, with everything it cost (see cancel_point)
+func cancel_save(player: int) -> Dictionary:
+	return _save_without(player, cancel_point(player))
+
+func _save_without(player: int, at: int) -> Dictionary:
 	if at < 0:
+		return {}
 		return {}
 	var block: int = history[at].get("block", -1)
 	var kept := history.slice(0, at)
@@ -312,6 +327,31 @@ func undo_point(player: int) -> int:
 			return i
 	return -1
 
+# How many answers to keep to take back the card the player is using, while it asks them
+# something: a card played, an ability, a response. -1 when the open decision isn't such a
+# choice: a step of the game, an effect the encounter deck imposes, or another card's
+# response, which has its own way to decline. -1 too once the card has shown a card of a
+# deck: canceling is not for peeking (undo, which is lenient, still goes back)
+func cancel_point(player: int) -> int:
+	var decision := pending_for(player)
+	if decision == null or decision.type == Decision.Type.ACTION_WINDOW or decision.kind == &"response":
+		return -1
+	var track := _track_of(decision)
+	if track.uses.is_empty():
+		return -1
+	var use: Dictionary = track.uses[-1]
+	if int(history[use["at"]]["player"]) != player or track.learned_at > use["at"]:
+		return -1
+	if decision.context.get("responders", [use["card"]]) != [use["card"]]:
+		return -1
+	for i in range(state.resolving.size() - 1, -1, -1):
+		var entry: Dictionary = state.resolving[i]
+		if entry["track"] == track.owner:
+			if entry["card"] != use["card"] and state.card(entry["card"]).owner < 0:
+				return -1
+			break
+	return use["at"]
+
 # How many answers to keep to go back to the start of the current phase. When
 # nothing was chosen in it yet, the start of the latest phase where something was
 func phase_start_point(player: int) -> int:
@@ -324,6 +364,17 @@ func phase_start_point(player: int) -> int:
 
 static func _is_choice_of(entry: Dictionary, player: int) -> bool:
 	return int(entry["player"]) == player and not entry.get("auto", false)
+
+# The player's last answer starts using `card`, until _end_use. A card that responds to
+# being played is still the same play
+func _begin_use(card: CardState) -> void:
+	var at := history.size() - 1
+	if not _current.uses.is_empty() and _current.uses[-1]["card"] == card.id:
+		at = _current.uses[-1]["at"]
+	_current.uses.append({"at": at, "card": card.id})
+
+func _end_use() -> void:
+	_current.uses.pop_back()
 
 # ---------------------------------------------------------------- Tasks and decisions
 
@@ -414,6 +465,8 @@ func choose_player(chooser: int, prompt: String, callback: Callable, candidates:
 
 func emit(type: StringName, data: Dictionary = {}) -> void:
 	_announce_effect()
+	if type == &"encounter_peeked" or (type == &"card_moved" and data["from"] in DECKS and not data["face_down"]):
+		_current.learned_at = history.size()
 	data["type"] = type
 	if record_events:
 		events.append(data)
@@ -461,6 +514,7 @@ func end_effect(id: int) -> void:
 # The effects a player's track was resolving end with it, when the player is eliminated
 func _abandon(track: Track) -> void:
 	track.tasks.clear()
+	track.uses.clear()
 	track.pending = null
 	for entry in state.resolving.duplicate():
 		if entry["track"] == track.owner:
@@ -476,6 +530,8 @@ func _open(decision: Decision) -> void:
 		return
 	decision.id = _decisions_opened
 	_decisions_opened += 1
+	if decision.type == Decision.Type.SELECT_CARDS and decision.options.any(func(id: int): return state.card(id).zone in DECKS):
+		_current.learned_at = history.size()
 	_current.pending = decision
 	emit(&"decision_requested", {"player": decision.player, "type": decision.type, "kind": decision.kind})
 
@@ -1130,12 +1186,15 @@ func _resolve_action(player: int, answer: Dictionary, step: StringName) -> void:
 		"pass":
 			return
 		"play":
+			_begin_use(state.card(answer["card"]))
 			_play_card(player, state.card(answer["card"]), answer.get("payment", {}))
 		"activate":
 			var card := state.card(answer["card"])
+			_begin_use(card)
 			resolve_effect(card, func():
 				emit(&"card_activated", {"card": card.id, "action": answer["action"], "player": player})
 				script_of(card).activate_by(self, card, answer["action"], player))
+	later(_end_use)
 	later(_action_window.bind(player, step))
 
 func _validate_extra(decision: Decision, answer: Variant) -> String:
@@ -1303,7 +1362,9 @@ func _offer_response(player: int, passes: int, trigger_name: StringName, context
 	# `effect` is empty when the player passes
 	var respond := func(card: CardState, effect: Callable):
 		if effect.is_valid():
+			_begin_use(card)
 			_respond_with(player, card, trigger_name, context, effect)
+			later(_end_use)
 		later(_offer_response.bind(next, 0 if effect.is_valid() else passes + 1, trigger_name, context))
 	var cards: Array = responders.values()
 	var shown := {"trigger": trigger_name, "responders": cards.map(func(card: CardState): return card.id)}

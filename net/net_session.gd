@@ -276,7 +276,7 @@ func submit(player: int, answer: Variant, auto: bool = false) -> String:
 func is_awaiting(decision: Decision) -> bool:
 	return client != null and client.is_awaiting(decision)
 
-# what: "undo", "phase" or "redo"
+# what: "undo", "cancel", "phase" or "redo"
 func request_undo(what: String) -> void:
 	if host != null:
 		host.request_undo(what, 0)

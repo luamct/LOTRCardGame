@@ -22,9 +22,9 @@ signal game_ready(label: String)
 # A line for the game log (who joined, who left, who undid)
 signal note(text: String)
 
-# 3: the hello carries the rules' fingerprint. A host of 2 doesn't compare it, so it
+# 4: undo takes "cancel". 3: the hello carries the rules' fingerprint. A host of 2 doesn't compare it, so it
 # has to turn a client of 3 away by the number
-const PROTOCOL := 3
+const PROTOCOL := 4
 # The host's own peer id, as ENet numbers the server
 const LOCAL := 1
 const MAX_SEATS := 4
@@ -203,6 +203,11 @@ func request_undo(what: String, player: int) -> void:
 			if save.is_empty():
 				return
 			_rewind(GameEngine.from_save(save, true), "Undo by %s" % name)
+		"cancel":
+			var save := engine.cancel_save(player)
+			if save.is_empty():
+				return
+			_rewind(GameEngine.from_save(save, true), "%s canceled a play" % name)
 		"phase":
 			var count := engine.phase_start_point(player)
 			if count < 0:

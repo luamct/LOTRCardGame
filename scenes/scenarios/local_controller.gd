@@ -106,6 +106,7 @@ func show_decision(decision: Decision):
 		answer({"type": "pass"}, true)
 		return
 	scenario.coach.decision_opened(decision)
+	ui.offer_cancel(engine.cancel_point(Scenario.local_player) >= 0)
 	match decision.type:
 		Decision.Type.ACTION_WINDOW:
 			_ask_on_table(decision, "PASS")
@@ -203,6 +204,24 @@ func press_main_button(from_shortcut: bool = false):
 		Decision.Type.CHOOSE_OPTION:
 			if _decision.kind == &"response":
 				answer(_decision.options[0])
+
+# ESC: takes back the card whose choice is open, declines a response that asks for one, or
+# closes the question of which ability to use. False when there is nothing to cancel
+func cancel() -> bool:
+	if engine.cancel_point(Scenario.local_player) >= 0:
+		scenario.cancel_play()
+		return true
+	if _decision == null:
+		return false
+	if _decision.type == Decision.Type.ACTION_WINDOW and ui.prompt_panel.visible:
+		ui.hide_options()
+		return true
+	if _decision.kind != &"response" and _decision.context.has("responders"):
+		var nothing: Variant = [] if _decision.type == Decision.Type.SELECT_CARDS else Decision.DECLINE
+		if _decision.normalize(nothing) != null:
+			answer(nothing)
+			return true
+	return false
 
 # Whether a click on this card answers the decision, instead of starting a drag
 func takes_click(card: Card) -> bool:
@@ -329,6 +348,7 @@ func clear_prompt():
 	_decision = null
 	_shown_version = -1
 	_leave_fight()
+	ui.offer_cancel(false)
 	ui.hide_options()
 	ui.hide_picker()
 	scenario.view.refresh_seat_tabs()
