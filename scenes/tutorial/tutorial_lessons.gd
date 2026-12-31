@@ -108,7 +108,7 @@ static func _first_round() -> Array[Lesson]:
 				"allow": {"pass": true}, "why": "Save your strength. Press PASS."}),
 		Lesson.new(&"defend", {"decision": &"defend", "round": 1}, [
 			{"title": "Exhausted", "text": "Éowyn and Henamarth turned sideways to quest: they are *exhausted*, and can't defend or attack this round. That's the trade-off: whoever goes on the quest isn't here to fight.", "targets": ["card:Éowyn", "card:Henamarth Riversong"]},
-			{"title": "Defending", "text": "*One* ready character may defend, and is exhausted by it. They take the enemy's attack minus their defense. With no defender, a hero takes it *all*.", "targets": ["card:Forest Spider"]},
+			{"title": "Defending", "text": "You may *exhaust* a character to defend it. They take the enemy's attack minus their defense. With no defender, a hero takes it *all*, but we'll see why that's very risky.", "targets": ["card:Forest Spider"]},
 			], {"text": "Rest the mouse on *Beravor*: the box at the right tells how it would end. Then click to defend with her.", "targets": ["card:Beravor", "action"],
 				"allow": {"cards": ["Beravor"]}, "why": "Beravor is the one to defend: 2 defense, and 4 hit points."}),
 		Lesson.new(&"first_shadow", {"event": &"shadow_revealed", "round": 1}, [
