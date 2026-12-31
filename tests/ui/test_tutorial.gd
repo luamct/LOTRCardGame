@@ -1,16 +1,7 @@
 extends TestCase
 
-# The tutorial's texts and its two rounds against the rules, without the table. The whole
+# The tutorial's texts and its three rounds against the rules, without the table. The whole
 # of it, on the real table, is played by tools/tutorial_run.gd.
-
-const SETTINGS := "user://test_tutorial.cfg"
-
-func before_each() -> void:
-	_forget()
-
-func _forget() -> void:
-	if FileAccess.file_exists(SETTINGS):
-		DirAccess.remove_absolute(SETTINGS)
 
 func _start(seed: int = Coach.SEED) -> GameFixture:
 	var game := GameFixture.new()
@@ -82,6 +73,9 @@ func test_the_numbers_the_first_round_talks_about() -> void:
 func test_the_numbers_the_second_round_talks_about() -> void:
 	var game := _start()
 	_play_first_round(game)
+	_play_second_round(game)
+
+func _play_second_round(game: GameFixture) -> void:
 	var eowyn := game.engine.find_in_play("Éowyn")
 	assert_eq(eowyn.resources, 2)
 	assert_eq(game.engine.find_in_play("Théodred").resources, 2)
@@ -115,23 +109,51 @@ func test_the_numbers_the_second_round_talks_about() -> void:
 	game.answer_cards(["Théodred", "Beravor"])
 	assert_null(game.engine.find_in_play("Forest Spider"))
 
-func test_every_lesson_and_tip_is_well_formed() -> void:
-	for lessons: Array[Lesson] in [TutorialLessons.all(), FirstTips.all()]:
-		var ids := {}
-		for lesson in lessons:
-			assert_false(ids.has(lesson.id), "%s is there twice" % lesson.id)
-			ids[lesson.id] = true
-			assert_true(lesson.on.has("event") != lesson.on.has("decision"), "%s needs one trigger" % lesson.id)
-			assert_false(lesson.pages.is_empty() and lesson.task.is_empty(), "%s says nothing" % lesson.id)
-			assert_eq(lesson.task.has("allow"), lesson.task.has("why"), "%s: a refusal needs a reason" % lesson.id)
-			for said: Dictionary in lesson.pages + ([lesson.task] if not lesson.task.is_empty() else []):
-				assert_eq(said["text"].count("*") % 2, 0, said["text"])
-				if said.has("picture"):
-					assert_not_null(CardDatabase.card_by_name(said["picture"]), said["picture"])
-	var tips := FirstTips.all().map(func(tip: Lesson): return tip.id)
+func test_the_third_round_finishes_the_stage() -> void:
+	var game := _start()
+	_play_first_round(game)
+	_play_second_round(game)
+	game.advance_to_phase(GameState.Phase.PLANNING, 3)
+	var hand := _hand(game)
+	assert_eq(hand.count("Gandalf"), 1)
+	assert_eq(game.state.current_quest().definition.quest_points - game.state.current_quest().progress, 3)
+	assert_eq(game.state.active_location().definition.quest_points, 3)
+	_act(game, "activate", "Steward of Gondor")
+	_act(game, "play", "Gandalf")
+	assert_eq(game.pending_kind(), &"gandalf")
+	assert_true("Reduce your threat by 5" == game.engine.pending.options[2], "the third one")
+	var threat := game.state.players[0].threat
+	game.answer("Reduce your threat by 5")
+	assert_eq(game.state.players[0].threat, threat - 5)
+	game.advance_to_decision(&"commit")
+	game.answer_cards(["Éowyn", "Gandalf", "Henamarth Riversong"])
+	game.advance_until(func(): return not game.events_of(&"stage_defeated").is_empty())
+	var resolved := game.events_of(&"quest_resolved")[2]
+	assert_eq([resolved["willpower"], resolved["threat"]], [9, 3])
+	assert_eq(game.state.round_number, 3)
+	assert_eq(game.events_of(&"location_explored").size(), 1)
+	var stages: Array = game.engine.setup.scenario.quest_cards.map(func(card: QuestCardData): return card.stage)
+	assert_eq(stages.max(), 3, "the stages the last page counts")
+
+func test_every_lesson_is_well_formed() -> void:
+	var ids := {}
 	for lesson in TutorialLessons.all():
-		for tip in lesson.teaches:
-			assert_true(tip in tips, "%s teaches %s, which is no tip" % [lesson.id, tip])
+		assert_false(ids.has(lesson.id), "%s is there twice" % lesson.id)
+		ids[lesson.id] = true
+		assert_true(lesson.on.has("event") != lesson.on.has("decision"), "%s needs one trigger" % lesson.id)
+		assert_false(lesson.pages.is_empty() and lesson.task.is_empty(), "%s says nothing" % lesson.id)
+		assert_eq(lesson.task.has("allow"), lesson.task.has("why"), "%s: a refusal needs a reason" % lesson.id)
+		for said: Dictionary in lesson.pages + ([lesson.task] if not lesson.task.is_empty() else []):
+			assert_eq(said["text"].count("*") % 2, 0, said["text"])
+			if said.has("picture"):
+				assert_not_null(CardDatabase.card_by_name(said["picture"]), said["picture"])
+
+func test_only_the_last_page_leaves_for_the_menu() -> void:
+	var pages: Array = []
+	for lesson in TutorialLessons.all():
+		pages.append_array(lesson.pages)
+	assert_true(pages.pop_back().has("leaves"))
+	assert_false(pages.any(func(page: Dictionary): return page.has("leaves")))
 
 func test_what_the_copy_button_takes() -> void:
 	var lesson: Lesson = TutorialLessons.all()[0]
@@ -150,22 +172,6 @@ func test_what_each_comparison_brings() -> void:
 				page = said
 				assert_true(CoachBubble.STAT_ICONS.has(outcome["more"]) and CoachBubble.STAT_ICONS.has(outcome["less"]))
 	assert_true("Willpower > Threat => Progress on the quest\nThreat > Willpower => Your threat increases" in CoachBubble._to_copy(page))
-
-func test_tips_are_remembered_on_disk() -> void:
-	var path_before := FirstTips.settings_path
-	FirstTips.settings_path = SETTINGS
-	FirstTips.forget_what_was_read()
-	assert_true(FirstTips.enabled)
-	assert_false(FirstTips.was_seen(&"surge"))
-	FirstTips.mark_seen(&"surge")
-	FirstTips.set_enabled(false)
-	FirstTips.forget_what_was_read()
-	assert_true(FirstTips.was_seen(&"surge"))
-	assert_false(FirstTips.was_seen(&"doomed"))
-	assert_false(FirstTips.enabled)
-	FirstTips.settings_path = path_before
-	FirstTips.forget_what_was_read()
-	_forget()
 
 func test_the_note_goes_beside_what_it_is_about() -> void:
 	var screen := Vector2(1152, 648)

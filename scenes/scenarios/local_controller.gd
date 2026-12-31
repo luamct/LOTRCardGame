@@ -155,11 +155,6 @@ static func player_labels(options: Array, names: Array, local: int) -> Array[Str
 func shown_decision() -> Decision:
 	return _decision
 
-# Shows the open decision again from scratch, when what the player may do changed
-func show_again():
-	_shown_version = -1
-	scenario.view.show_current_decision()
-
 func selectable_cards() -> Array[int]:
 	return _selectable
 

@@ -1,17 +1,16 @@
 extends SceneTree
 
 # Plays the tutorial on the real table, headless, like a player who does what it says:
-# turns every page, tries a wrong answer before each one that is taught, undoes and
-# starts over in the middle, and after the two guided rounds goes on with the bot and the
-# first-time tips. Exits with 1 if a decision of those rounds teaches no answer, the
-# rules don't take the one taught, a wrong one is taken, something pointed at isn't on
-# screen, a lesson never comes up, the table disagrees with the state or the engine
-# logged an error.
-# Usage: godot --headless --path . --fixed-fps 30 -s tools/tutorial_run.gd -- [decisions after the tutorial] [log]
+# turns every page, tries a wrong answer before each one that is taught, undoes in the
+# middle, and leaves for the menu by the last page. Exits with 1 if a decision teaches no
+# answer, the rules don't take the one taught, a wrong one is taken, something pointed at
+# isn't on screen, a lesson never comes up, it doesn't end in the menu, the table
+# disagrees with the state or the engine logged an error.
+# Usage: godot --headless --path . --fixed-fps 30 -s tools/tutorial_run.gd -- [log]
 #
 # Game classes are loaded only after the first frame, as in tools/table_audit.gd.
 
-const SETTINGS := "user://tutorial_run.cfg"
+const MENU := "res://scenes/menu/main_menu.tscn"
 const MAX_FRAMES := 40000
 
 class ErrorCounter extends Logger:
@@ -32,33 +31,28 @@ var _taught := 0
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	var extra := int(args[0]) if args.size() > 0 else 40
 	_talkative = "log" in args
 	await process_frame
 	var logger := ErrorCounter.new()
 	OS.add_logger(logger)
 	var coach_script: GDScript = load("res://scenes/tutorial/coach.gd")
-	var tips: GDScript = load("res://scenes/tutorial/first_tips.gd")
-	var bot_script: GDScript = load("res://core/decisions/bot_player.gd")
-	if FileAccess.file_exists(SETTINGS):
-		DirAccess.remove_absolute(SETTINGS)
-	tips.settings_path = SETTINGS
-	tips.forget_what_was_read()
 	coach_script.silent = false
 	coach_script.request()
 	change_scene_to_file("res://scenes/scenarios/scenario.tscn")
 
-	var after := 0
+	var ended := false
 	var undone := false
-	var bot = null
 	var idle_frames := 0
 	var sent := []
 	var shown := {}
 	for frame in MAX_FRAMES:
 		await process_frame
-		if not problems.is_empty() or not logger.errors.is_empty() or after >= extra:
+		if not problems.is_empty() or not logger.errors.is_empty():
 			break
 		var scenario = current_scene
+		if scenario != null and scenario.scene_file_path == MENU:
+			ended = true
+			break
 		if scenario == null or not scenario.has_method("audit_table") or not scenario.is_node_ready():
 			continue
 		var coach = scenario.coach
@@ -80,45 +74,33 @@ func _initialize() -> void:
 		var engine = scenario.engine
 		for problem in scenario.audit_table():
 			problems.append(problem)
-		if engine.state.game_over:
-			break
 		var decision = engine.pending
 		if decision == null or sent == [engine, decision.id, decision.version]:
 			continue
 		var round_number: int = engine.state.round_number
-		var guided: bool = round_number <= 2
 		var where := "round %d, %s %s" % [round_number, decision.kind, decision.context.get("step", "")]
 		var task: Dictionary = coach.task()
-		if guided:
-			if not task.has("allow"):
-				problems.append("%s: no answer is taught" % where)
-				break
-			_try_wrong_answers(scenario, decision, task, where)
-			if decision.kind == &"commit" and round_number == 1:
-				await _go_back_and_forth(scenario)
-			# Halfway, take one back, past what the table answered by itself: the commitment
-			# has to be asked again, without its pages
-			if not undone and decision.kind == &"optional_engage":
-				undone = true
-				var pages := _pages
-				scenario.undo()
-				for i in 60:
-					await process_frame
-				if _pages != pages or current_scene.coach.is_talking():
-					problems.append("pages were repeated after an undo")
-				if current_scene.coach.task().get("allow", {}) != {"cards": ["Éowyn", "Henamarth Riversong"]}:
-					problems.append("the task didn't come back after an undo")
-				continue
-		var answer: Variant
-		if task.has("allow"):
-			_taught += 1
-			answer = _taught_answer(coach, decision, task["allow"])
-		if answer == null:
-			if bot == null or bot.engine != engine:
-				bot = bot_script.new(engine, 0, 0.0, 5)
-			answer = bot.answer(decision)
-		if not guided:
-			after += 1
+		if not task.has("allow"):
+			problems.append("%s: no answer is taught" % where)
+			break
+		_try_wrong_answers(scenario, decision, task, where)
+		if decision.kind == &"commit" and round_number == 1:
+			await _go_back_and_forth(scenario)
+		# Halfway, take one back, past what the table answered by itself: the commitment
+		# has to be asked again, without its pages
+		if not undone and decision.kind == &"optional_engage":
+			undone = true
+			var pages := _pages
+			scenario.undo()
+			for i in 60:
+				await process_frame
+			if _pages != pages or current_scene.coach.is_talking():
+				problems.append("pages were repeated after an undo")
+			if current_scene.coach.task().get("allow", {}) != {"cards": ["Éowyn", "Henamarth Riversong"]}:
+				problems.append("the task didn't come back after an undo")
+			continue
+		_taught += 1
+		var answer: Variant = _taught_answer(coach, decision, task["allow"])
 		if _talkative:
 			print("  %s -> %s" % [where, answer])
 		sent = [engine, decision.id, decision.version]
@@ -126,17 +108,15 @@ func _initialize() -> void:
 		scenario.ui.hide_picker()
 		if not scenario.answer(answer):
 			problems.append("%s: the answer %s was refused" % [where, answer])
-		if frame == MAX_FRAMES - 1:
-			problems.append("the tutorial never ended")
 
+	if not ended:
+		problems.append("the tutorial didn't end in the menu")
 	for lesson in load("res://scenes/tutorial/tutorial_lessons.gd").all():
 		if not lesson.pages.is_empty() and not coach_script._told.has(lesson.id):
 			problems.append("the lesson '%s' never came up" % lesson.id)
 	if problems.is_empty() and logger.errors.is_empty():
 		await _check_leaving(coach_script)
-	if FileAccess.file_exists(SETTINGS):
-		DirAccess.remove_absolute(SETTINGS)
-	print("Tutorial: %d pages, %d answers taught, %d wrong ones refused, %d decisions after it" % [_pages, _taught, _refused, after])
+	print("Tutorial: %d pages, %d answers taught, %d wrong ones refused" % [_pages, _taught, _refused])
 	for problem in problems:
 		print("  TUTORIAL: " + problem)
 	for error in logger.errors:
@@ -208,7 +188,7 @@ func _check_leaving(coach_script: GDScript) -> void:
 	_press(KEY_ESCAPE)
 	for i in 60:
 		await process_frame
-	if current_scene == null or current_scene.scene_file_path != "res://scenes/menu/main_menu.tscn":
+	if current_scene == null or current_scene.scene_file_path != MENU:
 		problems.append("ESC didn't leave the tutorial for the menu")
 
 # An outline follows its card: the diagonals of the four corners cross where the camera
@@ -229,7 +209,7 @@ func _check_page(scenario, coach, shown: Dictionary) -> void:
 	_pages += 1
 	if _talkative:
 		print("[%s] %s" % [page.get("title", ""), page["text"]])
-	if coach.in_tutorial() and shown.has(page["text"]):
+	if shown.has(page["text"]):
 		problems.append("said twice: %s" % page["text"])
 	shown[page["text"]] = true
 	for target in page.get("targets", []):

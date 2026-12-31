@@ -2,14 +2,12 @@ class_name TutorialLessons
 extends RefCounted
 
 # What the tutorial says, in order. The cards come in the order of
-# assets/resources/openings/tutorial.tres, so the two rounds always go the same way:
+# assets/resources/openings/tutorial.tres, so the three rounds always go the same way:
 # every decision has one answer. Travel is left out of the first (a task with "skip").
-# After them the game goes on by itself, with the first-time tips (FirstTips).
+# It ends with the quest's first stage, in the third.
 #
 # tools/tutorial_run.gd plays all of it on the real table, and tests/ui/test_tutorial.gd
 # checks the rounds against the rules: numbers written here have to be true.
-
-const GUIDED_ROUNDS := 2
 
 # Where things are printed on a card, as fractions of its width and height, measured on
 # the scans of the cards shown here: the number with its symbol, or its whole medallion
@@ -34,6 +32,7 @@ static func all() -> Array[Lesson]:
 	lessons.append_array(_introduction())
 	lessons.append_array(_first_round())
 	lessons.append_array(_second_round())
+	lessons.append_array(_third_round())
 	return lessons
 
 static func _introduction() -> Array[Lesson]:
@@ -99,7 +98,7 @@ static func _first_round() -> Array[Lesson]:
 			{"title": "Encounter", "text": "The number at the top of an enemy is its *engagement cost*. When your threat reaches it, the enemy comes for you.", "picture": "Forest Spider", "spot": ENGAGEMENT},
 			{"title": "It has seen you", "text": "Your threat is 27, and the spider needs only 25. With low threat, enemies like it would stay away.", "targets": ["threat", "card:Forest Spider"]},
 			], {"text": "You could engage it by choice, but it's coming anyway. Press *NONE*.", "targets": ["button"],
-				"allow": {"cards": []}, "why": "No need: it's coming by itself. Press NONE."}, Callable(), [&"enemy_waits"]),
+				"allow": {"cards": []}, "why": "No need: it's coming by itself. Press NONE."}),
 		Lesson.new(&"shadows", {"decision": &"action_window", "step": &"after_shadows", "round": 1}, [
 			{"title": "Combat", "text": "The spider is on you, and its text gives it +1 attack this round: *3* now, in green.", "targets": ["card:Forest Spider"]},
 			{"title": "Shadow cards", "text": "Each attacking enemy also gets a card from the encounter deck, *face down*. It's turned up during the attack, and may make it worse.", "targets": ["shadows"]},
@@ -113,7 +112,7 @@ static func _first_round() -> Array[Lesson]:
 				"allow": {"cards": ["Beravor"]}, "why": "Beravor is the one to defend: 2 defense, and 4 hit points."}),
 		Lesson.new(&"first_shadow", {"event": &"shadow_revealed", "round": 1}, [
 			{"title": "The shadow is turned up", "text": "*Dol Guldur Orcs*, an enemy, but here only its shadow effect matters: *+1 attack* for the spider. With no defender it would be +3!", "picture": "Dol Guldur Orcs", "spot": ORCS_SHADOW},
-		], {}, Callable(), [&"shadow_effect"]),
+		]),
 		Lesson.new(&"attack", {"decision": &"attack_target", "round": 1}, [
 			{"title": "Your turn to strike", "text": "3 attack, +1 from the shadow, against 2 defense: Beravor took *2 damage*. Now your ready characters may attack, together if there are several. Their attack minus the enemy's defense is the damage.", "targets": ["card:Beravor"]},
 			], {"text": "Click the *Forest Spider*.", "targets": ["card:Forest Spider"],
@@ -169,7 +168,7 @@ static func _second_round() -> Array[Lesson]:
 				"allow": {"cards": ["Théodred"]}, "why": "Éowyn has enough. Give it to Théodred."}),
 		Lesson.new(&"treachery", {"event": &"card_moved", "to": GameState.Zone.SET_ASIDE, "card": "The Necromancer's Reach", "round": 2}, [
 			{"title": "A treachery!", "text": "*The Necromancer's Reach* deals 1 damage to each exhausted character: all those you sent questing. Henamarth has only 1 hit point.", "targets": ["event_card"]},
-		], {}, Callable(), [&"treachery"]),
+		]),
 		Lesson.new(&"test_of_will", {"decision": &"response", "round": 2}, [
 			{"title": "Not today", "text": "This is the moment *A Test of Will* waits for. It's an event with a *Response*: it cancels what a card does when it's revealed, for 1 of Éowyn's resources.", "targets": ["stack"]},
 			], {"text": "Cards that can respond glow. Click *A Test of Will* in your hand to play it.", "targets": ["card:A Test of Will"],
@@ -184,7 +183,7 @@ static func _second_round() -> Array[Lesson]:
 		Lesson.new(&"travel", {"decision": &"travel", "round": 2}, [
 			{"title": "Travel", "text": "Now you may travel to *one location*. It leaves the staging area, so its threat stops counting. In exchange, progress goes to it first, until it is *explored*. Until then, you can't travel to another.", "targets": ["card:Old Forest Road"]},
 			], {"text": "Click an *Old Forest Road* to travel there.", "targets": ["card:Old Forest Road"],
-				"allow": {"cards": ["Old Forest Road"]}, "why": "Travel to Old Forest Road: it helps you as you arrive."}, Callable(), [&"no_travel"]),
+				"allow": {"cards": ["Old Forest Road"]}, "why": "Travel to Old Forest Road: it helps you as you arrive."}),
 		Lesson.new(&"ready", {"decision": &"ready_character", "round": 2}, [
 			{"title": "A welcome rest", "text": "Old Forest Road *readies* one character: an exhausted one stands up again, as if they hadn't quested.", "targets": ["active_location"]},
 			], {"text": "Ready *Théodred*, so he can fight.", "targets": ["card:Théodred"],
@@ -211,10 +210,42 @@ static func _second_round() -> Array[Lesson]:
 			{"text": "Attack with both: click *Théodred* and *Beravor*, then *CONFIRM*. 4 attack against 1 defense is 3 damage, just what it has left.",
 				"targets": ["card:Théodred", "card:Beravor", "button"],
 				"allow": {"cards": ["Théodred", "Beravor"]}, "why": "It takes both of them: click Théodred and Beravor."}),
-		Lesson.new(&"farewell", {"event": &"phase_started", "phase": GameState.Phase.REFRESH, "round": 2}, [
-			{"title": "The spider is dead", "text": "And you know the game! Every round is like these two: plan, quest, travel, meet the enemies, fight, refresh.", "targets": ["track"]},
-			{"title": "Changed your mind?", "text": "*Ctrl+Z* (*Cmd+Z* on a Mac) takes back your last choice, as many times as you want. Try things out."},
-			{"title": "The rest is up to you", "text": "The game goes on, and from here *you decide*. When something new comes up I'll explain it, *once*. The T key turns those tips off. Good luck!"},
+		Lesson.new(&"second_refresh", {"event": &"phase_started", "phase": GameState.Phase.REFRESH, "round": 2}, [
+			{"title": "The spider is dead", "text": "Every round goes like these two: plan, quest, travel, meet the enemies, fight, refresh. One more, to finish this stage.", "targets": ["track"]},
+			{"title": "Changed your mind?", "text": "*Ctrl+Z* (*Cmd+Z* on a Mac) takes back your last choice, as many times as you want."},
+		]),
+	]
+
+# The third is short: the last push on the quest, with Gandalf's help, and the end
+static func _third_round() -> Array[Lesson]:
+	return [
+		Lesson.new(&"steward_again", {"decision": &"action_window", "step": &"planning", "round": 3}, [
+			{"title": "Round 3", "text": "The quest needs *3 more*, but progress goes first to the road you're on, which takes *3*. You need *6* this round, and you hold just the card for it.", "targets": ["quest", "active_location"]},
+			], {"text": "Resources first: click *Steward of Gondor*.", "targets": ["card:Steward of Gondor"],
+				"allow": {"activate": "Steward of Gondor"}, "why": "First, 2 more resources: click Steward of Gondor, under Éowyn."},
+			func(engine: GameEngine, _moment): return _is_ready_in_play(engine, "Steward of Gondor")),
+		Lesson.new(&"gandalf", {"decision": &"action_window", "step": &"planning", "round": 3}, [
+			{"title": "Gandalf", "text": "He costs *5*, but he's *neutral*: he has no sphere, so all your heroes can pay together. He leaves at the end of the round.", "picture": "Gandalf", "spot": COST},
+			], {"text": "Drag *Gandalf* onto the table.", "targets": ["card:Gandalf"],
+				"allow": {"play": "Gandalf"}, "why": "Save it all for Gandalf: drag him onto the table."},
+			func(engine: GameEngine, _moment): return engine.find_in_zone("Gandalf", GameState.Zone.HAND, 0) != null),
+		Lesson.new(&"gandalf_choice", {"decision": &"gandalf", "round": 3}, [],
+			{"text": "As he arrives, he does one of these. Choose *Reduce your threat by 5*: it's like taking back five rounds.", "targets": ["threat"],
+				"allow": {"respond": "Reduce your threat by 5"}, "why": "All good, but take the third one: reduce your threat by 5."}),
+		Lesson.new(&"third_pass", {"decision": &"action_window", "step": &"planning", "round": 3}, [],
+			{"text": "That's all you need. Press *PASS*.", "targets": ["button"],
+				"allow": {"pass": true}, "why": "You're ready for the quest. Press PASS."}),
+		Lesson.new(&"third_commit", {"decision": &"commit", "round": 3}, [],
+			{"text": "Click *Éowyn*, *Gandalf* and *Henamarth*, then *CONFIRM*. 9 willpower! Théodred and Beravor stay, in case an enemy comes.",
+				"targets": ["card:Éowyn", "card:Gandalf", "card:Henamarth Riversong", "button"],
+				"allow": {"cards": ["Éowyn", "Gandalf", "Henamarth Riversong"]}, "why": "Send Éowyn, Gandalf and Henamarth: 9 willpower."}),
+		Lesson.new(&"third_staging", {"event": &"card_moved", "to": GameState.Zone.STAGING_AREA, "phase": GameState.Phase.QUEST, "round": 3}, [
+			{"title": "Enough?", "text": "*Enchanted Stream* adds 2 threat, *3* in all. Against 9 willpower, that's *6 progress*: just what you need!", "targets": ["staging"]},
+		]),
+		Lesson.new(&"the_end", {"event": &"stage_defeated", "round": 3}, [
+			{"title": "Stage complete!", "text": "3 progress explored the road, and the other 3 finished the *first stage* of the quest.", "targets": ["quest"]},
+			{"title": "How the game ends", "text": "A quest has several stages, and this one has *3*. When one is finished, the next begins. Finish them all and *you win the game*.", "targets": ["quest"]},
+			{"title": "You're ready", "text": "This is the end of the tutorial, and you know all you need for the *real scenario*. Choose *Solo game* in the menu to play it, from the first stage to the last. Good luck!", "leaves": "Main menu"},
 		]),
 	]
 

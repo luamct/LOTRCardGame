@@ -5,7 +5,7 @@ extends Node3D
 # helpers together:
 #   TableView       replays the engine's events on the table, rebuilds and audits it
 #   LocalController turns the local player's decisions into UI and input into answers
-#   Coach           explains the game: the tutorial's lessons and the first-time tips
+#   Coach           the tutorial: explains the game and takes only the answer it teaches
 #   UndoHistory     undo and redo, by replaying fewer answers and reloading the scene
 #
 # In a network game (the autoload `Net` is in a game) the engine is the network's:

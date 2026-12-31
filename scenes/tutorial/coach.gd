@@ -1,18 +1,18 @@
 class_name Coach
 extends Node
 
-# Explains the game on the real table: the tutorial's lessons (TutorialLessons), in the
-# guided game, and the first-time tips (FirstTips), in any solo game. It watches what the
-# table shows and the decisions that open, holds the table while it talks (TableView
-# stops playing events), and in the tutorial takes only the answer being taught
-# (LocalController asks it). It never plays: the rules don't know it exists.
+# The tutorial (TutorialLessons), told on the real table. It watches what the table shows
+# and the decisions that open, holds the table while it talks (TableView stops playing
+# events), and takes only the answer being taught (LocalController asks it). It never
+# plays: the rules don't know it exists. The game ends for it with the quest's first
+# stage, and the last page goes back to the menu. In any other game it says nothing.
 #
 # What was already said is static, so undo, which reloads the scene, doesn't repeat it.
 # Tasks are worked out from the decision, so they do come back.
 
 const OPENING := "res://assets/resources/openings/tutorial.tres"
 const DECK := "res://assets/resources/decks/solo_revised_core.tres"
-# After the guided rounds this game is one a new player can win: a bot does, every time
+# Everything the lessons count on is in the opening; this settles the rest
 const SEED := 24
 const CARD_HALF := Vector2(2.5, 3.5)
 
@@ -31,7 +31,6 @@ var scenario: Scenario
 var bubble := CoachBubble.new()
 
 var _lessons := TutorialLessons.all()
-var _tips := FirstTips.all()
 # Pages waiting to be shown, each with the "lesson" it belongs to and the "event" it is about
 var _queue: Array[Dictionary] = []
 var _page: Dictionary = {}
@@ -40,6 +39,8 @@ var _decision: Decision
 # What the table shows, which the engine's state may be ahead of
 var _round := 0
 var _phase := -1
+# The first stage is behind it: a finished tutorial, opened again from its save
+var _finished := false
 
 func _init(owner: Scenario) -> void:
 	scenario = owner
@@ -50,7 +51,6 @@ func _ready() -> void:
 	add_child(bubble)
 	bubble.next_pressed.connect(next)
 	bubble.back_pressed.connect(back)
-	bubble.quiet_pressed.connect(_stop)
 
 func _exit_tree() -> void:
 	covering = false
@@ -77,20 +77,15 @@ static func take_request() -> OpeningData:
 func catch_up() -> void:
 	_round = scenario.engine.state.round_number
 	_phase = scenario.engine.state.phase
+	var quest := scenario.engine.state.current_quest()
+	_finished = quest == null or (quest.definition as QuestCardData).stage > 1
 
 func in_tutorial() -> bool:
 	var setup := scenario.engine.setup
-	return setup != null and setup.opening != null and _round <= TutorialLessons.GUIDED_ROUNDS
-
-func _gives_tips() -> bool:
-	return FirstTips.enabled and scenario.net == null and scenario.engine.state.players.size() == 1 and not in_tutorial()
+	return setup != null and setup.opening != null and not _finished
 
 func _in_use() -> Array[Lesson]:
-	if silent:
-		return []
-	if in_tutorial():
-		return _lessons
-	return _tips if _gives_tips() else [] as Array[Lesson]
+	return _lessons if is_leading() else [] as Array[Lesson]
 
 # ---------------------------------------------------------------- What the table tells it
 
@@ -102,7 +97,7 @@ func event_shown(event: Dictionary) -> void:
 		&"phase_started":
 			_phase = event["phase"]
 	for lesson in _in_use():
-		if lesson.on.get("event", &"") == event["type"] and not _was_told(lesson) and _matches(lesson, event, event):
+		if lesson.on.get("event", &"") == event["type"] and not _told.has(lesson.id) and _matches(lesson, event, event):
 			_tell(lesson, event)
 
 # The local player's decision is about to be shown
@@ -112,7 +107,7 @@ func decision_opened(decision: Decision) -> void:
 	for lesson in _in_use():
 		if lesson.on.get("decision", &"") != decision.kind or not _matches(lesson, decision.context, decision):
 			continue
-		if not _was_told(lesson):
+		if not _told.has(lesson.id):
 			_tell(lesson, {})
 		if not lesson.task.is_empty() and (not lesson.task.has("allow") or _is_possible(lesson.task["allow"])):
 			_task = lesson.task
@@ -145,16 +140,8 @@ func _matches(lesson: Lesson, facts: Dictionary, moment: Variant) -> bool:
 					return false
 	return not lesson.when.is_valid() or lesson.when.call(scenario.engine, moment)
 
-func _was_told(lesson: Lesson) -> bool:
-	return _told.has(lesson.id) if in_tutorial() else FirstTips.was_seen(lesson.id)
-
 func _tell(lesson: Lesson, event: Dictionary) -> void:
-	if in_tutorial():
-		_told[lesson.id] = true
-	else:
-		FirstTips.mark_seen(lesson.id)
-	for tip: StringName in lesson.teaches:
-		FirstTips.mark_seen(tip)
+	_told[lesson.id] = true
 	for page: Dictionary in lesson.pages:
 		var said := page.duplicate()
 		said["event"] = event
@@ -182,28 +169,29 @@ func _process(_delta: float) -> void:
 	if is_talking():
 		if _page.is_empty():
 			var page: Dictionary = _queue.pop_front()
-			_at = -1
-			if in_tutorial():
-				_at = _read_pages.size()
-				_read_pages.append(page)
+			_at = _read_pages.size()
+			_read_pages.append(page)
 			_show(page)
 	elif not bubble.is_open():
-		bubble.ask(_task, in_tutorial(), _can_go_back())
+		bubble.ask(_task, _can_go_back())
 	var showing := _page if not _page.is_empty() else _task
 	bubble.point_at(outlines_of(showing.get("targets", []), showing.get("event", {})), _obstacles(), _is_reading())
 
 func _show(page: Dictionary) -> void:
 	_page = page
 	covering = true
-	bubble.talk(page, _read_pages.size() - 1 - _at + _queue.size() if _at >= 0 else _queue.size(), in_tutorial(), _can_go_back())
+	bubble.talk(page, _read_pages.size() - 1 - _at + _queue.size(), _can_go_back())
 
-# Next page, or back to the game after the last one
+# Next page, or back to the game after the last one. The tutorial's last goes to the menu
 func next() -> void:
 	if _page.is_empty():
 		return
-	if _at >= 0 and _at < _read_pages.size() - 1:
+	if _at < _read_pages.size() - 1:
 		_at += 1
 		_show(_read_pages[_at])
+		return
+	if _page.has("leaves"):
+		scenario.open_menu()
 		return
 	_page = {}
 	if _queue.is_empty():
@@ -219,7 +207,7 @@ func back() -> void:
 	_show(_read_pages[_at])
 
 func _can_go_back() -> bool:
-	return in_tutorial() and (_read_pages.size() > 0 if _page.is_empty() else _at > 0)
+	return _read_pages.size() > 0 if _page.is_empty() else _at > 0
 
 func _table_is_still() -> bool:
 	return not _page.is_empty() or (scenario.view.is_still() and not _is_dragging())
@@ -234,27 +222,12 @@ func _reading_viewport() -> ReadingViewport:
 func _is_reading() -> bool:
 	return _is_dragging() or _reading_viewport().mesh.visible
 
-# The quiet link under a tip: no more of them. The tutorial has none, ESC leaves it
-func _stop() -> void:
-	_set_tips(false)
-	_queue.clear()
-	_page = {}
-	_task = {}
-	covering = false
-	bubble.close()
-	if _decision != null:
-		scenario.controller.show_again()
-
-func _set_tips(on: bool) -> void:
-	FirstTips.set_enabled(on)
-	scenario.ui.add_log("[color=#fc6]First-time tips %s[/color]" % ("on" if on else "off"))
-
 # While it talks, keys only turn the page. ESC and Shift+ESC still leave, and M still mutes
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or key.keycode in [KEY_ESCAPE, KEY_M]:
 		return
-	if key.keycode == KEY_LEFT and bubble.is_open() and in_tutorial():
+	if key.keycode == KEY_LEFT and bubble.is_open():
 		get_viewport().set_input_as_handled()
 		if key.pressed and not key.echo:
 			back()
@@ -264,12 +237,6 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if key.pressed and not key.echo and key.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_RIGHT]:
 		next()
-
-func _unhandled_key_input(event: InputEvent) -> void:
-	var key := event as InputEventKey
-	if key.pressed and not key.echo and key.keycode == KEY_T and not key.is_command_or_control_pressed():
-		_set_tips(not FirstTips.enabled)
-		get_viewport().set_input_as_handled()
 
 # ---------------------------------------------------------------- Taking only one answer
 

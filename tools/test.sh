@@ -54,7 +54,7 @@ net_processes() {
 }
 net_processes &
 {
-	"$GODOT" --headless --path . --fixed-fps 30 -s tools/tutorial_run.gd -- 40 > "$audits/tutorial.out" 2>&1
+	"$GODOT" --headless --path . --fixed-fps 30 -s tools/tutorial_run.gd > "$audits/tutorial.out" 2>&1
 	echo $? > "$audits/tutorial.result"
 } &
 for deck in assets/resources/decks/*.tres; do

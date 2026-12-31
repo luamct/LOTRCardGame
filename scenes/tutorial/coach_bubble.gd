@@ -8,7 +8,6 @@ extends CanvasLayer
 
 signal next_pressed
 signal back_pressed
-signal quiet_pressed
 
 const WIDTH := 340.0
 const GAP := 18.0
@@ -41,7 +40,6 @@ var _title := Label.new()
 var _text := RichTextLabel.new()
 var _outcomes := VBoxContainer.new()
 var _correction := Label.new()
-var _quiet: Button
 var _next: Button
 var _back: Button
 var _material := ShaderMaterial.new()
@@ -127,9 +125,6 @@ func _build_panel() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
-	_quiet = MenuStyle.link(row, "No more tips", func(): quiet_pressed.emit())
-	_quiet.focus_mode = Control.FOCUS_NONE
-	_quiet.add_theme_font_size_override("font_size", 13)
 	row.add_spacer(false).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_back = _button(row, "Back", MenuStyle.QUIET, func(): back_pressed.emit())
 	_back.icon = _arrow(false)
@@ -203,7 +198,7 @@ func _add_copy_button(row: Control) -> void:
 # Its address in the script, the title, the text and what is said to a wrong answer
 static func _to_copy(said: Dictionary) -> String:
 	var lines: Array[String] = []
-	for lesson: Lesson in TutorialLessons.all() + FirstTips.all():
+	for lesson: Lesson in TutorialLessons.all():
 		if lesson.task.get("text", "") == said["text"]:
 			lines.append("[%s, task]" % lesson.id)
 		for i in lesson.pages.size():
@@ -245,20 +240,18 @@ func _button(row: Control, text: String, accent: Color, action: Callable) -> But
 
 # A page to read. `left` more come right after it, and `has_back` tells whether there is
 # one before it
-func talk(page: Dictionary, left: int, in_tutorial: bool, has_back: bool) -> void:
+func talk(page: Dictionary, left: int, has_back: bool) -> void:
 	_talking = true
 	_write(page)
-	_quiet.visible = not in_tutorial
-	_next.text = "Next" if left > 0 else ("Continue" if in_tutorial else "Got it")
+	_next.text = "Next" if left > 0 else page.get("leaves", "Continue")
 	_next.visible = true
 	_back.visible = has_back
 	_show()
 
 # Something to do, or to consider while deciding
-func ask(task: Dictionary, in_tutorial: bool, has_back: bool) -> void:
+func ask(task: Dictionary, has_back: bool) -> void:
 	_talking = false
 	_write(task)
-	_quiet.visible = not in_tutorial
 	_next.visible = false
 	_back.visible = has_back
 	_show()
