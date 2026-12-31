@@ -43,6 +43,7 @@ const ACTION_STYLES := {
 	&"optional_engage": ["ENGAGE", Color(1.0, 0.55, 0.2)],
 	&"engage_tie": ["ENGAGE", Color(1.0, 0.55, 0.2)],
 	&"defend": ["DEFEND", Color(1.0, 0.35, 0.3)],
+	&"enemy_order": ["ATTACKED", Color(1.0, 0.35, 0.3)],
 	&"undefended_damage": ["DAMAGE", Color(1.0, 0.35, 0.3)],
 	&"attack_target": ["ATTACK", Color(1.0, 0.35, 0.3)],
 	&"attackers": ["ATTACK", Color(1.0, 0.35, 0.3)],

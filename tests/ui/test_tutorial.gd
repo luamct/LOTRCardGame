@@ -69,6 +69,8 @@ func _play_first_round(game: GameFixture) -> void:
 	assert_eq(game.engine.find_in_play("Beravor").damage, 2)
 	game.advance_to_decision(&"attack_target")
 	game.answer_cards(["Forest Spider"])
+	assert_eq(game.pending_kind(), &"attackers")
+	game.answer_cards(["Théodred"])
 	assert_eq(spider.damage, 1)
 	assert_eq(game.engine.stat(spider, &"hit_points") - spider.damage, 3)
 	game.advance_to_phase(GameState.Phase.PLANNING, 2)

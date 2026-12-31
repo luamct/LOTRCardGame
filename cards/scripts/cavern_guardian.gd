@@ -15,5 +15,5 @@ func shadow(engine: GameEngine, _card: CardState, attack: Dictionary) -> void:
 		for attachment in mine:
 			engine.discard(attachment)
 		return
-	engine.select_cards(player, &"discard_attachment", "Cavern Guardian: discard an attachment you control", mine, 1, 1, func(chosen: Array):
+	engine.select_or_take(player, &"discard_attachment", "Cavern Guardian: discard an attachment you control", mine, 1, func(chosen: Array):
 		engine.discard(chosen[0]))

@@ -44,6 +44,7 @@ func test_ever_vigilant_readies_an_exhausted_ally() -> void:
 	game.engine.exhaust(ally)
 	game.reopen_action_window()
 	assert_eq(_play(vigilant), "")
+	game.answer([ally.id])
 	assert_false(ally.exhausted)
 	assert_eq(vigilant.zone, GameState.Zone.DISCARD)
 
@@ -137,6 +138,7 @@ func test_lore_of_imladris_heals_all_damage() -> void:
 	game.engine.deal_damage(beravor, 3)
 	game.reopen_action_window()
 	assert_eq(_play(lore), "")
+	game.answer([beravor.id])
 	assert_eq(beravor.damage, 0)
 
 func test_loriens_wealth_draws_three() -> void:

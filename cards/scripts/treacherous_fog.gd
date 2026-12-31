@@ -11,5 +11,5 @@ func when_revealed(engine: GameEngine, card: CardState) -> void:
 	for player in engine.state.turn_order():
 		var hand := engine.state.zone_cards(GameState.Zone.HAND, player)
 		if engine.state.players[player].threat >= 35 and not hand.is_empty():
-			engine.select_cards(player, &"discard", "Treacherous Fog: discard a card from your hand", hand, 1, 1, func(chosen: Array):
+			engine.select_or_take(player, &"discard", "Treacherous Fog: discard a card from your hand", hand, 1, func(chosen: Array):
 				engine.discard(chosen[0]))

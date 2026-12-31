@@ -51,8 +51,8 @@ func _check_player(order: Array[int], index: int, engaged_any: bool) -> void:
 	if candidates.is_empty():
 		e.later(_check_player.bind(order, index + 1, engaged_any))
 		return
-	e.select_cards(player, &"engage_tie", "These enemies tie for the engagement check: choose the one that engages you",
-		candidates, 1, 1, func(chosen: Array):
+	e.select_or_take(player, &"engage_tie", "These enemies tie for the engagement check: choose the one that engages you",
+		candidates, 1, func(chosen: Array):
 			engage(chosen[0], player)
 			e.later(_check_player.bind(order, index + 1, true)))
 

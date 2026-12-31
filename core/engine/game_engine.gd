@@ -345,8 +345,9 @@ func ask(decision: Decision) -> void:
 	later(_open.bind(decision))
 
 # Asks `player` to pick between min_count and max_count of `cards`; `callback` gets
-# the chosen CardStates. Skips the question when there is only one possible answer,
-# and skips the callback too when a choice was required but there is nothing to choose.
+# the chosen CardStates. A single card is asked about too: the click on it is part of
+# playing. With no card there is no question, nor callback when a choice was required.
+# What just happens to the player goes through select_or_take() instead.
 # `source`, when given, lists the cards again after other players' answers (see
 # Decision.refresh): for choices among cards anyone may take
 func select_cards(player: int, kind: StringName, prompt: String, cards: Array, min_count: int, max_count: int, callback: Callable, context: Dictionary = {}, source: Callable = Callable()) -> void:
@@ -354,9 +355,8 @@ func select_cards(player: int, kind: StringName, prompt: String, cards: Array, m
 		return
 	min_count = mini(min_count, cards.size())
 	max_count = mini(max_count, cards.size())
-	if max_count == 0 or cards.size() == min_count:
-		var chosen: Array = [] if max_count == 0 else cards.duplicate()
-		later(callback.bind(chosen))
+	if max_count == 0:
+		later(callback.bind([]))
 		return
 	var decision := card_choice(player, kind, prompt, cards, callback)
 	decision.min_count = min_count
@@ -366,6 +366,14 @@ func select_cards(player: int, kind: StringName, prompt: String, cards: Array, m
 		decision.refresh = func() -> Array:
 			return source.call().map(func(card: CardState): return card.id)
 	ask(decision)
+
+# select_cards() for exactly `count` cards, taken without asking when there are no others
+# to take: losses the encounter deck imposes, searches, and steps the rules force
+func select_or_take(player: int, kind: StringName, prompt: String, cards: Array, count: int, callback: Callable) -> void:
+	if not cards.is_empty() and cards.size() <= count:
+		later(callback.bind(cards.duplicate()))
+		return
+	select_cards(player, kind, prompt, cards, count, count, callback)
 
 # A choice of one of `cards`, built but not asked: for CardScript.response_choice
 func card_choice(player: int, kind: StringName, prompt: String, cards: Array, callback: Callable) -> Decision:
@@ -1315,7 +1323,7 @@ func _offer_response(player: int, passes: int, trigger_name: StringName, context
 			return
 		var card: CardState = responders[label]
 		var choice := script_of(card).response_choice(self, card, context)
-		respond.call(card, _ask_choice.bind(choice) if choice != null else script_of(card).respond.bind(self, card, context))
+		respond.call(card, _ask_choice.bind(choice, _is_free(card, context)) if choice != null else script_of(card).respond.bind(self, card, context))
 	choose_option(player, &"response", _response_prompt(trigger_name, context, cards), ["Pass"] + responders.keys(),
 		on_choice, shown, null if free.is_empty() else free[0])
 
@@ -1344,9 +1352,10 @@ func _offer_choice(card: CardState, choice: Decision, free: bool, shown: Diction
 		respond.call(card, Callable() if declined else effect.bind(answer))
 	ask(choice)
 
-# The choice of a response the player already agreed to use
-func _ask_choice(choice: Decision) -> void:
-	if choice.options.size() > 1:
+# The choice of a response the player already agreed to use. A `free` one (_is_free) has
+# nothing to ask
+func _ask_choice(choice: Decision, free: bool) -> void:
+	if not free:
 		ask(choice)
 		return
 	var only: Variant = choice.options[0]

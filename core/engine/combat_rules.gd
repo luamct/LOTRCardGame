@@ -89,15 +89,22 @@ func enemy_attacks() -> void:
 	step = &"enemy_attacks"
 	engine.in_parallel(_next_enemy_attack)
 
+# The player chooses which of their enemies attacks next. Those that cannot attack are
+# not in the choice and come last, in case what holds them leaves play before that
 func _next_enemy_attack(player: int) -> void:
 	if state.players[player].eliminated:
 		return
-	for enemy in engaged_in_order(player):
-		if not enemy.used_this_phase.has(ATTACKED):
+	var e := engine
+	var waiting := engaged_in_order(player).filter(func(c: CardState): return not c.used_this_phase.has(ATTACKED))
+	if waiting.is_empty():
+		return
+	var able := waiting.filter(func(c: CardState): return not e.prevents(&"attack", c))
+	e.select_or_take(player, &"enemy_order", "Choose the enemy that attacks next", able if not able.is_empty() else [waiting[0]], 1, func(chosen: Array):
+		var enemy: CardState = chosen[0]
+		if enemy.zone == GameState.Zone.ENGAGED and enemy.controller == player:
 			enemy.used_this_phase[ATTACKED] = true
 			_attack(enemy, player)
-			engine.later(_next_enemy_attack.bind(player))
-			return
+		e.later(_next_enemy_attack.bind(player)))
 
 func _attack(enemy: CardState, player: int) -> void:
 	var e := engine
@@ -224,7 +231,8 @@ func _deal_attack_damage(attack: Dictionary) -> void:
 			attack["excess"] = maxi(damage - (e.stat(target, &"hit_points") - target.damage), 0)
 			e.emit(&"attack_resolved", {"enemy": enemy.id, "target": target.id, "damage": damage, "undefended": false})
 			e.deal_damage(target, damage)
-		if standing.size() == 1 or damage == 0:
+		# A lone defender was chosen already; the last one standing of several was not
+		if attack["defenders"].size() == 1 or damage == 0:
 			hit.call(standing[0])
 		else:
 			e.select_cards(player, &"defender_damage", "Choose the defender that takes %d damage" % damage,

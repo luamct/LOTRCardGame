@@ -208,6 +208,7 @@ func test_sneak_attack_still_lets_an_ally_respond_to_entering_play() -> void:
 	game.engine.add_resources(game.hero("Théodred"), 1)
 	game.reopen_action_window()
 	assert_eq(game.answer({"type": "play", "card": sneak.id}), "")
+	game.answer([scout.id])
 	assert_eq(scout.zone, GameState.Zone.PLAY_AREA)
 	game.answer([road.id])
 	assert_eq(road.progress, 1)

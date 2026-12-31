@@ -14,7 +14,7 @@ func play(engine: GameEngine, card: CardState) -> void:
 		var top: Array[CardState] = []
 		for card_id in engine.state.zone(GameState.Zone.DECK, owner).slice(0, x):
 			top.append(engine.state.card(card_id))
-		engine.select_cards(player, &"gandalfs_search", "Gandalf's Search: choose a card to add to the hand", top, 1, 1, func(chosen: Array):
+		engine.select_or_take(player, &"gandalfs_search", "Gandalf's Search: choose a card to add to the hand", top, 1, func(chosen: Array):
 			engine.move_card(chosen[0], GameState.Zone.HAND)
 			top.erase(chosen[0])
 			_order(engine, player, owner, top, []))
@@ -39,7 +39,7 @@ func _order(engine: GameEngine, player: int, owner: int, left: Array[CardState],
 			deck.erase(placed[i].id)
 			deck.push_front(placed[i].id)
 		return
-	engine.select_cards(player, &"gandalfs_search", "Gandalf's Search: choose the card to put on top next", left, 1, 1, func(chosen: Array):
+	engine.select_or_take(player, &"gandalfs_search", "Gandalf's Search: choose the card to put on top next", left, 1, func(chosen: Array):
 		left.erase(chosen[0])
 		placed.append(chosen[0])
 		_order(engine, player, owner, left, placed))

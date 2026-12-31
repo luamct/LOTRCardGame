@@ -23,6 +23,6 @@ func shadow(engine: GameEngine, _card: CardState, attack: Dictionary) -> void:
 				engine.discard(attachment)
 		return
 	var defender: CardState = attack["defender"]
-	engine.select_cards(player, &"discard_attachment", "Driven by Shadow: discard an attachment from the defender",
-		engine.state.attachments(defender.id), 1, 1, func(chosen: Array):
+	engine.select_or_take(player, &"discard_attachment", "Driven by Shadow: discard an attachment from the defender",
+		engine.state.attachments(defender.id), 1, func(chosen: Array):
 			engine.discard(chosen[0]))

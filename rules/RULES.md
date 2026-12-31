@@ -223,7 +223,7 @@ Onde cada regra vive no projeto (ver também o [CLAUDE.md](../CLAUDE.md) na raiz
 | Engajamento opcional | `EncounterRules.optional_engagement()` | ok |
 | Engagement checks por jogador | `EncounterRules.engagement_checks()` | ok; em empate o jogador escolhe |
 | Cartas de sombra | `CombatRules.deal_shadows()`, `_attack()` | ok; descartadas no fim do combate |
-| Ataque inimigo, defensor, sem defesa | `CombatRules._attack()` | ok |
+| Ataque inimigo, defensor, sem defesa | `CombatRules._next_enemy_attack()`, `_attack()` | ok; o jogador escolhe a ordem dos ataques |
 | Ataques dos jogadores | `CombatRules._next_player_attack()` | ok |
 | Dano e morte | `GameEngine.deal_damage()`, `destroy()` | ok |
 | Eliminação em 50 de ameaça ou sem heróis | `GameEngine.raise_threat()`, `eliminate()` | ok |

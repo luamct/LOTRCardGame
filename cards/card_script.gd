@@ -6,7 +6,8 @@ extends RefCounted
 # hooks the card uses; every hook gets the engine and the card the text is on.
 #
 # Effects that ask players something go through engine.select_cards(),
-# engine.choose_option() or engine.choose_player(), which take a callback. Those
+# engine.choose_option() or engine.choose_player(), which take a callback (losses and
+# searches through engine.select_or_take(), which doesn't ask about a single card). Those
 # questions are queued, so code written after them runs *before* the answer: put
 # what depends on the answer in the callback, or schedule it with engine.later().
 

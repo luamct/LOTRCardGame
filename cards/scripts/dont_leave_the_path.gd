@@ -19,6 +19,6 @@ func _search(engine: GameEngine, player: int) -> void:
 		for card in engine.state.zone_cards(zone):
 			if engine.has_trait(card, "Spider"):
 				spiders.append(card)
-	engine.select_cards(player, &"search_encounter", "Don't Leave the Path!: choose a Spider to add to the staging area", spiders, 1, 1, func(chosen: Array):
+	engine.select_or_take(player, &"search_encounter", "Don't Leave the Path!: choose a Spider to add to the staging area", spiders, 1, func(chosen: Array):
 		engine.move_card(chosen[0], GameState.Zone.STAGING_AREA)
 	)

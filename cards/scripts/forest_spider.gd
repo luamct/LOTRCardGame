@@ -9,6 +9,6 @@ func after_engaged(engine: GameEngine, card: CardState, _player: int) -> void:
 func shadow(engine: GameEngine, _card: CardState, attack: Dictionary) -> void:
 	var player: int = attack["player"]
 	var attachments := engine.state.zone_cards(GameState.Zone.ATTACHED).filter(func(c: CardState): return c.controller == player)
-	engine.select_cards(player, &"discard_attachment", "Forest Spider: discard an attachment you control", attachments, 1, 1, func(chosen: Array):
+	engine.select_or_take(player, &"discard_attachment", "Forest Spider: discard an attachment you control", attachments, 1, func(chosen: Array):
 		engine.discard(chosen[0])
 	)

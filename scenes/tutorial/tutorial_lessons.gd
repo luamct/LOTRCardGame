@@ -116,8 +116,11 @@ static func _first_round() -> Array[Lesson]:
 		], {}, Callable(), [&"shadow_effect"]),
 		Lesson.new(&"attack", {"decision": &"attack_target", "round": 1}, [
 			{"title": "Your turn to strike", "text": "3 attack, +1 from the shadow, against 2 defense: Beravor took *2 damage*. Now your ready characters may attack, together if there are several. Their attack minus the enemy's defense is the damage.", "targets": ["card:Beravor"]},
-			], {"text": "Click the *Forest Spider*. Théodred is the only one ready, so he attacks.", "targets": ["card:Forest Spider"],
+			], {"text": "Click the *Forest Spider*.", "targets": ["card:Forest Spider"],
 				"allow": {"cards": ["Forest Spider"]}, "why": "Click the Forest Spider to attack it."}),
+		Lesson.new(&"first_attacker", {"decision": &"attackers", "round": 1}, [],
+			{"text": "Now choose who attacks it. *Théodred* is the only one ready: click him.", "targets": ["card:Théodred"],
+				"allow": {"cards": ["Théodred"]}, "why": "Théodred is the one ready to attack: click him."}),
 		Lesson.new(&"refresh", {"event": &"phase_started", "phase": GameState.Phase.REFRESH, "round": 1}, [
 			{"title": "It's still alive", "text": "The spider took 1 damage and has *3 hit points left*. It stays in front of you, and will attack again next round.", "targets": ["card:Forest Spider"]},
 			{"title": "Refresh", "text": "At the end of the round everyone *readies*, and your threat goes up by *1*. Time is always against you.", "targets": ["threat", "heroes"]},

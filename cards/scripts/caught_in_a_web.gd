@@ -13,7 +13,7 @@ func when_revealed(engine: GameEngine, card: CardState) -> void:
 	for player in engine.state.turn_order():
 		if target < 0 or engine.state.players[player].threat > engine.state.players[target].threat:
 			target = player
-	engine.select_cards(target, &"attach_target", "Caught in a Web: choose one of your heroes", engine.state.heroes(target), 1, 1, func(chosen: Array):
+	engine.select_or_take(target, &"attach_target", "Caught in a Web: choose one of your heroes", engine.state.heroes(target), 1, func(chosen: Array):
 		engine.attach(card, chosen[0])
 	)
 

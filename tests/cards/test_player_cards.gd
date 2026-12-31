@@ -147,6 +147,7 @@ func test_daughter_of_the_nimrodel_heals_a_hero() -> void:
 	game.engine.deal_damage(beravor, 3)
 	game.reopen_action_window()
 	assert_eq(_activate(daughter, "heal"), "")
+	game.answer([beravor.id])
 	assert_eq(beravor.damage, 1)
 
 func test_northern_tracker_puts_progress_on_staging_locations() -> void:

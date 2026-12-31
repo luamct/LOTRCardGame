@@ -16,5 +16,5 @@ func shadow(engine: GameEngine, _card: CardState, attack: Dictionary) -> void:
 	if exhausted.is_empty():
 		engine.raise_threat(player, 3)
 		return
-	engine.select_cards(player, &"return_ally", "Pursued by Shadow: return an exhausted ally to its owner's hand", exhausted, 1, 1, func(chosen: Array):
+	engine.select_or_take(player, &"return_ally", "Pursued by Shadow: return an exhausted ally to its owner's hand", exhausted, 1, func(chosen: Array):
 		engine.move_card(chosen[0], GameState.Zone.HAND, false, chosen[0].owner))

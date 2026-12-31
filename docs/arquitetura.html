@@ -431,7 +431,7 @@ godot --headless --path . -s tools/bot_games.gd -- 1 7 0.0 log    # transcriçã
 <tbody>
 <tr><td>Implementar uma carta</td><td><code>cards/scripts/&lt;nome&gt;.gd</code></td><td>Um teste em <code>tests/cards/</code></td></tr>
 <tr><td>Uma regra nova ou um passo de fase</td><td><code>core/engine/game_engine.gd</code> ou o módulo da parte do turno (<code>quest_rules.gd</code>, <code>encounter_rules.gd</code>, <code>combat_rules.gd</code>)</td><td>Teste em <code>tests/core/</code>; quebrar a regra de propósito e ver o teste falhar; 500 partidas de bot</td></tr>
-<tr><td>Uma nova escolha do jogador</td><td>Normalmente só <code>engine.select_cards()</code> ou <code>choose_option()</code> com um <code>kind</code> novo; a mesa já sabe mostrar. Para o bot escolher bem, um caso em <code>BotPlayer</code></td><td>Teste com <code>ScriptedPlayer</code>, depois a mesa</td></tr>
+<tr><td>Uma nova escolha do jogador</td><td>Normalmente só <code>engine.select_cards()</code> (pergunta mesmo com uma carta só; <code>select_or_take()</code> é pra perdas, buscas e passos obrigatórios, que não perguntam quando não há outra opção) ou <code>choose_option()</code> com um <code>kind</code> novo; a mesa já sabe mostrar. Para o bot escolher bem, um caso em <code>BotPlayer</code></td><td>Teste com <code>ScriptedPlayer</code>, depois a mesa</td></tr>
 <tr><td>Animar algo que já acontece</td><td>Handler em <code>Scenario._apply_event()</code></td><td>Render com <code>--write-movie</code></td></tr>
 <tr><td>Uma linha nova no log</td><td><code>core/log/game_log.gd</code></td><td><code>tools/bot_games.gd -- 1 7 0.0 log</code></td></tr>
 <tr><td>Corrigir dado de carta</td><td><code>Revised Core Set - extras.json</code> + gerador</td><td><code>tests/data/</code></td></tr>

@@ -6,5 +6,5 @@ extends CardScript
 func when_revealed(engine: GameEngine, _card: CardState) -> void:
 	for player in engine.state.turn_order():
 		var committed := engine.quest.committed_characters().filter(func(c: CardState): return c.controller == player)
-		engine.select_cards(player, &"remove_from_quest", "Black Forest Bats: remove one of your characters from the quest", committed, 1, 1, func(chosen: Array):
+		engine.select_or_take(player, &"remove_from_quest", "Black Forest Bats: remove one of your characters from the quest", committed, 1, func(chosen: Array):
 			engine.quest.remove_from_quest(chosen[0]))

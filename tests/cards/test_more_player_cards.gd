@@ -132,6 +132,7 @@ func test_dunhere_attacks_alone_into_the_staging_area() -> void:
 	assert_true(hummerhorns.id in game.engine.pending.options)
 	assert_eq(game.engine.combat.possible_attackers(0, hummerhorns), [dunhere])
 	game.answer([hummerhorns.id])
+	game.answer([dunhere.id])
 	assert_true(dunhere.exhausted)
 	var damage := dunhere.definition.attack + 1 - hummerhorns.definition.defense
 	if damage >= hummerhorns.definition.hit_points:
@@ -145,6 +146,7 @@ func test_quick_strike_attacks_at_once() -> void:
 	var patrol := game.put_encounter("East Bight Patrol", GameState.Zone.ENGAGED, 0)
 	assert_eq(_play(game.create("Quick Strike")), "")
 	game.answer([legolas.id])
+	game.answer([patrol.id])
 	assert_true(legolas.exhausted)
 	assert_true(patrol.zone != GameState.Zone.ENGAGED or patrol.damage > 0)
 

@@ -221,7 +221,7 @@ func travel() -> void:
 	if not forced.is_empty():
 		options = forced
 		prompt = "You must travel to %s" % forced[0].definition.name
-	e.select_cards(state.first_player, &"travel", prompt, options, 1 if not forced.is_empty() else 0, 1, func(chosen: Array):
+	var on_choice := func(chosen: Array):
 		if chosen.is_empty():
 			return
 		var location: CardState = chosen[0]
@@ -229,7 +229,10 @@ func travel() -> void:
 		if script != null:
 			e.resolve_effect(location, script.pay_travel_cost.bind(e, location))
 		e.later(_arrive.bind(location))
-	)
+	if forced.is_empty():
+		e.select_cards(state.first_player, &"travel", prompt, options, 0, 1, on_choice)
+	else:
+		e.select_or_take(state.first_player, &"travel", prompt, options, 1, on_choice)
 
 func _arrive(location: CardState) -> void:
 	var e := engine
