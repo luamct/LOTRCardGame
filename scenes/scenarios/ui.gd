@@ -5,6 +5,8 @@ signal primary_shortcut
 signal action_pressed
 signal undo_requested
 signal redo_requested
+# The Cancel button of a choice the player's own card asks for
+signal cancel_requested
 signal new_game_requested
 signal menu_requested
 # Ctrl or Cmd pressed and let go alone
@@ -81,6 +83,9 @@ var game_over_label: Label
 
 # The log as added, so a rebuilt scene (undo) can show it again
 var log_lines: Array[String] = []
+
+# One in each place a choice is asked: the banner, the panel of options, the picker
+var cancel_buttons: Array[Button] = []
 
 var _picker_selected: Array[int] = []
 var _picker_min := 0
@@ -245,6 +250,23 @@ func show_options(prompt: String, options: Array, callback: Callable, kind: Stri
 			callback.call(option))
 		options_box.add_child(button)
 	prompt_panel.visible = true
+
+# Shows or hides the Cancel button beside the choice, wherever it is asked
+func offer_cancel(on: bool):
+	for button in cancel_buttons:
+		button.visible = on
+
+func _cancel_button(height: float) -> Button:
+	var button := Button.new()
+	button.text = "Cancel (Esc)"
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(0, height)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_style_button(button, Color(0.55, 0.5, 0.42))
+	button.pressed.connect(func(): cancel_requested.emit())
+	button.visible = false
+	cancel_buttons.append(button)
+	return button
 
 func hide_options():
 	prompt_panel.visible = false
@@ -437,7 +459,15 @@ func _build_action_banner():
 	action_button.add_theme_font_override("font", ACTION_FONT)
 	action_button.add_theme_font_size_override("font_size", 13)
 	action_button.button_down.connect(func(): action_pressed.emit())
-	box.add_child(action_button)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 6)
+	box.add_child(buttons)
+	buttons.add_child(action_button)
+	var cancel := _cancel_button(28)
+	cancel.add_theme_font_override("font", ACTION_FONT)
+	cancel.add_theme_font_size_override("font_size", 12)
+	buttons.add_child(cancel)
 	action_panel.visible = false
 	action_panel.minimum_size_changed.connect(_fit_banner)
 
@@ -595,6 +625,7 @@ func _build_prompt():
 	box.add_child(prompt_label)
 	options_box = VBoxContainer.new()
 	box.add_child(options_box)
+	box.add_child(_cancel_button(36))
 	prompt_panel.visible = false
 
 func _build_picker():
@@ -624,7 +655,12 @@ func _build_picker():
 	picker_confirm.custom_minimum_size = Vector2(200, 40)
 	picker_confirm.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	picker_confirm.pressed.connect(_on_picker_confirm)
-	box.add_child(picker_confirm)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 12)
+	box.add_child(buttons)
+	buttons.add_child(picker_confirm)
+	buttons.add_child(_cancel_button(40))
 	picker_panel.visible = false
 
 # ---------------------------------------------------------------- Pile viewer

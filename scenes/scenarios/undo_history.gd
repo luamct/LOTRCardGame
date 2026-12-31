@@ -67,6 +67,12 @@ func undo(scenario: Scenario):
 	if not save.is_empty():
 		_rewind(scenario, GameEngine.from_save(save, true).to_save(), "Undo")
 
+# Takes back the card whose choice is open (GameEngine.cancel_point)
+func cancel(scenario: Scenario):
+	var save := scenario.engine.cancel_save(Scenario.local_player)
+	if not save.is_empty():
+		_rewind(scenario, GameEngine.from_save(save, true).to_save(), "Canceled")
+
 func undo_phase(scenario: Scenario):
 	var count := scenario.engine.phase_start_point(Scenario.local_player)
 	if count >= 0:

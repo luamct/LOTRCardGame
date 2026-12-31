@@ -269,6 +269,7 @@ No M2, desfazer vira um comando pro host, que reconstrói a partida e manda o es
 - [x] `GameState.snapshot()`: dicionário canônico do estado inteiro (cartas, zonas, modificadores, RNG, rodada, fase, jogadores) e um hash dele. Serve aos testes de equivalência e ao hash de dessincronização do M2
 - [x] Respostas automáticas marcadas no histórico (`submit(..., auto)`), usadas pela mesa nas janelas só de passar e na escolha de jogador com uma opção
 - [x] Marcas de início de fase e de rodada no histórico
+- [x] Cancelar a jogada em curso com ESC ou o botão "Cancel", enquanto a carta pede uma escolha
 - [x] `GameEngine.rewound(count)` e as consultas "último ponto de desfazer do jogador" e "início da fase"
 - [x] Teste de equivalência por cortes aleatórios, com os decks de `assets/resources/decks/`
 - [x] Testes de guarda: script de carta sem `var` de instância; nada de aleatoriedade ou relógio fora do `state.rng`

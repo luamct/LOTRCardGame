@@ -67,6 +67,13 @@ func test_the_action_banner_is_under_the_track_and_as_wide() -> void:
 	assert_true(banner.position.y >= track.end.y)
 	ui.free()
 
+func test_the_banner_is_as_wide_with_a_cancel_button_beside_the_main_one() -> void:
+	var ui := _open_ui()
+	ui.show_action("Snowbourn Scout: place 1 progress on a location", &"progress_location", Decision.DECLINE.to_upper())
+	ui.offer_cancel(true)
+	assert_true(ui.action_panel.get_combined_minimum_size().x <= PhaseTrack.WIDTH)
+	ui.free()
+
 func test_a_long_text_is_written_smaller_so_the_banner_stays_on_screen() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	var ui := _open_ui()
