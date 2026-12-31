@@ -142,7 +142,8 @@ func _build_panel() -> void:
 	_next.icon = _arrow(true)
 	_next.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
-# "Willpower > Threat", and under it what that brings, in a frame of its color
+# "Willpower > Threat -> Progress on the quest" on a line, in a frame of its color. The note
+# grows as wide as it needs
 func _outcome(outcome: Dictionary) -> Control:
 	var color := GOOD if outcome["good"] else BAD
 	var frame := PanelContainer.new()
@@ -154,28 +155,18 @@ func _outcome(outcome: Dictionary) -> Control:
 	style.set_corner_radius_all(6)
 	style.set_content_margin_all(10)
 	frame.add_theme_stylebox_override("panel", style)
-	var lines := VBoxContainer.new()
-	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lines.add_theme_constant_override("separation", 4)
-	frame.add_child(lines)
-	var compared := _centered_row(lines)
-	_add_stat(compared, outcome["more"])
-	# The game's font draws quotation marks in the place of ">"
-	var greater := _add_words(compared, ">", 26, MenuStyle.GOLD)
-	greater.add_theme_font_override("font", ThemeDB.fallback_font)
-	_add_stat(compared, outcome["less"])
-	var result := _centered_row(lines)
-	_add_icon(result, _arrow(true), 14, color)
-	_add_words(result, outcome["then"], 18, color)
-	return frame
-
-func _centered_row(lines: Control) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 10)
-	lines.add_child(row)
-	return row
+	frame.add_child(row)
+	_add_stat(row, outcome["more"])
+	# The game's font draws quotation marks in the place of ">"
+	var greater := _add_words(row, ">", 26, MenuStyle.GOLD)
+	greater.add_theme_font_override("font", ThemeDB.fallback_font)
+	_add_stat(row, outcome["less"])
+	_add_icon(row, _arrow(true), 14, color)
+	_add_words(row, outcome["then"], 18, color)
+	return frame
 
 func _add_stat(row: Control, stat: String) -> void:
 	var pair := HBoxContainer.new()

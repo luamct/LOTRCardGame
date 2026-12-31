@@ -74,7 +74,7 @@ static func _first_round() -> Array[Lesson]:
 				"outcomes": [
 					{"more": "Willpower", "less": "Threat", "then": "Progress on the quest", "good": true},
 					{"more": "Threat", "less": "Willpower", "then": "Your threat increases", "good": false},
-				], "targets": ["heroes", "allies"]},
+				], "targets": ["heroes", "allies", "card:Forest Spider", "card:Old Forest Road"]},
 			{"title": "The hard choice", "text": "Whoever quests is *exhausted*: they turn sideways, and can't defend or attack this round. And after you choose, *one more encounter card* is revealed. This is the heart of the game."},
 			], {"text": "Click *Éowyn* and *Henamarth*, then *CONFIRM*. Beravor and Théodred stay behind, to face the spider.",
 				"targets": ["card:Éowyn", "card:Henamarth Riversong", "button"],
