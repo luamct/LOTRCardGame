@@ -587,6 +587,19 @@ func pop_text(text: String, color: Color):
 	tween.parallel().tween_property(label, "outline_modulate:a", 0.0, 0.4)
 	tween.tween_callback(label.queue_free)
 
+# The whole card, lying face up, with its glow and whatever is written on it. Its back
+# goes at once: once the card is see-through, it would show over the front
+func fade_out(duration: float) -> Tween:
+	var unseen := StandardMaterial3D.new()
+	unseen.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	unseen.albedo_color = Color.TRANSPARENT
+	unseen.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mesh.set_surface_override_material(1, unseen)
+	var tween := create_tween().set_parallel(true)
+	for part in find_children("*", "GeometryInstance3D", true, false):
+		tween.tween_property(part, "transparency", 1.0, duration)
+	return tween
+
 func stop_motion():
 	if _motion != null and _motion.is_valid():
 		_motion.kill()

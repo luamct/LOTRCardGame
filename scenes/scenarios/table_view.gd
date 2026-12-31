@@ -41,6 +41,8 @@ const EVENT_HOLD := 1.5
 const TREACHERY_HOLD := 2.0
 # Between an effect showing up and the first thing it does
 const EFFECT_PAUSE := 0.55
+# An effect that is over fades out where it is
+const FADE_DURATION := 0.25
 const UNDER_TABLE_COLOR := Color(0.11, 0.085, 0.065)
 
 enum Spot { DECK, HAND, ROW, ATTACHMENT, SHADOW, PILE, QUEST, STACK, HIDDEN }
@@ -397,7 +399,7 @@ func _show_event(event: Dictionary) -> float:
 					var left := _hold_left(entry)
 					if left > 0:
 						return _show_again(event, left)
-					_send_back(entry)
+					_dismiss(entry)
 					break
 		&"card_exhausted":
 			cards[event["card"]].set_exhausted(event["exhausted"])
@@ -719,16 +721,14 @@ func _copy_of(card_id: int, what: Held, effect: int = -1):
 func _turn_on_stack(card: Card) -> Vector3:
 	return (_stack_spot.global_basis.inverse() * card.global_basis.orthonormalized()).get_euler()
 
-# The copy goes back into its card, or shrinks away when that isn't on the table
-func _send_back(entry: Dictionary):
+# The copy fades out where it is, a hair over the one that takes its place
+func _dismiss(entry: Dictionary):
 	var copy: Card = entry["node"]
 	_let_go(entry)
 	copy.zone = Card.Zone.DECK
-	var original: Card = cards.get(copy.card_id)
-	var shown := original != null and original.visible
-	var to := _stack_spot.to_local(original.global_position) if shown else copy.position
-	var turn := _turn_on_stack(original) * (180.0 / PI) if shown else copy.rotation_degrees
-	copy.move_to(to, turn, 0.3, 0.0, 1.0 if shown else 0.05).finished.connect(copy.queue_free)
+	copy.stop_motion()
+	copy.position.y += 0.05
+	copy.fade_out(FADE_DURATION).finished.connect(copy.queue_free)
 
 func _show_effect(effect: int, card_id: int) -> float:
 	for entry in _stack:
@@ -783,7 +783,7 @@ func _offered() -> int:
 func _put_back_offered():
 	for entry in _stack.duplicate():
 		if entry["what"] == Held.OFFER:
-			_send_back(entry)
+			_dismiss(entry)
 		elif entry["what"] == Held.FROM_HAND:
 			_let_go(entry)
 			player.add_to_hand_now(entry["node"], true)
