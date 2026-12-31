@@ -172,8 +172,8 @@ static func _second_round() -> Array[Lesson]:
 		], {}, Callable(), [&"treachery"]),
 		Lesson.new(&"test_of_will", {"decision": &"response", "round": 2}, [
 			{"title": "Not today", "text": "This is the moment *A Test of Will* waits for. It's an event with a *Response*: it cancels what a card does when it's revealed, for 1 of Éowyn's resources.", "targets": ["stack"]},
-			], {"text": "Choose *A Test of Will* to play it.", "targets": ["last_option"],
-				"allow": {"respond": "A Test of Will"}, "why": "Use A Test of Will, or Henamarth dies."},
+			], {"text": "Cards that can respond glow. Click *A Test of Will* in your hand to play it.", "targets": ["card:A Test of Will"],
+				"allow": {"respond": "A Test of Will"}, "why": "Click A Test of Will, or Henamarth dies."},
 			func(_engine: GameEngine, moment): return moment.context.get("trigger", &"") == &"when_revealed"),
 		Lesson.new(&"second_resolving", {"decision": &"action_window", "step": &"after_staging", "round": 2}, [],
 			{"text": "Cancelled, and everyone is fine. 6 willpower against 2 threat: press *PASS*.", "targets": ["button"],

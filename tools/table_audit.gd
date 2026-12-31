@@ -25,6 +25,9 @@ class ErrorCounter extends Logger:
 	func _log_message(_message: String, _error: bool) -> void:
 		pass
 
+var problems: Array[String] = []
+var responses := 0
+
 func _initialize() -> void:
 	var args: Array[String] = []
 	args.assign(OS.get_cmdline_user_args())
@@ -56,7 +59,6 @@ func _initialize() -> void:
 	var decisions := 0
 	var audits := 0
 	var counts := {"undo": 0, "phase": 0, "redo": 0, "games": 1}
-	var problems: Array[String] = []
 	var bots := {}
 	var idle_frames := 0
 	# The answer sent last, as [engine, answers so far]: in a network game it counts
@@ -118,11 +120,15 @@ func _initialize() -> void:
 		scenario.ui.hide_options()
 		scenario.ui.hide_picker()
 		sent = [engine, decision.id, decision.version]
-		scenario.answer(bot.answer(decision), false, decision.player)
+		var answer: Variant = bot.answer(decision)
+		if local and decision.kind == &"response":
+			_respond(scenario, decision, answer)
+		else:
+			scenario.answer(answer, false, decision.player)
 		decisions += 1
 
-	print("Table audit: %d decisions, %d audits, %d games, %d undos, %d phase undos, %d redos" % [
-		decisions, audits, counts["games"], counts["undo"], counts["phase"], counts["redo"]])
+	print("Table audit: %d decisions, %d audits, %d games, %d undos, %d phase undos, %d redos, %d responses" % [
+		decisions, audits, counts["games"], counts["undo"], counts["phase"], counts["redo"], responses])
 	for problem in problems:
 		print("  TABLE: " + problem)
 	for error in logger.errors:
@@ -134,6 +140,21 @@ func _initialize() -> void:
 		if desyncs > 0:
 			problems.append("desync")
 	quit(1 if not problems.is_empty() or not logger.errors.is_empty() else 0)
+
+# Through the clicks a player would give: on the card that responds, or on PASS
+func _respond(scenario, decision, answer: String) -> void:
+	var before: int = scenario.engine.history.size()
+	var uses: Dictionary = scenario.controller.responses(decision, scenario.engine.state)
+	if answer == decision.options[0]:
+		scenario.controller.press_main_button()
+	else:
+		scenario.on_card_clicked(scenario.view.cards[uses.find_key(answer)])
+	responses += 1
+	if root.get_node("Net").in_game:
+		return
+	var given: Dictionary = scenario.engine.history[before] if scenario.engine.history.size() > before else {}
+	if str(given.get("answer")) != answer:
+		problems.append("clicking to answer '%s' gave %s" % [answer, given.get("answer")])
 
 # Two cards of the hand, on their way to it from a deck, or back to a deck, that cut
 # through each other in this frame: "" when none do. A dragged card goes where the mouse does

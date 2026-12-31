@@ -759,8 +759,8 @@ func _take_offered_place(card: Card):
 			_arrange_stack()
 			return
 
-# While the local player decides whether to use `card_id` as a response, a copy of it is
-# held up (from the hand too, so declining leaves the hand as it was); while they choose
+# While the local player chooses what `card_id` does as a response, or turns it down, a copy
+# is held up (from the hand too, so declining leaves the hand as it was); while they choose
 # what to attach it to, the card itself. Any other that was goes back
 func show_offered(card_id: int, attaching: bool):
 	if _offered() == card_id:
@@ -987,6 +987,10 @@ func audit() -> Array[String]:
 		problems.append("the table asks about %s instead of taking it" % choosing.automatic)
 	if LocalController.offered_card(choosing) != _offered():
 		problems.append("the card waiting for a choice is not the one held up")
+	if choosing != null and choosing == scenario.controller.shown_decision() and not scenario.coach.is_leading():
+		for card_id: int in LocalController.responses(choosing, s):
+			if not card_id in scenario.controller.selectable_cards():
+				problems.append("%s can respond but does not glow" % s.card(card_id).definition.name)
 	var effects: Array = _stack.filter(func(entry: Dictionary): return entry["what"] == Held.EFFECT).map(func(entry: Dictionary): return entry["effect"])
 	var resolving: Array = s.resolving.map(func(entry: Dictionary): return entry["id"])
 	effects.sort()

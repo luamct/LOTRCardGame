@@ -63,7 +63,7 @@ func response_choice(_engine: GameEngine, _card: CardState, _context: Dictionary
 	return null
 
 # What the response does, for the question put to the player, without the final "?"
-# ("Spend 1 resource to ready him"). Empty asks a plain "Respond?"
+# ("Spend 1 resource to ready him"). Empty asks "Use <card>?" or "Play <card>?"
 func response_text(_engine: GameEngine, _card: CardState, _context: Dictionary) -> String:
 	return ""
 

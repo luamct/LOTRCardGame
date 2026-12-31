@@ -1324,7 +1324,7 @@ func _offer_response(player: int, passes: int, trigger_name: StringName, context
 		var card: CardState = responders[label]
 		var choice := script_of(card).response_choice(self, card, context)
 		respond.call(card, _ask_choice.bind(choice, _is_free(card, context)) if choice != null else script_of(card).respond.bind(self, card, context))
-	choose_option(player, &"response", _response_prompt(trigger_name, context, cards), ["Pass"] + responders.keys(),
+	choose_option(player, &"response", _response_prompt(trigger_name, context, responders), ["Pass"] + responders.keys(),
 		on_choice, shown, null if free.is_empty() else free[0])
 
 # Whether the table may take the response by itself: it only helps, and there is nothing
@@ -1406,11 +1406,16 @@ func _respond_with(player: int, card: CardState, trigger_name: StringName, conte
 		effect.call()
 		later(_finish_event.bind(card))
 
-# What happened, and what the response would do when only one card can respond and its
-# script says it: "Aragorn committed to the quest. Spend 1 resource to ready him?"
-func _response_prompt(trigger_name: StringName, context: Dictionary, cards: Array) -> String:
-	var offer := script_of(cards[0]).response_text(self, cards[0], context) if cards.size() == 1 else ""
-	return "%s. %s?" % [_what_happened(trigger_name, context), offer if offer != "" else "Respond"]
+# What happened and, when only one card can respond, what its script says it would do
+# ("Aragorn committed to the quest. Spend 1 resource to ready him?") or its option
+func _response_prompt(trigger_name: StringName, context: Dictionary, responders: Dictionary) -> String:
+	var offer := "Respond"
+	if responders.size() == 1:
+		var card: CardState = responders.values()[0]
+		offer = script_of(card).response_text(self, card, context)
+		if offer == "":
+			offer = responders.keys()[0]
+	return "%s. %s?" % [_what_happened(trigger_name, context), offer]
 
 static func _what_happened(trigger_name: StringName, context: Dictionary) -> String:
 	var name_of := func(key: String) -> String: return context[key].definition.name

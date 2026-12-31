@@ -318,7 +318,7 @@ func pickable(card_ids: Array) -> Array:
 	if not _task.has("allow"):
 		return card_ids
 	var allow: Dictionary = _task["allow"]
-	var names: Array = allow.get("cards", [allow.get("play", allow.get("activate", ""))])
+	var names: Array = allow.get("cards", [allow.get("play", allow.get("activate", allow.get("respond", "")))])
 	return card_ids.filter(func(card_id: int): return _name_of(card_id) in names)
 
 func correct(why: String) -> void:
@@ -390,9 +390,6 @@ func outlines_of(targets: Array, event: Dictionary = {}) -> Array[PackedVector2A
 			"button":
 				if scenario.ui.action_button.is_visible_in_tree():
 					outlines.append(CoachBubble.corners(scenario.ui.action_button.get_global_rect()))
-			"last_option":
-				if scenario.ui.prompt_panel.is_visible_in_tree():
-					outlines.append(CoachBubble.corners(scenario.ui.options_box.get_children().back().get_global_rect()))
 			"encounter_deck":
 				outlines.append(_pile_outline(scenario.encounter_deck))
 			"deck":

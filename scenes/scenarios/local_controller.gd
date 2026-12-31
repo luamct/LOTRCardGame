@@ -48,15 +48,33 @@ func show_current():
 	if not open.is_empty():
 		_show_waiting(open)
 
-# The card this decision is about playing or using, which the table holds up while it is
-# open: the one being attached, or the only one that can respond. -1 when there is none
+# The card this decision is about, which the table holds up while it is open: the one being
+# attached, or the response whose target is being chosen. -1 when there is none, as when
+# the question is whether to respond at all: what is held up then is what the player would
+# respond to, and the cards that can do it glow where they are
 static func offered_card(decision: Decision) -> int:
-	if decision == null:
+	if decision == null or decision.kind == &"response":
 		return -1
 	if decision.kind == &"attach_target":
 		return decision.context.get("card", -1)
 	var responders: Array = decision.context.get("responders", [])
 	return responders[0] if responders.size() == 1 else -1
+
+# The answer that uses each card able to respond, by card id. `options` are "Pass" and then
+# one per responder, in the same order. Copies of a card in the hand share one option
+static func responses(decision: Decision, state: GameState) -> Dictionary:
+	var answers := {}
+	if decision == null or decision.kind != &"response":
+		return answers
+	var responders: Array = decision.context["responders"]
+	for i in responders.size():
+		var card := state.card(responders[i])
+		answers[card.id] = decision.options[i + 1]
+		if card.zone == GameState.Zone.HAND:
+			for other in state.zone_cards(GameState.Zone.HAND, card.controller):
+				if other.definition == card.definition:
+					answers[other.id] = decision.options[i + 1]
+	return answers
 
 func show_decision(decision: Decision):
 	if decision == null or engine.state.game_over:
@@ -100,8 +118,11 @@ func show_decision(decision: Decision):
 				_decision = decision
 				_show_picker(decision)
 		Decision.Type.CHOOSE_OPTION:
-			_decision = decision
-			ui.show_options(decision.prompt, decision.options, func(option: String): answer(option), decision.kind)
+			if decision.kind == &"response":
+				_ask_on_table(decision, "PASS")
+			else:
+				_decision = decision
+				ui.show_options(decision.prompt, decision.options, func(option: String): answer(option), decision.kind)
 		Decision.Type.CHOOSE_PLAYER:
 			_decision = decision
 			var labels := player_labels(decision.options, scenario.player_names(), Scenario.local_player)
@@ -173,10 +194,14 @@ func press_main_button(from_shortcut: bool = false):
 			if from_shortcut and _selected.size() < _decision.min_count:
 				return
 			answer(_selected.duplicate())
+		Decision.Type.CHOOSE_OPTION:
+			if _decision.kind == &"response":
+				answer(_decision.options[0])
 
 # Whether a click on this card answers the decision, instead of starting a drag
 func takes_click(card: Card) -> bool:
-	return _decision != null and _decision.type == Decision.Type.SELECT_CARDS and card.card_id in _decision.options
+	return _decision != null and (_decision.type == Decision.Type.SELECT_CARDS and card.card_id in _decision.options \
+		or responses(_decision, engine.state).has(card.card_id))
 
 # Whether the click answered the open decision (or asked which ability): if not, the
 # table may use it to show something
@@ -184,6 +209,11 @@ func card_clicked(card: Card) -> bool:
 	if _decision == null:
 		return false
 	match _decision.type:
+		Decision.Type.CHOOSE_OPTION:
+			var uses := responses(_decision, engine.state)
+			if uses.has(card.card_id):
+				answer(uses[card.card_id])
+				return true
 		Decision.Type.SELECT_CARDS:
 			if card.card_id not in _decision.options:
 				return false
@@ -491,6 +521,8 @@ func _ask_on_table(decision: Decision, button_text: String):
 	var outline := Color(ScenarioUI.accent_of(decision.kind), 0.55)
 	if decision.type == Decision.Type.SELECT_CARDS:
 		_mark_selectable(scenario.coach.pickable(decision.options), outline)
+	elif decision.kind == &"response":
+		_mark_selectable(scenario.coach.pickable(responses(decision, engine.state).keys()), outline)
 	else:
 		var usable := {}
 		for option: Dictionary in decision.options:

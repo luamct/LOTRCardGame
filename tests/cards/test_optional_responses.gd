@@ -339,7 +339,7 @@ func test_the_question_does_not_name_a_face_down_shadow_card() -> void:
 	game.clear_encounter_area()
 	game.put_encounter("King Spider", GameState.Zone.ENGAGED, 0)
 	assert_true(game.advance_to_decision(&"response"))
-	assert_eq(game.engine.pending.prompt, "A shadow card was dealt to King Spider. Respond?")
+	assert_eq(game.engine.pending.prompt, "A shadow card was dealt to King Spider. Use Dark Knowledge?")
 
 # ---------------------------------------------------------------- Taken by the table
 
@@ -421,6 +421,28 @@ func test_a_choice_that_can_be_declined_says_so_on_the_button() -> void:
 	game.put_encounter("Old Forest Road", GameState.Zone.STAGING_AREA)
 	_enter("Snowbourn Scout")
 	assert_eq(LocalController._main_button_text(game.engine.pending), "DON'T USE")
+
+# The cards that can respond are clicked where they are, every copy in the hand included
+func test_each_card_that_can_respond_has_its_answer() -> void:
+	var first := game.create("A Test of Will")
+	var second := game.create("A Test of Will")
+	var other := game.create("Unexpected Courage")
+	game.engine.add_resources(game.hero("Éowyn"), 3)
+	game.stack_encounter("The Necromancer's Reach")
+	assert_true(game.advance_to_decision(&"response"))
+	var question := game.engine.pending
+	var uses := LocalController.responses(question, game.state)
+	assert_eq(uses.get(first.id), "Play A Test of Will")
+	assert_eq(uses.get(second.id), "Play A Test of Will")
+	assert_false(uses.has(other.id))
+	assert_eq(question.prompt, "The Necromancer's Reach was revealed. Play A Test of Will?")
+	assert_eq(LocalController.offered_card(question), -1, "what is held up is the treachery")
+
+func test_a_response_that_asks_for_a_target_is_held_up() -> void:
+	game.put_encounter("Old Forest Road", GameState.Zone.STAGING_AREA)
+	var scout := _enter("Snowbourn Scout")
+	assert_true(LocalController.responses(game.engine.pending, game.state).is_empty())
+	assert_eq(LocalController.offered_card(game.engine.pending), scout.id)
 
 func test_undo_skips_a_response_the_table_took() -> void:
 	_horn(game.hero("Beravor"))
