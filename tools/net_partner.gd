@@ -91,7 +91,6 @@ func _play() -> void:
 	var thinking := []
 	var answer: Variant = null
 	var wait := 0.0
-	var sent := []
 	var last := Time.get_ticks_msec()
 	while true:
 		await process_frame
@@ -106,14 +105,12 @@ func _play() -> void:
 		var engine = _net.engine
 		if engine == null or not _net.connected:
 			thinking = []
-			sent = []
 			continue
 		var decision = engine.pending_for(_net.seat)
-		if decision == null:
+		# A refused answer is no longer awaited: it goes again when the decision is open
+		if decision == null or _net.is_awaiting(decision):
 			continue
 		var current := [engine, decision.id, decision.version]
-		if sent == current:
-			continue
 		if thinking != current:
 			if bot == null or bot.engine != engine:
 				bot = _bot_script.new(engine, _net.seat)
@@ -121,8 +118,8 @@ func _play() -> void:
 			thinking = current
 			wait = PASS_SECONDS if _does_nothing(answer) else float(_options["think"])
 		wait -= delta
-		if wait <= 0.0 and _net.submit(_net.seat, answer) == "":
-			sent = current
+		if wait <= 0.0:
+			_net.submit(_net.seat, answer)
 
 func _does_nothing(answer: Variant) -> bool:
 	return (answer is Dictionary and answer.get("type") == "pass") or (answer is Array and answer.is_empty())

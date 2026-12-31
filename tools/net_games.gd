@@ -79,7 +79,6 @@ func _initialize() -> void:
 
 	var bot_script: GDScript = load("res://core/decisions/bot_player.gd")
 	var bot = null
-	var sent := []
 	var crash_at := int(options["crash_at"])
 	var started := Time.get_ticks_msec()
 	var ready_sent := false
@@ -102,12 +101,11 @@ func _initialize() -> void:
 				continue
 			break
 		var decision = engine.pending_for(net.seat)
-		if decision == null or sent == [engine, decision.id, decision.version]:
+		if decision == null or net.is_awaiting(decision):
 			continue
 		if bot == null or bot.engine != engine:
 			bot = bot_script.new(engine, net.seat, 0.2, 77 + net.seat)
-		if net.submit(net.seat, bot.answer(decision)) == "":
-			sent = [engine, decision.id, decision.version]
+		net.submit(net.seat, bot.answer(decision))
 
 	var engine = net.engine
 	var desyncs: int = net.client.desyncs if net.client != null else 0

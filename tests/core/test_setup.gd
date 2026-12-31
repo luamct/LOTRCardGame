@@ -70,3 +70,8 @@ func test_shared_heroes_and_seat_decks() -> void:
 	var seats := GameSetup.seat_decks("res://assets/resources/decks/solo_revised_core.tres", 3)
 	assert_eq(seats.size(), 3)
 	assert_eq(GameSetup.shared_heroes(seats), [] as Array[String], "no two seats share a hero")
+	seats = GameSetup.seat_decks("res://assets/resources/decks/decklist_1.tres", NetHost.MAX_SEATS)
+	assert_eq(seats.size(), NetHost.MAX_SEATS, "a full table can play with the decks of the game")
+	assert_eq(GameSetup.shared_heroes(seats), [] as Array[String])
+	for deck: DeckList in [seats[0], seats[3]]:
+		assert_eq(deck.problems(), [] as Array[String])

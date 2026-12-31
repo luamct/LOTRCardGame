@@ -54,6 +54,8 @@ func _initialize() -> void:
 			print("Table audit: could not start the network game")
 			quit(1)
 			return
+	if net_role == "client":
+		_watch_answers(root.get_node("Net").client)
 	change_scene_to_file("res://scenes/scenarios/scenario.tscn")
 
 	var decisions := 0
@@ -61,14 +63,12 @@ func _initialize() -> void:
 	var counts := {"undo": 0, "phase": 0, "redo": 0, "games": 1}
 	var bots := {}
 	var idle_frames := 0
-	# The answer sent last, as [engine, answers so far]: in a network game it counts
-	# only when the host sends it back
-	var sent := []
-	var other_sent := []
+	# The engine whose end was seen: in a network game the new one comes from the host
+	var ended = null
 	while decisions < max_decisions and problems.is_empty() and logger.errors.is_empty():
 		await process_frame
 		if other != null:
-			other_sent = _answer_for_other(other, bots, bot_script, randomness, other_sent)
+			_answer_for_other(other, bots, bot_script, randomness)
 		var scenario = current_scene
 		if scenario != null and scenario.has_method("audit_table") and scenario.is_node_ready():
 			var crossing := _crossing_cards(scenario)
@@ -91,14 +91,14 @@ func _initialize() -> void:
 			break
 		var engine = scenario.engine
 		if engine.state.game_over:
-			if sent == [engine, -1]:
+			if ended == engine:
 				continue
 			counts["games"] += 1
-			sent = [engine, -1]
+			ended = engine
 			scenario.new_game()
 			continue
 		var decision = engine.pending_for(scenario.local_player) if other != null else engine.pending
-		if decision == null or sent == [engine, decision.id, decision.version]:
+		if decision == null or (other != null and root.get_node("Net").is_awaiting(decision)):
 			continue
 		var local: bool = decision.player == scenario.local_player
 		if local and scenario.can_redo() and rng.randf() < 0.5:
@@ -120,7 +120,6 @@ func _initialize() -> void:
 			bots[decision.player] = bot
 		scenario.ui.hide_options()
 		scenario.ui.hide_picker()
-		sent = [engine, decision.id, decision.version]
 		var answer: Variant = bot.answer(decision)
 		if local and decision.kind == &"response":
 			_respond(scenario, decision, answer)
@@ -142,6 +141,19 @@ func _initialize() -> void:
 			problems.append("desync")
 	quit(1 if not problems.is_empty() or not logger.errors.is_empty() else 0)
 
+# No decision is answered again while the answer is on its way to the host
+func _watch_answers(client) -> void:
+	var send: Callable = client.send
+	client.refused.connect(func(_reason: String, _fatal: bool): _last_sent = [])
+	client.send = func(message: Dictionary):
+		if message["t"] == "answer":
+			var key := [client.engine, message["decision"]]
+			if key == _last_sent:
+				problems.append("the answer to decision %d was sent twice" % message["decision"])
+			_last_sent = key
+		send.call(message)
+
+var _last_sent := []
 var _opened_piles := {}
 
 # Opens each discard pile once, like a click on the card enlarged by the hover: the
@@ -246,13 +258,13 @@ func _start_network(role: String, game_seed: int):
 	return other
 
 # The other machine's bot answers its own decisions, once per answer
-func _answer_for_other(other, bots: Dictionary, bot_script: GDScript, randomness: float, sent: Array) -> Array:
+func _answer_for_other(other, bots: Dictionary, bot_script: GDScript, randomness: float) -> void:
 	var engine = other.engine
 	if engine == null or engine.state.game_over:
-		return sent
+		return
 	var decision = engine.pending_for(other.seat)
-	if decision == null or sent == [engine, decision.id, decision.version]:
-		return sent
+	if decision == null or other.is_awaiting(decision):
+		return
 	var bot = bots.get("other")
 	if bot == null or bot.engine != engine:
 		bot = bot_script.new(engine, other.seat, randomness, 99)
@@ -260,5 +272,3 @@ func _answer_for_other(other, bots: Dictionary, bot_script: GDScript, randomness
 	var error: String = other.submit(other.seat, bot.answer(decision))
 	if error != "":
 		print("other machine's answer refused: %s" % error)
-		return sent
-	return [engine, decision.id, decision.version]

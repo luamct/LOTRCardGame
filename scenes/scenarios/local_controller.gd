@@ -39,6 +39,9 @@ func show_current():
 	if engine.state.game_over:
 		return
 	var mine := engine.pending_for(Scenario.local_player)
+	# Answered already, and the answer is on its way: a refusal shows it again
+	if scenario.net != null and scenario.net.is_awaiting(mine):
+		return
 	scenario.view.show_offered(offered_card(mine), mine != null and mine.kind == &"attach_target")
 	if mine != null:
 		if mine != _decision or mine.version != _shown_version:

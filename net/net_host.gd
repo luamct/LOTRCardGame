@@ -99,11 +99,11 @@ func receive(peer: int, message: Dictionary) -> void:
 				return
 			var open := engine.pending_for(seat)
 			if open == null or open.id != int(message["decision"]):
-				send.call(peer, {"t": "refused", "reason": "the game moved on before that answer arrived"})
+				send.call(peer, {"t": "refused", "reason": "the game moved on before that answer arrived", "decision": int(message["decision"])})
 				return
 			var error := _submit(seat, message["answer"], bool(message.get("auto", false)))
 			if error != "":
-				send.call(peer, {"t": "refused", "reason": error})
+				send.call(peer, {"t": "refused", "reason": error, "decision": open.id})
 		"undo":
 			if seat >= 0 and in_game:
 				request_undo(str(message["what"]), seat)

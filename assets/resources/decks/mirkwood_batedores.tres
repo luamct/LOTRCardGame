@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="DeckList" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/decklist.gd" id="1_1pn5d"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="1_w1jlp"]
+
+[resource]
+script = ExtResource("1_1pn5d")
+cards = Array[ExtResource("1_w1jlp")]([])
+decklist = "Batedores (Mirkwood)
+
+Eleanor (Core Set)
+Dúnhere (Core Set)
+Glorfindel (Core Set)
+
+3x Gandalf (Core Set)
+2x Wandering Took (Core Set)
+3x Lórien Guide (Core Set)
+3x Northern Tracker (Core Set)
+3x Daughter of the Nimrodel (Core Set)
+2x Erebor Hammersmith (Core Set)
+1x Henamarth Riversong (Core Set)
+2x Miner of the Iron Hills (Core Set)
+3x Gléowine (Core Set)
+3x Unexpected Courage (Core Set)
+2x The Favor of the Lady (Core Set)
+2x Protector of Lórien (Core Set)
+2x Forest Snare (Core Set)
+2x Self Preservation (Core Set)
+3x A Test of Will (Core Set)
+3x Hasty Stroke (Core Set)
+3x Stand and Fight (Core Set)
+2x The Galadhrim's Greeting (Core Set)
+2x Will of the West (Core Set)
+2x Lórien's Wealth (Core Set)
+2x Secret Paths (Core Set)"

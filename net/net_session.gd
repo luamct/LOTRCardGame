@@ -272,6 +272,10 @@ func submit(player: int, answer: Variant, auto: bool = false) -> String:
 		return client.submit(player, answer, auto)
 	return "no network game"
 
+# Whether this decision was answered here and the host has not replied yet
+func is_awaiting(decision: Decision) -> bool:
+	return client != null and client.is_awaiting(decision)
+
 # what: "undo", "phase" or "redo"
 func request_undo(what: String) -> void:
 	if host != null:

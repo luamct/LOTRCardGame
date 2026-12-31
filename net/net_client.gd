@@ -32,16 +32,23 @@ var can_redo := false
 # The fingerprint of this machine's rules, sent in the hello (tests change it)
 var rules := RulesVersion.fingerprint()
 var _resyncing := false
+# The decision whose answer is on its way to the host, -1 when none is. It stays open in this
+# copy until the answer comes back, and must not be answered again meanwhile
+var awaiting := -1
 
 func _init(client_name: String, client_deck: String) -> void:
 	player_name = client_name
 	deck = client_deck
+
+func is_awaiting(decision: Decision) -> bool:
+	return decision != null and decision.id == awaiting
 
 var in_game: bool:
 	get: return engine != null
 
 # The connection is up: introduce yourself. Also after a reconnect
 func connected() -> void:
+	awaiting = -1
 	send.call({"t": "hello", "name": player_name, "deck": deck, "protocol": NetHost.PROTOCOL, "rules": rules})
 	if ready and not in_game:
 		send.call({"t": "ready", "ready": true})
@@ -62,6 +69,7 @@ func submit(player: int, answer: Variant, auto: bool = false) -> String:
 	var open := engine.pending_for(player)
 	if player != seat or open == null:
 		return "no decision of player %d is open" % player
+	awaiting = open.id
 	send.call({"t": "answer", "answer": answer, "auto": auto, "decision": open.id})
 	return ""
 
@@ -82,12 +90,15 @@ func receive(message: Dictionary) -> void:
 		"answer":
 			_apply(message)
 		"refused":
+			if int(message.get("decision", -1)) == awaiting:
+				awaiting = -1
 			refused.emit(str(message["reason"]), bool(message.get("fatal", false)))
 		"note":
 			note.emit(str(message["text"]))
 
 func _rebuild(message: Dictionary) -> void:
 	_resyncing = false
+	awaiting = -1
 	seats = message["seats"]
 	for i in seats.size():
 		if str(seats[i]["name"]).to_lower() == player_name.to_lower():

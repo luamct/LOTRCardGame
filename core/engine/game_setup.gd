@@ -22,6 +22,7 @@ const SEAT_DECKS := [
 	"res://assets/resources/decks/decklist_1.tres",
 	"res://assets/resources/decks/mirkwood_tatico.tres",
 	"res://assets/resources/decks/leadership_denethor.tres",
+	"res://assets/resources/decks/mirkwood_batedores.tres",
 ]
 
 # The unique heroes found in more than one of the decks. Only the first seat's copy

@@ -174,6 +174,33 @@ func test_stale_answer_is_refused() -> void:
 	assert_eq(refused.size(), 1)
 	assert_true(_all_equal(table.hashes()))
 
+# The table doesn't ask again what was answered, until the host refuses it
+func test_an_answer_is_awaited_until_the_host_replies() -> void:
+	var table := NetTable.new()
+	table.join("Bia")
+	table.start(2)
+	var client := table.client_at(1)
+	var open := client.engine.pending_for(1)
+	assert_false(client.is_awaiting(open))
+	client.submit(1, ScriptedPlayer.new().answer(open))
+	assert_true(client.is_awaiting(open), "its answer is on the way")
+	client.receive({"t": "refused", "reason": "late", "decision": open.id - 1})
+	assert_true(client.is_awaiting(open), "the refusal of an older answer changes nothing")
+	client.receive({"t": "refused", "reason": "late", "decision": open.id})
+	assert_false(client.is_awaiting(open), "it can be answered again")
+	client.submit(1, ScriptedPlayer.new().answer(open))
+	table.pump()
+	assert_false(client.is_awaiting(client.engine.pending_for(1)))
+	assert_eq(client.engine.history.size(), 1)
+
+func test_four_players_play_with_the_decks_of_the_game() -> void:
+	var table := NetTable.new()
+	for player_name in ["Bia", "Caio", "Davi"]:
+		table.join(player_name)
+	table.start(3)
+	assert_eq(table.play(200), "")
+	assert_true(_all_equal(table.hashes()))
+
 func test_undo_and_redo_go_back_for_everyone() -> void:
 	var table := NetTable.new()
 	table.join("Bia")
