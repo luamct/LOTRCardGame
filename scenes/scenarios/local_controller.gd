@@ -60,6 +60,9 @@ static func offered_card(decision: Decision) -> int:
 		return -1
 	if decision.kind == &"attach_target":
 		return decision.context.get("card", -1)
+	# A response the table turns down by itself is not shown at all
+	if decision.automatic is Array and decision.automatic.is_empty() and takes_by_itself(decision):
+		return -1
 	var responders: Array = decision.context.get("responders", [])
 	return responders[0] if responders.size() == 1 else -1
 
