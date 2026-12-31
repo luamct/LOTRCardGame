@@ -340,8 +340,10 @@ func _spring(step: float):
 func is_moving() -> bool:
 	return _follow or (_motion != null and _motion.is_running())
 
+# The physics picking still reaches the card under a pile or the tutorial laid over the
+# table, and would bring back the enlarged view that the click on the pile just closed
 func _on_area_3d_input_event(_camera, _event, _world_position, _normal, _shape_idx):
-	if state == State.REST and zone != Zone.HAND:
+	if state == State.REST and zone != Zone.HAND and not ScenarioUI.table_is_covered():
 		enter_highlight()
 
 func get_3d_mouse_position(screen_position: Vector2) -> Vector3:

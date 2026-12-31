@@ -86,6 +86,7 @@ func _initialize() -> void:
 		audits += 1
 		for problem in scenario.audit_table():
 			problems.append("after %d decisions: %s" % [decisions, problem])
+		_open_piles(scenario)
 		if not problems.is_empty():
 			break
 		var engine = scenario.engine
@@ -140,6 +141,25 @@ func _initialize() -> void:
 		if desyncs > 0:
 			problems.append("desync")
 	quit(1 if not problems.is_empty() or not logger.errors.is_empty() else 0)
+
+var _opened_piles := {}
+
+# Opens each discard pile once, like a click on the card enlarged by the hover: the
+# enlarged view goes away, and the mouse still over the card doesn't bring it back
+func _open_piles(scenario) -> void:
+	for pile in [scenario.player.discard_pile, scenario.view._encounter_discard]:
+		if _opened_piles.has(pile.name) or pile.get_child_count() == 0:
+			continue
+		_opened_piles[pile.name] = true
+		var card = pile.get_child(pile.get_child_count() - 1)
+		card.enter_highlight()
+		if card.reading_viewport._shown == null:
+			problems.append("the hover doesn't enlarge the top of %s" % pile.name)
+		scenario.view.show_pile_of(card)
+		card._on_area_3d_input_event(null, null, Vector3.ZERO, Vector3.ZERO, 0)
+		if card.reading_viewport._shown != null:
+			problems.append("%s opened with its card still enlarged" % pile.name)
+		scenario.ui.hide_pile()
 
 # Through the clicks a player would give: on the card that responds, or on PASS
 func _respond(scenario, decision, answer: String) -> void:
