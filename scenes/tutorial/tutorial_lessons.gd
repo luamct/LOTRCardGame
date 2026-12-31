@@ -70,7 +70,7 @@ static func _first_round() -> Array[Lesson]:
 			func(engine: GameEngine, _moment): return engine.find_in_zone("Henamarth Riversong", GameState.Zone.PLAY_AREA, 0) != null),
 		Lesson.new(&"commit", {"decision": &"commit", "round": 1}, [
 			{"title": "The quest", "text": "This is the *staging area*, the dangers ahead. Each card there has a threat number: the spider's 2 and the road's 1 make *3*.", "targets": ["card:Forest Spider", "card:Old Forest Road"]},
-			{"title": "Willpower against threat", "text": "Send characters to beat that threat with their *willpower*. The difference is what you gain or suffer:",
+			{"title": "Willpower against threat", "text": "Send characters to advance on the *quest* by exceeding the current threat.",
 				"outcomes": [
 					{"more": "Willpower", "less": "Threat", "then": "Progress on the quest", "good": true},
 					{"more": "Threat", "less": "Willpower", "then": "Your threat increases", "good": false},
