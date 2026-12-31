@@ -8,6 +8,7 @@
 #   full    the installers of the three systems (needs the export templates), when an
 #           update pack would not be enough (update/shell_version.gd), or with FULL=1
 # Then it starts the game headless from what it made, to see that it comes up right.
+# Write what changed in build/release/notes.md, between the two, for the release page.
 # PACKS_ONLY=1 leaves the installers out, for tools/test_update.sh. $GODOT as in build.sh.
 GODOT="${GODOT:-godot}"
 REPO=luamct/LOTRCardGame
@@ -121,6 +122,10 @@ publish() {
 		notes="Quem já tem o jogo recebe esta versão ao abrir. Para instalar pela primeira vez, baixe a [v$base](https://github.com/$REPO/releases/tag/v$base): ela se atualiza sozinha."
 		set -- "$out/update.pck" "$out/update.json"
 	fi
+	# What changed, written after `prepare`, goes before the installation line
+	[ -s "$out/notes.md" ] && notes="$(cat "$out/notes.md")
+
+$notes"
 	git commit -q -m "Versão $version" -- version.cfg || exit 1
 	git push origin HEAD:main || exit 1
 	gh release create "v$version" "$@" -R "$REPO" --target "$(git rev-parse HEAD)" --title "Versão $version" --notes "$notes" --latest
@@ -128,5 +133,5 @@ publish() {
 
 case "$1" in
 	prepare|publish) "$1" ;;
-	*) sed -n '2,13s/^# \{0,1\}//p' "$0"; exit 1 ;;
+	*) sed -n '2,14s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac

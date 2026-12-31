@@ -286,6 +286,7 @@ Um jogo exportado pergunta ao GitHub Releases (`releases/latest/download/update.
 
 ```
 ./tools/release.sh prepare       # numera (version.cfg), monta em build/release/ e abre o jogo com o resultado; nada sai da máquina
+                                 # escreva em build/release/notes.md o que mudou: vai na página da release
 ./tools/release.sh publish       # commit da versão, push e GitHub Releases
 FULL=1 ./tools/release.sh prepare   # força uma instalação completa
 ./tools/test_update.sh           # a volta inteira com pacotes de verdade e servidor local (~20 s); rode ao mexer em update/ ou no release.sh
