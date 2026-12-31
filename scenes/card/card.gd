@@ -254,7 +254,7 @@ func enter_dragging(mouse_position: Vector3, _camera: Camera3D):
 	player.dragging(true)
 
 # A card that was played stays where it was dropped, and the move to the table flies it
-# from there; any other goes back to its place in the hand
+# from there; any other goes to its place in the hand, the one it was dragged to
 func leave_dragging(played: bool = false):
 	player.dragging(false)
 	inside_drop_area = false
@@ -267,7 +267,7 @@ func leave_dragging(played: bool = false):
 		# Out of the hand at once, so the hand closes up and doesn't hover it while it waits
 		player.remove_from_hand(self)
 	else:
-		player.adjust_cards_in_hand()
+		player.settle_in_hand(self)
 
 # While dragged, the card leans into its motion, its leading edge dipping
 var _drag_last: Vector3
@@ -387,6 +387,7 @@ func _input(event: InputEvent):
 				if over != inside_drop_area:
 					inside_drop_area = over
 					scenario.controller.drag_over_play(self, over)
+				player.drag_through_hand(self, event.position, over)
 
 		State.HIGHLIGHT:
 			if event.is_action_pressed("left_click") and zone == Zone.HAND:

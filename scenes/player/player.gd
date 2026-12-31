@@ -35,6 +35,11 @@ const DRAW_CLEARANCE := 0.3
 const CARDS_LAYER := 1
 
 var hand_cards: Array[Card]
+# The order the player gave the hand by dragging, as card ids. The core knows nothing of
+# it. Static, so it survives the reload of an undo. Cards that left the hand stay listed:
+# one that an undo brings back returns to its place
+static var _order: Array[int] = []
+static var _order_seed := 0
 # Drawn, on their way to the hand. Each lies above the ones before it
 var _arriving: Array[Card] = []
 const HAND_LAYER := 0.03
@@ -75,7 +80,8 @@ func add_to_hand(card: Card) -> float:
 	card.fly_to_hand(DRAW_SPOT + Vector3.UP * layer, camera.position, DRAW_DURATION).tween_callback(func():
 		_arriving.erase(card)
 		if card.zone == Card.Zone.HAND and card not in hand_cards:
-			hand_cards.append(card)
+			_order.erase(card.card_id)
+			_put_in_place(card)
 			adjust_cards_in_hand()
 	).set_delay(DRAW_DURATION + DRAW_HOLD)
 	return 0.2
@@ -88,7 +94,52 @@ func add_to_hand_now(card: Card, keep_place: bool = false):
 	else:
 		cards_container.add_child(card)
 	card.zone = Card.Zone.HAND
-	hand_cards.append(card)
+	_put_in_place(card)
+	adjust_cards_in_hand()
+
+# The order kept belongs to one game: another one starts afresh
+static func keep_order_for(game_seed: int):
+	if game_seed != _order_seed:
+		_order.clear()
+	_order_seed = game_seed
+
+# Into the hand where the order has it, or last if the order doesn't know it
+func _put_in_place(card: Card):
+	hand_cards.erase(card)
+	hand_cards.insert(_place_of(card), card)
+
+func _place_of(card: Card) -> int:
+	if card.card_id not in _order:
+		_order.append(card.card_id)
+	var rank := _order.find(card.card_id)
+	var others := hand_cards.filter(func(other: Card): return other != card)
+	for i in others.size():
+		if _order.find(others[i].card_id) > rank:
+			return i
+	return others.size()
+
+# A card dragged along the hand takes the place under the mouse, and the others make room.
+# Over the table (`over_table`) its own place waits for it, in case it isn't played
+func drag_through_hand(card: Card, screen_position: Vector2, over_table: bool):
+	var from := hand_cards.find(card)
+	if from < 0:
+		return
+	var to := _place_of(card) if over_table else _column_at(screen_position)
+	if to < 0 or to == from:
+		return
+	hand_cards.remove_at(from)
+	hand_cards.insert(to, card)
+	adjust_cards_in_hand()
+
+# The card was let go in the hand: the place it has now is its own
+func settle_in_hand(card: Card):
+	var index := hand_cards.find(card)
+	if index >= 0 and index != _place_of(card):
+		_order.erase(card.card_id)
+		if index + 1 < hand_cards.size():
+			_order.insert(_order.find(hand_cards[index + 1].card_id), card.card_id)
+		else:
+			_order.insert(_order.find(hand_cards[index - 1].card_id) + 1, card.card_id)
 	adjust_cards_in_hand()
 
 func remove_from_hand(card: Card):
@@ -127,16 +178,24 @@ func _hand_card_at(screen_position: Vector2) -> Card:
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty() or not (hit["collider"].get_parent() in hand_cards):
 		return null
+	var index := _column_at(screen_position)
+	return hand_cards[index] if index >= 0 else null
 
+# The place in the hand whose strip is under this point of the screen, the first or the
+# last one past the ends; -1 when there is none
+func _column_at(screen_position: Vector2) -> int:
+	if hand_cards.is_empty():
+		return -1
+	var origin := camera.project_ray_origin(screen_position)
+	var direction := camera.project_ray_normal(screen_position)
 	var local_origin: Vector3 = cards_container.to_local(origin)
 	var local_direction: Vector3 = cards_container.global_transform.basis.inverse() * direction
 	if is_zero_approx(local_direction.y):
-		return null
+		return -1
 	var x: float = (local_origin + local_direction * (-local_origin.y / local_direction.y)).x
 	var step := _card_width() * card_spacing
 	var left_edge := -_hand_offset() - _card_width() * 0.5
-	var index := clampi(floori((x - left_edge) / step), 0, hand_cards.size() - 1)
-	return hand_cards[index]
+	return clampi(floori((x - left_edge) / step), 0, hand_cards.size() - 1)
 
 func _card_width() -> float:
 	return hand_cards[0].width
@@ -170,6 +229,9 @@ func adjust_cards_in_hand():
 	var height_curve_step = min(0.1, 0.5/max(n - 1, 1))
 	for i in n:
 		var card = hand_cards[i]
+		# The dragged card goes where the mouse does; its place stays open
+		if card.state == Card.State.DRAGGING:
+			continue
 		var x_index = 0.5 + (1 + 2*i - n) * height_curve_step
 
 		# Each card lies clear of the one under it (the mesh is 0.02 thick), so its

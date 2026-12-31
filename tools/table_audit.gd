@@ -87,6 +87,9 @@ func _initialize() -> void:
 		for problem in scenario.audit_table():
 			problems.append("after %d decisions: %s" % [decisions, problem])
 		_open_piles(scenario)
+		_check_hand_order(scenario)
+		if problems.is_empty() and rng.randf() < 0.15:
+			await _drag_in_hand(scenario, rng)
 		if not problems.is_empty():
 			break
 		var engine = scenario.engine
@@ -95,6 +98,7 @@ func _initialize() -> void:
 				continue
 			counts["games"] += 1
 			ended = engine
+			_hand_seen = []
 			scenario.new_game()
 			continue
 		var decision = engine.pending_for(scenario.local_player) if other != null else engine.pending
@@ -127,8 +131,10 @@ func _initialize() -> void:
 			scenario.answer(answer, false, decision.player)
 		decisions += 1
 
-	print("Table audit: %d decisions, %d audits, %d games, %d undos, %d phase undos, %d redos, %d responses" % [
-		decisions, audits, counts["games"], counts["undo"], counts["phase"], counts["redo"], responses])
+	if hand_drags == 0 and max_decisions >= 100:
+		problems.append("no card was dragged along the hand")
+	print("Table audit: %d decisions, %d audits, %d games, %d undos, %d phase undos, %d redos, %d responses, %d hand drags" % [
+		decisions, audits, counts["games"], counts["undo"], counts["phase"], counts["redo"], responses, hand_drags])
 	for problem in problems:
 		print("  TABLE: " + problem)
 	for error in logger.errors:
@@ -172,6 +178,102 @@ func _open_piles(scenario) -> void:
 		if card.reading_viewport._shown != null:
 			problems.append("%s opened with its card still enlarged" % pile.name)
 		scenario.ui.hide_pile()
+
+var hand_drags := 0
+# The hand as it was last seen, and the seed of its game
+var _hand_seen: Array = []
+var _hand_seed := 0
+
+func _hand_ids(scenario) -> Array:
+	return scenario.player.hand_cards.map(func(card): return card.card_id)
+
+# Undo and redo rebuild the scene: the cards still in the hand keep the player's order
+func _check_hand_order(scenario) -> void:
+	var now := _hand_ids(scenario)
+	if _hand_seed == scenario.seed:
+		var kept := _hand_seen.filter(func(id): return id in now)
+		var again := now.filter(func(id): return id in _hand_seen)
+		# A card that left the hand and was drawn again comes last, so only a scene
+		# that was just rebuilt has to agree
+		if _hand_scene != scenario.get_instance_id() and kept != again:
+			problems.append("the hand was %s and came back as %s" % [_hand_seen, now])
+	_hand_seed = scenario.seed
+	_hand_seen = now
+	_hand_scene = scenario.get_instance_id()
+
+var _hand_scene := 0
+
+# Drags a card along the hand with the mouse: it takes the place under it, stays there
+# when let go, and one carried over the table and back out of it loses no place
+func _drag_in_hand(scenario, rng: RandomNumberGenerator) -> void:
+	var player = scenario.player
+	var size: int = player.hand_cards.size()
+	if size < 2 or size != scenario.engine.state.zone(scenario.engine.state.Zone.HAND, scenario.local_player).size() \
+			or scenario.ui.picker_panel.visible or scenario.ui.table_is_covered():
+		return
+	var from := rng.randi() % size
+	var to := (from + 1 + rng.randi() % (size - 1)) % size
+	var card = player.hand_cards[from]
+	if scenario.takes_click(card) or player.hand_cards.any(func(other): return other.is_moving()):
+		return
+	var before := _hand_ids(scenario)
+	var expected := before.duplicate()
+	expected.erase(card.card_id)
+	expected.insert(to, card.card_id)
+	var start := _strip(player, from)
+	var finish := _strip(player, to)
+	await _mouse_to(start)
+	await _mouse_button(start, true)
+	if card.state != card.State.DRAGGING:
+		problems.append("pressing on %s in the hand picked up nothing" % card.data.name)
+		return
+	await _mouse_to(start + Vector2(2, 0))
+	if _hand_ids(scenario) != before:
+		problems.append("the hand changed as soon as %s was picked up" % card.data.name)
+	await _mouse_to(finish)
+	if _hand_ids(scenario) != expected:
+		problems.append("dragging %d to %d in %s gave %s" % [from, to, before, _hand_ids(scenario)])
+	await _mouse_to(Vector2(finish.x, 200))
+	if not card.inside_drop_area or _hand_ids(scenario) != before:
+		problems.append("%s over the table left the hand as %s, not %s" % [card.data.name, _hand_ids(scenario), before])
+	await _mouse_to(finish)
+	await _mouse_button(finish, false)
+	for i in 120:
+		await process_frame
+		if not player.hand_cards.any(func(other): return other.is_moving()):
+			break
+	if _hand_ids(scenario) != expected or card.state == card.State.DRAGGING:
+		problems.append("%s let go at %d in the hand left it as %s, not %s" % [card.data.name, to, _hand_ids(scenario), expected])
+	for i in size - 1:
+		if player.hand_cards[i].position.x >= player.hand_cards[i + 1].position.x:
+			problems.append("the hand doesn't lie in its order after a drag")
+	hand_drags += 1
+	_hand_seen = expected
+	await _mouse_to(Vector2(5, 300))
+
+# The middle of the strip a place of the hand owns, on the screen
+func _strip(player, index: int) -> Vector2:
+	var place: Vector3 = player.hand_cards[index]._follow_position
+	place.x -= player._card_width() * player.card_spacing * 0.5
+	return player.camera.unproject_position(player.cards_container.to_global(place))
+
+func _mouse_to(at: Vector2) -> void:
+	var move := InputEventMouseMotion.new()
+	move.position = at
+	move.global_position = at
+	root.push_input(move, true)
+	await physics_frame
+	await process_frame
+
+func _mouse_button(at: Vector2, pressed: bool) -> void:
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = pressed
+	click.position = at
+	click.global_position = at
+	root.push_input(click, true)
+	await physics_frame
+	await process_frame
 
 # Through the clicks a player would give: on the card that responds, or on PASS
 func _respond(scenario, decision, answer: String) -> void:
