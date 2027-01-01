@@ -41,8 +41,6 @@ func _ready() -> void:
 	Updates.changed.connect(_show_update)
 	_show_update()
 	# A new player starts with the tutorial; one with a game going has other things to do
-	if not continue_button.disabled:
-		ScenarioUI._style_button(tutorial_button, MenuStyle.QUIET)
 	(continue_button if not continue_button.disabled else tutorial_button).grab_focus()
 
 func _unhandled_key_input(event: InputEvent) -> void:
