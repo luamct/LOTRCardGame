@@ -102,7 +102,7 @@ static func _first_round() -> Array[Lesson]:
 		Lesson.new(&"shadows", {"decision": &"action_window", "step": &"after_shadows", "round": 1}, [
 			{"title": "Combat", "text": "The spider is on you, and its text gives it +1 attack this round: *3* now, in green.", "targets": ["card:Forest Spider"]},
 			{"title": "Shadow cards", "text": "Each attacking enemy also gets a card from the encounter deck, *face down*. It's turned up during the attack, and may make it worse.", "targets": ["shadows"]},
-			{"title": "The shadow section", "text": "They are the same encounter cards. Many have this second part, below the line with the skull: the *shadow effect*. It counts only when the card is dealt as a shadow, and then the rest of the card doesn't.", "picture": "Forest Spider", "spot": SPIDER_SHADOW},
+			{"title": "The shadow section", "text": "Many encounter cards have a *shadow effect*, below the line with the skull. When dealt as a shadow, only this part counts.", "picture": "Forest Spider", "spot": SPIDER_SHADOW},
 			], {"text": "The game stops here in case you want to act before the attacks. Press *PASS*.", "targets": ["button"],
 				"allow": {"pass": true}, "why": "Save your strength. Press PASS."}),
 		Lesson.new(&"defend", {"decision": &"defend", "round": 1}, [
