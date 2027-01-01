@@ -203,7 +203,6 @@ func drop_hand_focus():
 
 func enter_highlight():
 	state = State.HIGHLIGHT
-	scenario.controller.card_hovered(self, true)
 
 	base_scale = mesh.scale
 	base_position = mesh.position
@@ -231,7 +230,6 @@ func _top_of_pile() -> Card:
 	return self
 
 func leave_highlight():
-	scenario.controller.card_hovered(self, false)
 	mesh.scale = base_scale
 	mesh.position = base_position
 	mesh.rotation_degrees = base_rotation

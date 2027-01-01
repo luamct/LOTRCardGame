@@ -298,13 +298,6 @@ func preview_attack(enemy: CardState, attackers: Array) -> Dictionary:
 	var defense := engine.stat(enemy, &"defense")
 	return _outcome(enemy, attack, defense)
 
-# What `enemy` would do to `defenders`, or undefended with none, before its shadow card
-func preview_defense(enemy: CardState, defenders: Array) -> Dictionary:
-	var attack := engine.stat(enemy, &"attack")
-	if defenders.size() == 1:
-		return _outcome(defenders[0], attack, total_defense(defenders))
-	return {"attack": attack, "defense": total_defense(defenders), "damage": maxi(attack - total_defense(defenders), 0)}
-
 # `left` is what the target has before the damage, `destroyed` whether it would not survive
 func _outcome(target: CardState, attack: int, defense: int) -> Dictionary:
 	var damage := maxi(attack - defense, 0)

@@ -412,7 +412,7 @@ Vários personagens comprometidos juntos abrem uma janela cada um, na ordem em q
 
 **Visual e som**
 - [x] Animações de ataque (o atacante avança e volta) e números de dano e cura
-- [x] Prévia do combate na caixa de ação: o que o defensor sob o mouse levaria, e o total dos atacantes escolhidos
+- [x] Prévia do ataque dos jogadores na caixa de ação: o total dos atacantes escolhidos (a da defesa foi tirada: a conta é do jogador)
 - [ ] Animações de progresso e de virar a missão (já feitas: voo em arco das cartas, hover que cresce, arraste inclinado, mão por mola, sombra que levanta e vira)
 - [x] Tokens visuais de dano, progresso e recurso (recurso como moedas físicas)
 - [x] Efeitos sonoros curtos, sintetizados por `tools/generate_sounds.py` (M liga e desliga)

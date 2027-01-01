@@ -59,7 +59,7 @@ func test_the_action_banner_is_under_the_track_and_as_wide() -> void:
 	var ui := _open_ui()
 	ui.show_action("Mountains of Mirkwood: you may take 1 of the top 5 cards of your deck", &"attackers", "CONFIRM")
 	ui.show_questing_panel()
-	ui.show_outcome("12 + shadow vs defense 3\nDestroyed")
+	ui.show_outcome("12 vs defense 3\nDestroyed")
 	var track := ui.phase_track.get_global_rect()
 	var banner := ui.action_panel.get_global_rect()
 	assert_eq(banner.position.x, track.position.x)
