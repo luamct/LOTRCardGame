@@ -420,7 +420,8 @@ Vários personagens comprometidos juntos abrem uma janela cada um, na ordem em q
 
 **Jogo**
 - [x] Menu principal: continuar, jogo solo, lobby, abrir um save, sair; o ESC da mesa e do lobby volta pra ele
-- [ ] Escolha de cenário e de deck, e configurações, no menu
+- [x] Escolha de deck no menu e no lobby: `DeckPicker`, com 4 decks pra quem está começando (`DeckCatalog`)
+- [ ] Escolha de cenário e configurações no menu
 - [x] Salvar e carregar partida solo pelo menu (a serialização já vem do M0)
 - [x] Tutorial ou partida guiada
 

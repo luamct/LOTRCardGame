@@ -19,6 +19,8 @@ const SHOW_PLAYERS_PANEL := false
 
 # The player this table belongs to: 0 alone, the seat in a network game
 static var local_player := 0
+# The deck chosen in the menu for the next solo game, or "" for the scene's own
+static var solo_deck := ""
 
 @export var scenario_data: ScenarioData
 # 0 picks a random seed; set one to replay a specific game. `-- seed=<n>` on the
@@ -76,6 +78,8 @@ func _ready():
 	# (tools/table_audit.gd answers the others)
 	var player_count := 1
 	var opening: OpeningData = Coach.take_request()
+	if solo_deck != "":
+		player.decklist = load(solo_deck)
 	for arg in LaunchArgs.current():
 		if arg.begins_with("seed="):
 			seed = int(arg.trim_prefix("seed="))
@@ -284,6 +288,7 @@ func new_game():
 			# After the tutorial comes a real game, which writes over the last one
 			SavedGame.keep_last()
 			LaunchArgs.spent = true
+		solo_deck = engine.setup.decklists[0].resource_path
 		get_tree().reload_current_scene()
 
 # Leaves the game, saved, for the main menu; in a network game, leaves that too

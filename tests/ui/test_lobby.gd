@@ -100,8 +100,8 @@ func test_the_host_sees_the_code_the_players_and_start() -> void:
 	assert_false(lobby._ready_button.visible)
 	assert_true(lobby._start_button.visible)
 	assert_true(lobby._start_button.disabled, "Bia is not ready")
-	assert_eq(_row_text(lobby, 0), ["Ana (you)", "Solo Revised Core", "✓"])
-	assert_eq(_row_text(lobby, 1), ["Bia", "Mirkwood Tatico", "…"])
+	assert_eq(_row_text(lobby, 0), ["Ana (you)", "Questers", "✓"])
+	assert_eq(_row_text(lobby, 1), ["Bia", "Warriors", "…"])
 	Net.host.seats[1]["ready"] = true
 	lobby._refresh()
 	assert_false(lobby._start_button.disabled)
@@ -163,11 +163,30 @@ func test_an_illegal_deck_is_a_warning_and_the_game_can_start() -> void:
 	assert_false(lobby._start_button.disabled)
 	_close(lobby)
 
-func test_decks_have_readable_names_and_keep_their_file_names() -> void:
+func test_the_deck_is_chosen_on_its_own_screen() -> void:
 	var lobby := _open()
-	lobby._select_deck("mirkwood_tatico")
-	assert_eq(lobby._deck_option.text, "Mirkwood Tatico")
+	assert_eq(lobby._deck(), DECK)
+	assert_eq(lobby._deck_button.text, "Questers")
+	_host()
+	lobby._refresh()
+	lobby._deck_button.pressed.emit()
+	var picker: DeckPicker = lobby.get_child(-1)
+	picker.select(OTHER_DECK)
+	picker.choose()
+	assert_eq(lobby._deck_button.text, "Warriors")
+	assert_eq(lobby._deck_spheres.get_child_count(), 1, "three heroes of Tactics")
 	assert_eq(lobby._deck(), OTHER_DECK)
+	assert_eq(Net.host.seats[0]["deck"], OTHER_DECK, "the others see it")
+	_close(lobby)
+
+func test_a_saved_deck_that_left_the_list_is_not_kept() -> void:
+	var lobby := _open()
+	lobby._select_deck(SMALL_DECK)
+	assert_eq(lobby._deck_button.text, "Leadership Denethor", "any deck can be asked for on the command line")
+	lobby._save_settings()
+	lobby.free()
+	lobby = _open()
+	assert_eq(lobby._deck(), DeckCatalog.default_deck())
 	_close(lobby)
 
 func test_a_refusal_for_good_goes_back_and_says_why() -> void:

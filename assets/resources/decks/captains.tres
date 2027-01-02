@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="DeckList" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/decklist.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/resources/card_data.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+cards = Array[ExtResource("2")]([])
+decklist = "Captains
+
+Aragorn (Core Set)
+Glóin (Core Set)
+Denethor (Core Set)
+
+3x Guard of the Citadel (Core Set)
+3x Snowbourn Scout (Core Set)
+3x Silverlode Archer (Core Set)
+3x Faramir (Core Set)
+2x Son of Arnor (Core Set)
+2x Longbeard Orc Slayer (Core Set)
+3x Erebor Hammersmith (Core Set)
+2x Daughter of the Nimrodel (Core Set)
+2x Gléowine (Core Set)
+1x Henamarth Riversong (Core Set)
+3x Gandalf (Core Set)
+3x Steward of Gondor (Core Set)
+2x Celebrían's Stone (Core Set)
+3x Forest Snare (Core Set)
+3x Protector of Lórien (Core Set)
+1x Self Preservation (Core Set)
+3x Sneak Attack (Core Set)
+2x Ever Vigilant (Core Set)
+2x Valiant Sacrifice (Core Set)
+2x For Gondor! (Core Set)
+2x Radagast's Cunning (Core Set)"

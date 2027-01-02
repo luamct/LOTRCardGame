@@ -16,6 +16,17 @@ const FIELD_HEIGHT := 36
 
 # The map, and the centered column everything else goes in
 static func screen(root: Control) -> VBoxContainer:
+	backdrop(root)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(center)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	center.add_child(column)
+	return column
+
+# The map alone, for a screen that lays itself out
+static func backdrop(root: Control) -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var map := TextureRect.new()
 	map.texture = MAP
@@ -24,13 +35,6 @@ static func screen(root: Control) -> VBoxContainer:
 	map.modulate = Color(0.34, 0.29, 0.23)
 	map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(map)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.add_child(center)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
-	center.add_child(column)
-	return column
 
 static func eye(parent: Node, size: float) -> void:
 	var rect := ColorRect.new()
@@ -137,32 +141,22 @@ static func line_edit(parent: Node, placeholder: String) -> LineEdit:
 	parent.add_child(edit)
 	return edit
 
-static func option_button(parent: Node) -> OptionButton:
-	var option := OptionButton.new()
-	option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	option.custom_minimum_size.y = FIELD_HEIGHT
-	# The longest item doesn't widen the panel
-	option.fit_to_longest_item = false
-	option.clip_text = true
-	option.add_theme_font_size_override("font_size", 18)
+# A field whose value is chosen on another screen
+static func field_button(parent: Node, action: Callable) -> Button:
+	var made := Button.new()
+	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	made.custom_minimum_size.y = FIELD_HEIGHT
+	made.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	made.clip_text = true
+	made.add_theme_font_size_override("font_size", 18)
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		option.add_theme_color_override(state, TEXT)
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		option.add_theme_stylebox_override(state, _field_style(0.8 if state == "hover" else 0.35))
-	option.add_theme_stylebox_override("focus", _focus_ring())
-	var popup := option.get_popup()
-	var background := _field_style(0.8)
-	background.set_content_margin_all(6)
-	popup.add_theme_stylebox_override("panel", background)
-	var hover := StyleBoxFlat.new()
-	hover.bg_color = Color(GOLD.darkened(0.6), 0.9)
-	popup.add_theme_stylebox_override("hover", hover)
-	popup.add_theme_font_override("font", option.get_theme_font("font", "Button"))
-	popup.add_theme_font_size_override("font_size", 16)
-	popup.add_theme_color_override("font_color", TEXT)
-	popup.add_theme_color_override("font_hover_color", GOLD)
-	parent.add_child(option)
-	return option
+		made.add_theme_color_override(state, TEXT)
+	for state in ["normal", "hover", "pressed"]:
+		made.add_theme_stylebox_override(state, _field_style(0.8 if state == "hover" else 0.35))
+	made.add_theme_stylebox_override("focus", _focus_ring())
+	made.pressed.connect(action)
+	parent.add_child(made)
+	return made
 
 static func _field_style(border: float) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()

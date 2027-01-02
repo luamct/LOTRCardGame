@@ -49,7 +49,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 # ---------------------------------------------------------------- Actions
 
-func _play_solo() -> void:
+func _choose_deck() -> void:
+	DeckPicker.open(self, "Play this deck", Scenario.solo_deck, _play_solo)
+
+func _play_solo(deck_path: String) -> void:
+	Scenario.solo_deck = deck_path
 	SavedGame.keep_last(last_save_path)
 	LaunchArgs.spent = true
 	get_tree().change_scene_to_file(LaunchArgs.TABLE_SCENE)
@@ -145,7 +149,7 @@ func _build() -> void:
 	continue_button = MenuStyle.button(box, "Continue", MenuStyle.GOLD, _continue_last)
 	_details_label = MenuStyle.small_label(box)
 	tutorial_button = MenuStyle.button(box, "Tutorial", MenuStyle.GOLD, _play_tutorial)
-	solo_button = MenuStyle.button(box, "Solo game", MenuStyle.GOLD, _play_solo)
+	solo_button = MenuStyle.button(box, "Solo game", MenuStyle.GOLD, _choose_deck)
 	lobby_button = MenuStyle.button(box, "Online lobby", MenuStyle.GOLD, func(): get_tree().change_scene_to_file(LaunchArgs.LOBBY_SCENE))
 	load_button = MenuStyle.button(box, "Load a save…", MenuStyle.GOLD, func(): _file_dialog.popup_centered_ratio(0.7))
 	quit_button = MenuStyle.button(box, "Quit", MenuStyle.QUIET, func(): get_tree().quit())

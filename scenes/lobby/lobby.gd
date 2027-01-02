@@ -1,7 +1,7 @@
 class_name Lobby
 extends Control
 
-# Before a network game: host one or join one, pick a deck from assets/resources/decks/,
+# Before a network game: host one or join one, pick a deck (DeckPicker),
 # say you are ready, and the host starts. When the game starts (or, for someone
 # rejoining, as soon as the host sends it) the table takes over: Scenario finds the
 # game in the autoload `Net`.
@@ -23,7 +23,6 @@ extends Control
 # What comes from the command line is for that run only: the saved settings are the ones
 # last used by clicking.
 
-const DECKS_DIR := "res://assets/resources/decks/"
 const SCENARIO_SCENE := "res://scenes/scenarios/scenario.tscn"
 const SETTINGS_PATH := "user://network.cfg"
 const ONLINE := 0
@@ -35,7 +34,8 @@ var settings_path := SETTINGS_PATH
 var _way := ONLINE
 var _name_row: Control
 var _name_edit: LineEdit
-var _deck_option: OptionButton
+var _deck_button: Button
+var _deck_spheres: HBoxContainer
 var _host_button: Button
 var _code_row: Control
 var _code_edit: LineEdit
@@ -52,7 +52,7 @@ var _ready_button: Button
 var _start_button: Button
 var _leave_button: Button
 var _status_label: Label
-var _decks: Array[String] = []
+var _deck_path := DeckCatalog.default_deck()
 var _auto_start := false
 var _auto_ready := false
 var _relay_url := NetSession.RELAY_URL
@@ -189,7 +189,7 @@ func _show_seats(seats: Array) -> void:
 		row.custom_minimum_size.y = 28
 		_seats_box.add_child(row)
 		_cell(row, seat["name"] + (" (you)" if i == Net.seat else ""), 18, MenuStyle.TEXT, 1.0)
-		_cell(row, _deck_title(seat["deck"]), 14, Color(MenuStyle.TEXT, 0.6), 1.0)
+		_cell(row, DeckCatalog.title(seat["deck"]), 14, Color(MenuStyle.TEXT, 0.6), 1.0)
 		var mark := _cell(row, "✓" if seat["ready"] else "…", 18, MenuStyle.GOLD if seat["ready"] else MenuStyle.QUIET)
 		if not seat["connected"]:
 			mark.text = "offline"
@@ -239,14 +239,7 @@ func _player_name() -> String:
 	return text if text != "" else "Player"
 
 func _deck() -> String:
-	return _decks[_deck_option.selected] if _deck_option.selected >= 0 else ""
-
-static func _deck_name(path: String) -> String:
-	return path.get_file().get_basename()
-
-# "mirkwood_muralha" is "Mirkwood Muralha" on screen
-static func _deck_title(path: String) -> String:
-	return _deck_name(path).capitalize()
+	return _deck_path
 
 # ---------------------------------------------------------------- Settings and command line
 
@@ -260,7 +253,10 @@ func _load_settings() -> void:
 	_way = config.get_value("lobby", "way", ONLINE)
 	_code_edit.text = config.get_value("lobby", "code", "")
 	_last_room = config.get_value("online", "room", "")
-	_select_deck(config.get_value("lobby", "deck", ""))
+	# A deck that left the list is not kept
+	var saved: String = config.get_value("lobby", "deck", "")
+	if not DeckCatalog.entry_of(saved).is_empty():
+		_select_deck(saved)
 
 func _save_settings() -> void:
 	_remember_room = true
@@ -274,10 +270,22 @@ func _save_settings() -> void:
 	config.set_value("lobby", "deck", _deck())
 	config.save(settings_path)
 
-func _select_deck(path_or_name: String) -> void:
-	for i in _decks.size():
-		if _decks[i] == path_or_name or _deck_name(_decks[i]) == path_or_name:
-			_deck_option.select(i)
+# Any deck file is good on the command line, on the list or not
+func _select_deck(path: String) -> void:
+	if not ResourceLoader.exists(path):
+		push_warning("No deck at %s" % path)
+		return
+	_deck_path = path
+	_deck_button.text = DeckCatalog.title(path)
+	for icon in _deck_spheres.get_children():
+		_deck_spheres.remove_child(icon)
+		icon.queue_free()
+	DeckPicker.sphere_icons(_deck_spheres, load(path), 26)
+
+func _choose_deck() -> void:
+	DeckPicker.open(self, "Use this deck", _deck_path, func(path: String):
+		_select_deck(path)
+		Net.set_deck(path))
 
 func _apply_command_line() -> void:
 	var act := ""
@@ -288,7 +296,7 @@ func _apply_command_line() -> void:
 			"name":
 				_name_edit.text = value
 			"deck":
-				_select_deck(value)
+				_select_deck(DeckCatalog.DIR + value + ".tres")
 			"port":
 				_port_edit.text = value
 			"online":
@@ -348,14 +356,12 @@ func _build() -> void:
 
 	_name_row = _row(box, "Name")
 	_name_edit = MenuStyle.line_edit(_name_row, "Your name")
-	_deck_option = MenuStyle.option_button(_row(box, "Deck"))
-	for file in DirAccess.get_files_at(DECKS_DIR):
-		var path := DECKS_DIR + file.trim_suffix(".remap")
-		if path.ends_with(".tres") and path not in _decks:
-			_decks.append(path)
-			_deck_option.add_item(_deck_title(path))
-	_select_deck("decklist_1")
-	_deck_option.item_selected.connect(func(_i: int): Net.set_deck(_deck()))
+	var deck_row := _row(box, "Deck")
+	_deck_button = MenuStyle.field_button(deck_row, _choose_deck)
+	_deck_spheres = HBoxContainer.new()
+	_deck_spheres.add_theme_constant_override("separation", 4)
+	deck_row.add_child(_deck_spheres)
+	_select_deck(_deck_path)
 
 	_host_button = MenuStyle.button(box, "Host a game", MenuStyle.GOLD, func(): _save_settings(); host())
 	_code_row = _row(box)

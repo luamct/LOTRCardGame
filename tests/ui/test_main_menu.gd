@@ -103,3 +103,13 @@ func test_the_menu_shows_the_update_and_holds_the_lobby_for_it() -> void:
 	Updates.status = Updater.Status.OFF
 	Updates.new_version = 0
 	_close(menu)
+
+func test_a_solo_game_asks_for_the_deck_first() -> void:
+	var menu := _open_menu()
+	menu.solo_button.pressed.emit()
+	var picker := menu.get_child(-1) as DeckPicker
+	assert_not_null(picker)
+	assert_eq(picker.choose_button.text, "Play this deck")
+	picker.close()
+	assert_true(menu.solo_button.is_visible_in_tree())
+	_close(menu)
